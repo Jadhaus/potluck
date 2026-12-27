@@ -295,6 +295,16 @@ A sheet rises from the bottom on a phone and sits in the middle on a wider scree
   needs it half as often or less.
 - Paused in winter means no fertilizer date until winter is over, even if it was due before.
 
+### Care guide
+
+- A matching guide shows in the form before saving. Never add, change or drop one silently.
+- Someone's own number always wins. Say when it does.
+- On the day, say what to check: "Ready for water if the soil is dry on top".
+- Call an estimate an estimate, right where the number is used and in **Where these numbers come
+  from**. "Potluck's estimate, based on…", so no source gets blamed for it.
+- After adding a plant, ask only what its first date needs, one question at a time. Each can be
+  skipped. Leave a day empty when a prefilled one would be saved by habit.
+
 ### Removing
 
 The question names the thing, says exactly what will be deleted and that it can't be

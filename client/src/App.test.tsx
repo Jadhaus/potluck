@@ -30,7 +30,9 @@ const plant = (id: string, nickname: string, inside: Container | null): Plant =>
     endedOn: null,
   },
   lastWatering: null,
+  guide: null,
   schedule: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
+  follows: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
   next: null,
 })
 
@@ -39,6 +41,7 @@ let posts: { path: string; body: unknown; method?: string }[]
 let refuse: { error: string; field?: string } | undefined
 
 beforeEach(() => {
+  localStorage.clear()
   data = { '/api/locations': [], '/api/containers': [], '/api/plants': [], '/api/season': null }
   posts = []
   refuse = undefined
@@ -926,10 +929,19 @@ describe('due dates', () => {
     numbers: every(7),
     season: 'ALL_YEAR',
     paused: false,
+    winterNow: false,
     ...more,
   })
   const none: Due = { on: null, why: 'NO_NUMBER' }
   const schedule = { WATER: null, FERTILIZE: null, CHANGE_WATER: null }
+  const owns = (numbers: Plant['schedule']) => ({
+    schedule: numbers,
+    follows: {
+      WATER: numbers.WATER && ('OWN' as const),
+      FERTILIZE: numbers.FERTILIZE && ('OWN' as const),
+      CHANGE_WATER: numbers.CHANGE_WATER && ('OWN' as const),
+    },
+  })
 
   /** Ivy and Fern share a pot. The cutting is in water. */
   function show(next: NextCare, ivy = schedule as Plant['schedule'], fern = schedule as Plant['schedule']) {
@@ -937,8 +949,8 @@ describe('due dates', () => {
     data['/api/containers'] = [long]
     data['/api/containers/a'] = { ...long, history: [], care: [] }
     data['/api/plants'] = [
-      { ...plant('1', 'Ivy', long), schedule: ivy, next },
-      { ...plant('2', 'Fern', long), schedule: fern, next },
+      { ...plant('1', 'Ivy', long), ...owns(ivy), next },
+      { ...plant('2', 'Fern', long), ...owns(fern), next },
       { ...plant('3', 'Cutting', null), next: { water: due(-2), fertilizer: null } },
     ]
     data['saved'] = { ...plant('1', 'Ivy', long), schedule: ivy, history: [], care: [] }
@@ -1006,9 +1018,12 @@ describe('due dates', () => {
     ])
 
     // Skipping the question still says the schedule was saved.
-    click('Cancel')
+    click('Skip')
     expect(screen.getByRole('status')).toHaveTextContent('Schedule saved for Ivy.')
-    data['/api/plants'] = [{ ...plant('3', 'Cutting', null), schedule: { ...schedule, WATER } }]
+    data['/api/plants'] = [
+      plant('3', 'Cutting', null),
+      { ...plant('1', 'Ivy', pot('a', 'Long pot')), schedule: { ...schedule, WATER } },
+    ]
     fireEvent(document, new Event('visibilitychange'))
     fireEvent.click(await screen.findByRole('button', { name: 'Winter setting' }))
     fireEvent.change(screen.getByLabelText('Latitude, in whole degrees'), { target: { value: '34' } })
@@ -1021,5 +1036,222 @@ describe('due dates', () => {
       path: '/api/season',
       body: { kind: 'DAY_LENGTH', latitude: -34 },
     })
+  })
+})
+
+describe('the care guide', () => {
+  const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
+  const type = (label: string, value: string) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } })
+  const desk = pot('a', 'Desk pot')
+  const pothos = (more: Partial<Plant> = {}): Plant => ({
+    ...plant('1', 'Goldie', desk),
+    species: 'Epipremnum aureum',
+    guide: 'golden-pothos',
+    schedule: {
+      WATER: { days: 10, winterDays: 14, pausesInWinter: false },
+      FERTILIZE: { days: 60, winterDays: null, pausesInWinter: true },
+      CHANGE_WATER: null,
+    },
+    follows: { WATER: 'GUIDE', FERTILIZE: 'GUIDE', CHANGE_WATER: null },
+    next: { water: { on: null, why: 'NEVER_DONE' }, fertilizer: { on: null, why: 'NEVER_DONE' } },
+    ...more,
+  })
+  /** One pot with this in it. */
+  function home(one: Plant) {
+    const withPlant = { ...desk, plants: [{ id: one.id, nickname: one.nickname, species: one.species }], next: one.next }
+    data['/api/containers'] = [withPlant]
+    data['/api/containers/a'] = { ...withPlant, history: [], care: [] }
+    data['/api/plants'] = [one]
+    data['saved'] = { ...one, history: [], care: [] }
+  }
+  const openDetails = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: 'Details of Desk pot' }))
+    return within(await screen.findByRole('dialog'))
+  }
+
+  it('finds the guide while adding a plant, then asks what the first date needs', async () => {
+    data['/api/containers'] = [desk]
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: /Add a plant to Desk pot/ }))
+    type('Species', 'Silver pothos')
+    expect(screen.getByLabelText(/^Care guide/)).toHaveValue('')
+    type('Species', 'Epipremnum aureum')
+    expect(screen.getByLabelText(/^Care guide/)).toHaveValue('golden-pothos')
+    home(pothos())
+    click('Add plant')
+
+    await screen.findByRole('heading', { name: 'When was it last watered?' })
+    expect(posts[0]?.body).toMatchObject({ species: 'Epipremnum aureum', guide: 'golden-pothos' })
+    expect(screen.getByLabelText('Last watered')).toHaveValue('')
+    type('Last watered', '2026-01-02')
+    const added = data['saved']
+    data['saved'] = []
+    click('Save day')
+    await screen.findByRole('heading', { name: 'When is it winter?' })
+    expect(posts[1]).toEqual({
+      path: '/api/care',
+      body: { to: [{ kind: 'CONTAINER', containerId: 'a' }], kinds: ['WATER'], on: '2026-01-02' },
+    })
+    click('Skip')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByRole('status')).toHaveTextContent(/added/i)
+
+    // Skipped once, so the next plant only gets the first question.
+    data['saved'] = added
+    click('Add a plant')
+    type('Species', 'Epipremnum aureum')
+    type('Where', 'a')
+    click('Add plant')
+    await screen.findByRole('heading', { name: 'When was it last watered?' })
+    click('Skip')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(posts).toHaveLength(3)
+  })
+
+  it('says what to check first, whose estimate it is, and where it came from', async () => {
+    home(
+      pothos({
+        next: {
+          water: {
+            on: '2026-01-15',
+            last: '2026-01-01',
+            plantId: '1',
+            uncounted: [],
+            numbers: { days: 10, winterDays: 14, pausesInWinter: false },
+            season: 'WINTER',
+            paused: false,
+            winterNow: false,
+          },
+          fertilizer: { on: null, why: 'PAUSED' },
+        },
+      }),
+    )
+    render(<App />)
+    expect(await screen.findByText(/^Ready for water if the soil is dry on top/)).toBeInTheDocument()
+    const sheet = await openDetails()
+    expect(
+      await sheet.findByText(
+        `14 days after ${dayWords('2026-01-01')}: Potluck's estimate for golden pothos in winter.`,
+      ),
+    ).toBeInTheDocument()
+    click(/^Where these numbers come from/)
+    await screen.findByRole('heading', { name: 'Care guide: Golden pothos' })
+    expect(screen.getByText('About every 14 days in winter')).toBeInTheDocument()
+    expect(screen.getAllByText(/^Potluck's estimate, based on /)).toHaveLength(2)
+    expect(screen.getByText(/monthly in winter/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'University of Wisconsin' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('hort.extension.wisc.edu'),
+    )
+  })
+
+  it('lets each job follow the guide, use their own number or have no date', async () => {
+    home(pothos())
+    render(<App />)
+    await openDetails()
+    fireEvent.click(await screen.findByRole('button', { name: 'Change schedule for Goldie' }))
+    expect(screen.queryByLabelText('Days between waterings')).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(/^Watering dates/), { target: { value: 'OWN' } })
+    // Their own number starts from the guide's.
+    expect(screen.getByLabelText(/^Days between waterings$/)).toHaveValue(10)
+    type('Days between waterings', '8')
+    fireEvent.change(screen.getByLabelText('Watering in winter'), { target: { value: 'SAME' } })
+    fireEvent.change(screen.getByLabelText(/^Fertilizer dates/), { target: { value: 'OFF' } })
+    click('Save schedule')
+    await waitFor(() => expect(posts).toHaveLength(1))
+    expect(posts[0]?.body).toEqual({
+      WATER: { days: 8, winterDays: null, pausesInWinter: false },
+      FERTILIZE: 'OFF',
+    })
+  })
+
+  it('only says it needs it first when another plant has a date to compare', async () => {
+    const next = {
+      water: {
+        on: '2026-01-15',
+        last: '2026-01-01',
+        plantId: '1',
+        uncounted: [],
+        numbers: { days: 10, winterDays: 14, pausesInWinter: false },
+        season: 'WINTER' as const,
+        paused: false,
+        winterNow: true,
+      },
+      fertilizer: { on: null, why: 'NOT_WANTED' as const },
+    }
+    home(pothos({ next }))
+    const fern: Plant = {
+      ...plant('2', 'Fern', desk),
+      follows: { WATER: 'OFF', FERTILIZE: 'OFF', CHANGE_WATER: null },
+      next,
+    }
+    data['/api/plants'] = [pothos({ next }), { ...fern, guide: 'boston-fern' }]
+    render(<App />)
+    const sheet = await openDetails()
+    expect(await sheet.findByText(/This is for Goldie\.$/)).toBeInTheDocument()
+    expect(sheet.queryByText(/needs it first/)).not.toBeInTheDocument()
+    // None of Fern's numbers are the guide's.
+    click('See the care guide for Fern')
+    expect(screen.getByText(/You chose no watering date and no fertilizer date/)).toBeInTheDocument()
+  })
+
+  it('never asks about winter for a plant in water', async () => {
+    const cutting = {
+      ...pothos(),
+      placement: plant('1', '', null).placement,
+      next: { water: { on: null, why: 'NO_NUMBER' as const }, fertilizer: null },
+    }
+    data['/api/plants'] = [cutting]
+    data['/api/plants/1'] = data['saved'] = { ...cutting, history: [], care: [] }
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Details of Goldie' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Set schedule for Goldie' }))
+    expect(screen.queryByRole('button', { name: "Set when it's winter" })).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(/^Days between water changes/), { target: { value: '7' } })
+    click('Save schedule')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByRole('status')).toHaveTextContent('Schedule saved for Goldie.')
+  })
+
+  it('changes nothing for a plant without a guide until someone picks one', async () => {
+    const own = { days: 5, winterDays: null, pausesInWinter: false }
+    home(
+      pothos({
+        guide: null,
+        schedule: { WATER: own, FERTILIZE: null, CHANGE_WATER: null },
+        follows: { WATER: 'OWN', FERTILIZE: null, CHANGE_WATER: null },
+      }),
+    )
+    render(<App />)
+    await openDetails()
+    fireEvent.click(await screen.findByRole('button', { name: 'Use the care guide for Goldie' }))
+    expect(screen.getByRole('combobox', { name: /^Care guide/ })).toHaveValue('golden-pothos')
+    expect(screen.getByText(/Water about every 10 days/)).toBeInTheDocument()
+    expect(screen.getByText('Your own watering choice stays as it is.')).toBeInTheDocument()
+    expect(posts).toEqual([])
+    click('Use this guide')
+    await waitFor(() => expect(posts).toHaveLength(1))
+    expect(posts[0]).toEqual({
+      method: 'PATCH',
+      path: '/api/plants/1',
+      body: { guide: 'golden-pothos' },
+    })
+  })
+
+  it('never keeps the old guide for a species it does not know', async () => {
+    data['/api/plants'] = [{ ...pothos(), placement: plant('1', '', null).placement }]
+    data['/api/plants/1'] = { ...pothos(), history: [], care: [] }
+    data['saved'] = data['/api/plants/1']
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Details of Goldie' }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Edit/ }))
+    type('Nickname', 'Goldilocks')
+    expect(screen.getByLabelText(/^Care guide/)).toHaveValue('golden-pothos')
+    type('Species', 'Scindapsus pictus')
+    expect(screen.getByLabelText(/^Care guide/)).toHaveValue('')
+    expect(screen.getByText('It used the guide for golden pothos.')).toBeInTheDocument()
+    type('Species', 'Ficus lyrata')
+    expect(screen.getByLabelText(/^Care guide/)).toHaveValue('fiddle-leaf-fig')
   })
 })

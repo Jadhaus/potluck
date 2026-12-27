@@ -1,4 +1,4 @@
-import { wateringKinds, type Due, type NextCare, type ScheduleNumbers } from '@potluck/shared'
+import { wateringKinds, type Due, type NextCare, type ScheduleKind } from '@potluck/shared'
 import type { Database } from '../lib/database.js'
 import { earliest, nextDue } from './due.js'
 import { readSeason } from './schedule.js'
@@ -47,7 +47,7 @@ const latestOfPlants = async (database: Database) =>
       GROUP BY 1, 2`,
   )
 
-const noDate = (why: 'OUTDOORS' | 'NO_NUMBER' | 'NEVER_DONE'): Due => ({ on: null, why })
+const noDate = (why: 'OUTDOORS' | 'NO_NUMBER' | 'NEVER_DONE' | 'NOT_WANTED'): Due => ({ on: null, why })
 const outdoors: NextCare = { water: noDate('OUTDOORS'), fertilizer: noDate('OUTDOORS') }
 
 /**
@@ -72,19 +72,22 @@ export async function nextCare(database: Database): Promise<Map<string, NextCare
   ])
   const today = toDay(new Date())
 
-  function due(plantId: string, numbers: ScheduleNumbers | null, last: string | undefined): Due {
+  function due(plant: (typeof plants)[number], kind: ScheduleKind, last: string | undefined): Due {
+    const { schedule, follows } = toSchedule(plant)
+    const numbers = schedule[kind]
+    if (follows[kind] === 'OFF') return noDate('NOT_WANTED')
     if (!numbers) return noDate('NO_NUMBER')
     if (!last) return noDate('NEVER_DONE')
     const next = nextDue(last, numbers, season, today)
-    return next.on === null ? next : { ...next, plantId, uncounted: [] }
+    return next.on === null ? next : { ...next, plantId: plant.id, uncounted: [] }
   }
 
   const next = new Map<string, NextCare>()
   const inPots = new Map<string, { plantId: string; water: Due; fertilizer: Due }[]>()
-  for (const { id, schedules, placements } of plants) {
-    const [stay] = placements
+  for (const plant of plants) {
+    const { id } = plant
+    const [stay] = plant.placements
     if (!stay) continue
-    const numbers = toSchedule(schedules)
     const own = ofPlants.get(id)
     const { container } = stay
 
@@ -98,14 +101,14 @@ export async function nextCare(database: Database): Promise<Map<string, NextCare
       const together = inPots.get(container.id) ?? []
       together.push({
         plantId: id,
-        water: due(id, numbers.WATER, later(own?.water, pot?.water)),
-        fertilizer: due(id, numbers.FERTILIZE, later(own?.fertilizer, pot?.fertilizer)),
+        water: due(plant, 'WATER', later(own?.water, pot?.water)),
+        fertilizer: due(plant, 'FERTILIZE', later(own?.fertilizer, pot?.fertilizer)),
       })
       inPots.set(container.id, together)
     } else {
       // It went into fresh water on its first day there.
       const last = later(own?.water, toDay(stay.startedOn))
-      next.set(id, { water: due(id, numbers.CHANGE_WATER, last), fertilizer: null })
+      next.set(id, { water: due(plant, 'CHANGE_WATER', last), fertilizer: null })
     }
   }
 

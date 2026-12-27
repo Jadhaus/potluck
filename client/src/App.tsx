@@ -82,12 +82,13 @@ export function App() {
     opener.current?.focus({ preventScroll: true })
   }
 
-  async function done(result: Saved, next?: (now: Everything) => Panel) {
+  async function done(result: Saved, next?: (now: Everything) => Panel | undefined) {
     waterings.current++
     // Already saved, so a failed reload must not look like a failed save.
     const now = await load().catch(() => setFailed(true))
     // The next step needs the new list.
-    if (now && next) setPanel(next(now))
+    const following = now && next?.(now)
+    if (following) setPanel(following)
     else show(result)
   }
 
@@ -164,7 +165,12 @@ export function App() {
             {vacant
               ? // An unnamed pot already says so in its name.
                 'pot' in of && of.pot.name && 'Empty'
-              : !wateredToday && rowStatus(next, lastWatering ? agoWords(lastWatering.on) : undefined)}
+              : !wateredToday &&
+                rowStatus(
+                  next,
+                  lastWatering ? agoWords(lastWatering.on) : undefined,
+                  everything?.plants ?? [],
+                )}
           </span>
           <Button
             look="quiet"

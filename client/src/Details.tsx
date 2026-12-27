@@ -37,6 +37,7 @@ interface DetailsProps {
   onLogCare: () => void
   onSchedule: (plant: Plant) => void
   onSeason: () => void
+  onGuide: (plant: Plant) => void
   onCorrectCare: OnCorrectCare
   onEdit: () => void
   onClose: () => void

@@ -66,10 +66,10 @@ async function findStay(tx: Prisma.TransactionClient, plantId: string, id: strin
 }
 
 /** Adds a plant and records where it starts. Returns its id. */
-export function addPlant(database: Database, { nickname, species, to, on }: PlantInput) {
+export function addPlant(database: Database, { nickname, species, guide, to, on }: PlantInput) {
   checkNotFuture(on)
   return database.$transaction(async (tx) => {
-    const plant = await tx.plant.create({ data: { id: shortId(), nickname, species } })
+    const plant = await tx.plant.create({ data: { id: shortId(), nickname, species, guide } })
     await place(tx, plant.id, to, on)
     return plant.id
   })

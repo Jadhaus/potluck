@@ -1,4 +1,6 @@
 import {
+  guide,
+  isGuideKey,
   scheduleKinds,
   wateringKinds,
   type CareEntry as ApiCareEntry,
@@ -11,7 +13,10 @@ import {
   type Plant as ApiPlant,
   type PlantDetail,
   type PlantSummary,
+  type Follows,
   type Schedule as ApiSchedule,
+  type ScheduleKind,
+  type ScheduleNumbers,
 } from '@potluck/shared'
 import type { CareEntry, Container, Location, Plant, Prisma, Schedule } from '../generated/prisma/client.js'
 
@@ -116,14 +121,30 @@ function toPlacement(row: PlacementRow): ApiPlacement {
   }
 }
 
-export function toSchedule(rows: Schedule[]): ApiSchedule {
-  const one = (kind: Schedule['kind']) => {
-    const row = rows.find((schedule) => schedule.kind === kind)
-    if (!row) return null
-    const { days, winterDays, pausesInWinter } = row
-    return { days, winterDays, pausesInWinter }
+function fromGuide(key: string | null, kind: ScheduleKind): ScheduleNumbers | null {
+  if (!isGuideKey(key) || kind === 'CHANGE_WATER') return null
+  const { water, winterWater, fertilizer, winterFertilizer } = guide[key]
+  const [growing, winter] = kind === 'WATER' ? [water, winterWater] : [fertilizer, winterFertilizer]
+  return { days: growing.days, winterDays: winter.days, pausesInWinter: winter.days === null }
+}
+
+/** The numbers in use and whose they are. A person's own always win over the guide's. */
+export function toSchedule(plant: { guide: string | null; schedules: Schedule[] }) {
+  const all = scheduleKinds.map((kind) => {
+    const own = plant.schedules.find((row) => row.kind === kind)
+    if (own) {
+      const { days, winterDays, pausesInWinter } = own
+      return days === null
+        ? { kind, numbers: null, follows: 'OFF' as const }
+        : { kind, numbers: { days, winterDays, pausesInWinter }, follows: 'OWN' as const }
+    }
+    const numbers = fromGuide(plant.guide, kind)
+    return { kind, numbers, follows: numbers && ('GUIDE' as const) }
+  })
+  return {
+    schedule: Object.fromEntries(all.map(({ kind, numbers }) => [kind, numbers])) as ApiSchedule,
+    follows: Object.fromEntries(all.map(({ kind, follows }) => [kind, follows])) as Follows,
   }
-  return Object.fromEntries(scheduleKinds.map((kind) => [kind, one(kind)])) as ApiSchedule
 }
 
 type Next = NextCare | undefined
@@ -137,7 +158,9 @@ export function toPlant(row: PlantRow, care: CareRow[], next: Next): ApiPlant {
     lastWatering: current?.containerId
       ? null
       : lastWatering(care.filter(({ kind }) => isWatering.kind.in.some((one) => one === kind))),
-    schedule: toSchedule(row.schedules),
+    // One this version doesn't know is the same as none.
+    guide: isGuideKey(row.guide) ? row.guide : null,
+    ...toSchedule(row),
     next: next ?? null,
   }
 }

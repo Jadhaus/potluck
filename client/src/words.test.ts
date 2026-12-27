@@ -73,7 +73,9 @@ describe('telling pots and plants apart', () => {
     species: 'Epipremnum aureum',
     placement: stay(container),
     lastWatering: null,
+    guide: null,
     schedule: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
+    follows: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
     next: null,
   })
   const all = (containers: Container[], plants: Plant[] = []) => ({

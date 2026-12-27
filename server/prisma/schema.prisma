@@ -77,6 +77,8 @@ model Plant {
   id         String        @id
   nickname   String?
   species    String?
+  /// Its entry in the care guide (shared/src/guide.ts), as chosen by a person.
+  guide      String?
   createdAt  DateTime      @default(now())
   updatedAt  DateTime      @updatedAt
   placements Placement[]
@@ -127,13 +129,15 @@ enum PlacementKind {
 }
 
 /// How often one plant needs something, as chosen by a person. It moves with the
-/// plant, and is used as it is: never adjusted for the pot, soil or light.
+/// plant, and is used as it is: never adjusted for the pot, soil or light. A job
+/// with no row follows the plant's care guide, if it has one.
 model Schedule {
   plant          Plant        @relation(fields: [plantId], references: [id], onDelete: Cascade)
   plantId        String
   kind           ScheduleKind
-  /// In the growing season, or all year if winter is no different.
-  days           Int
+  /// In the growing season, or all year if winter is no different. Null when no
+  /// date is wanted.
+  days           Int?
   /// Null when winter is no different, or it pauses.
   winterDays     Int?
   pausesInWinter Boolean      @default(false)

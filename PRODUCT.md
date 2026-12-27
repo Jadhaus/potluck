@@ -45,7 +45,7 @@ It's working when:
   and several plants can share one pot.
 - **Every date can explain itself.** Schedules are calculated from the plant,
   pot, spot and season, and corrected by what you find in the soil.
-- **Every care value has a source** (#17).
+- **Every care value has a source or is marked as Potluck's estimate** (#17).
 
 ## Operating Context
 
@@ -64,7 +64,8 @@ It's working when:
 - **Today:** add pots and plants, move a plant, and see where it has lived. Water
   a pot with one tap, a whole room at once, log other care, and see its history. Set how
   often a plant needs water and fertilizer, with a winter number, and see when it's next due
-  and why. No care guide, photos or accounts yet.
+  and why. A care guide covers 14 common
+  kinds of plant. No photos or accounts yet.
 - **v1:** accounts, care logging, seasonal schedules with reasons, photos, push
   notifications and MCP (#1).
 - Self-hosted, with accounts by invitation. Moves are kept as dated history.
@@ -87,7 +88,7 @@ It's working when:
 ## Evidence on Hand
 
 - One household's answers, from 2026-12-27.
-- No plant photos, usage data, testimonials or finished care guide yet. Don't
+- No plant photos, usage data, testimonials or complete care guide yet. Don't
   invent them; mark sample content as sample.
 
 ## Product Principles

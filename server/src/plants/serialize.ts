@@ -1,15 +1,19 @@
-import type {
-  CareEntry as ApiCareEntry,
-  Container as ApiContainer,
-  ContainerDetail,
-  ContainerSummary,
-  Location as ApiLocation,
-  Placement as ApiPlacement,
-  Plant as ApiPlant,
-  PlantDetail,
-  PlantSummary,
+import {
+  scheduleKinds,
+  wateringKinds,
+  type CareEntry as ApiCareEntry,
+  type Container as ApiContainer,
+  type ContainerDetail,
+  type ContainerSummary,
+  type Location as ApiLocation,
+  type NextCare,
+  type Placement as ApiPlacement,
+  type Plant as ApiPlant,
+  type PlantDetail,
+  type PlantSummary,
+  type Schedule as ApiSchedule,
 } from '@potluck/shared'
-import type { CareEntry, Container, Location, Plant, Prisma } from '../generated/prisma/client.js'
+import type { CareEntry, Container, Location, Plant, Prisma, Schedule } from '../generated/prisma/client.js'
 
 const newestFirst = [
   { startedOn: 'desc' },
@@ -29,8 +33,10 @@ export const careInclude = {
   container: { include: { location: true } },
 } satisfies Prisma.CareEntryInclude
 
+export const isWatering = { kind: { in: [...wateringKinds] } } satisfies Prisma.CareEntryWhereInput
+
 const care = {
-  where: { kind: 'WATER' },
+  where: isWatering,
   orderBy: careNewestFirst,
   take: 1,
   include: careInclude,
@@ -38,6 +44,7 @@ const care = {
 
 export const plantInclude = {
   placements: { orderBy: newestFirst, include: placementInclude },
+  schedules: true,
 } satisfies Prisma.PlantInclude
 
 export const containerInclude = {
@@ -57,7 +64,7 @@ type PlantRow = Prisma.PlantGetPayload<{ include: typeof plantInclude }>
 type ContainerRow = Prisma.ContainerGetPayload<{ include: typeof containerInclude }>
 
 /** Prisma gives a date column as midnight UTC. */
-const toDay = (date: Date) => date.toISOString().slice(0, 10)
+export const toDay = (date: Date) => date.toISOString().slice(0, 10)
 export const fromDay = (day: string) => new Date(`${day}T00:00:00Z`)
 
 export const toLocation = ({ id, name, environment }: Location): ApiLocation => ({
@@ -109,25 +116,39 @@ function toPlacement(row: PlacementRow): ApiPlacement {
   }
 }
 
+export function toSchedule(rows: Schedule[]): ApiSchedule {
+  const one = (kind: Schedule['kind']) => {
+    const row = rows.find((schedule) => schedule.kind === kind)
+    if (!row) return null
+    const { days, winterDays, pausesInWinter } = row
+    return { days, winterDays, pausesInWinter }
+  }
+  return Object.fromEntries(scheduleKinds.map((kind) => [kind, one(kind)])) as ApiSchedule
+}
+
+type Next = NextCare | undefined
+
 /** `care` is newest first, and only needed for a plant with no pot. */
-export function toPlant(row: PlantRow, care: CareRow[]): ApiPlant {
+export function toPlant(row: PlantRow, care: CareRow[], next: Next): ApiPlant {
   const current = row.placements.find((placement) => placement.endedOn === null)
   return {
     ...toPlantSummary(row),
     placement: current ? toPlacement(current) : null,
     lastWatering: current?.containerId
       ? null
-      : lastWatering(care.filter((entry) => entry.kind === 'WATER')),
+      : lastWatering(care.filter(({ kind }) => isWatering.kind.in.some((one) => one === kind))),
+    schedule: toSchedule(row.schedules),
+    next: next ?? null,
   }
 }
 
-export const toPlantDetail = (row: PlantRow, care: CareRow[]): PlantDetail => ({
-  ...toPlant(row, care),
+export const toPlantDetail = (row: PlantRow, care: CareRow[], next: Next): PlantDetail => ({
+  ...toPlant(row, care, next),
   history: row.placements.map(toPlacement),
   care: care.map(toCareEntry),
 })
 
-export const toContainer = (row: ContainerRow): ApiContainer => ({
+export const toContainer = (row: ContainerRow, next: Next): ApiContainer => ({
   ...toContainerSummary(row),
   heightMm: row.heightMm,
   hasDrainage: row.hasDrainage,
@@ -137,10 +158,15 @@ export const toContainer = (row: ContainerRow): ApiContainer => ({
     .filter((placement) => placement.endedOn === null)
     .map((placement) => toPlantSummary(placement.plant)),
   lastWatering: lastWatering(row.care),
+  next: next ?? null,
 })
 
-export const toContainerDetail = (row: ContainerRow, care: CareRow[]): ContainerDetail => ({
-  ...toContainer(row),
+export const toContainerDetail = (
+  row: ContainerRow,
+  care: CareRow[],
+  next: Next,
+): ContainerDetail => ({
+  ...toContainer(row, next),
   history: row.placements.map((placement) => ({
     id: placement.id,
     plant: toPlantSummary(placement.plant),

@@ -5,6 +5,7 @@ import {
   locationSchema,
   plantDetailSchema,
   plantSchema,
+  seasonSchema,
   type CareInput,
   type CarePatch,
   type ContainerInput,
@@ -13,6 +14,8 @@ import {
   type MoveInput,
   type PlantInput,
   type PlantPatch,
+  type SchedulePatch,
+  type Season,
 } from '@potluck/shared'
 import { z } from 'zod'
 
@@ -62,12 +65,13 @@ async function call<T>(
 
 export const api = {
   async everything() {
-    const [locations, containers, plants] = await Promise.all([
+    const [locations, containers, plants, season] = await Promise.all([
       call(z.array(locationSchema), '/locations'),
       call(z.array(containerSchema), '/containers'),
       call(z.array(plantSchema), '/plants'),
+      call(seasonSchema.nullable(), '/season'),
     ])
-    return { locations, containers, plants }
+    return { locations, containers, plants, season }
   },
   plant: (id: string) => call(plantDetailSchema, `/plants/${id}`),
   container: (id: string) => call(containerDetailSchema, `/containers/${id}`),
@@ -80,6 +84,10 @@ export const api = {
     call(containerDetailSchema, `/containers/${id}`, input, 'PATCH'),
   editPlant: (id: string, input: PlantPatch) =>
     call(plantDetailSchema, `/plants/${id}`, input, 'PATCH'),
+  setSchedule: (id: string, input: SchedulePatch) =>
+    call(plantDetailSchema, `/plants/${id}/schedule`, input, 'PATCH'),
+  /** How Potluck knows when it's winter. */
+  setSeason: (input: Season) => call(seasonSchema, '/season', input, 'PUT'),
   correctStay: (id: string, stayId: string, input: MoveInput) =>
     call(plantDetailSchema, `/plants/${id}/stays/${stayId}`, input, 'PATCH'),
   removeStay: (id: string, stayId: string) =>

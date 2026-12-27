@@ -1,6 +1,7 @@
 import type { CareEntry, ContainerDetail, Placement, Plant, PlantDetail } from '@potluck/shared'
 import { useEffect, useState, type ReactNode } from 'react'
 import { api, type Everything } from './api'
+import { NextUp } from './schedule'
 import { Sheet } from './Sheet'
 import { Button, SheetActions } from './ui'
 import {
@@ -10,6 +11,7 @@ import {
   numbered,
   pastPlace,
   plantName,
+  plantsIn,
   potDetails,
   stayWords,
 } from './words'
@@ -33,6 +35,8 @@ interface DetailsProps {
   name: string
   everything: Everything
   onLogCare: () => void
+  onSchedule: (plant: Plant) => void
+  onSeason: () => void
   onCorrectCare: OnCorrectCare
   onEdit: () => void
   onClose: () => void
@@ -102,6 +106,8 @@ export function PlantDetails(
     detail?.history.map((stay) => ({ stay, ...pastPlace(stay, plant.id, everything) })) ?? []
   const correct = numbered(stays.map(({ stay, name }) => `Correct ${name}, ${stayWords(stay)}`))
 
+  const potId = plant.placement?.container?.id
+
   function whichPot({ container }: CareEntry) {
     if (!container) return undefined
     if (container.id === plant.placement?.container?.id) return 'Its pot'
@@ -117,6 +123,16 @@ export function PlantDetails(
       state={state}
       onRemove={detail && (() => props.onRemove(detail))}
     >
+      {detail && (
+        <NextUp
+          {...props}
+          next={detail.next}
+          together={potId ? plantsIn(potId, everything.plants) : [plant]}
+          shown={plant.placement?.kind === 'GROUND' ? [] : [plant]}
+          season={everything.season}
+        />
+      )}
+      <h3 className={heading}>Care so far</h3>
       {detail && <Care care={detail.care} where={whichPot} onCorrect={props.onCorrectCare} />}
       <h3 className={heading}>Where it has lived</h3>
       <ol className="grid gap-3">
@@ -153,6 +169,7 @@ export function PotDetails(
 ) {
   const { pot, everything } = props
   const state = useLoaded<ContainerDetail>(api.container, pot.id)
+  const inside = plantsIn(pot.id, everything.plants)
   const detail = typeof state === 'object' ? state : undefined
 
   return (
@@ -163,6 +180,10 @@ export function PotDetails(
       state={state}
       onRemove={detail && (() => props.onRemove(detail))}
     >
+      {detail?.next && (
+        <NextUp {...props} next={detail.next} together={inside} shown={inside} season={everything.season} />
+      )}
+      <h3 className={heading}>Care so far</h3>
       {detail && <Care care={detail.care} onCorrect={props.onCorrectCare} />}
       <h3 className={heading}>Plants that have lived in it</h3>
       {detail?.history.length === 0 && <p>None yet.</p>}
@@ -204,7 +225,6 @@ function Frame(props: {
         </Button>
         {props.action}
       </div>
-      <h3 className={heading}>Care</h3>
       {state === 'loading' && <p role="status">Loading…</p>}
       {state === 'failed' && <p role="alert">Couldn't load the history. Close this and try again.</p>}
       {typeof state === 'object' && props.children}

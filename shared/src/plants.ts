@@ -72,6 +72,41 @@ export const plantInput = z
     path: ['nickname'],
   })
 
+/** CHANGE_WATER is only for a plant in water. It's logged as WATER, but has its own number. */
+export const scheduleKinds = ['WATER', 'FERTILIZE', 'CHANGE_WATER'] as const
+
+const everyDays = z.number().int().min(1).max(365)
+/** How often one plant needs something. */
+const numbers = z.strictObject({
+  /** In the growing season, or all year if winter is no different. */
+  days: everyDays,
+  /** Null when winter is no different, or it pauses. */
+  winterDays: everyDays.nullable(),
+  pausesInWinter: z.boolean(),
+})
+const allYear = numbers.refine((n) => n.winterDays === null && !n.pausesInWinter, {
+  message: 'Changing the water has one number all year.',
+})
+/** Null clears one. Leaving one out keeps it. */
+export const schedulePatch = z
+  .strictObject({
+    WATER: numbers.refine((n) => !n.pausesInWinter, "Watering can't pause.").nullable(),
+    FERTILIZE: numbers
+      .refine((n) => !(n.pausesInWinter && n.winterDays), "It can't pause and have a winter number.")
+      .nullable(),
+    CHANGE_WATER: allYear.nullable(),
+  })
+  .partial()
+
+/** How to tell when it's winter at home. */
+export const seasonSchema = z.discriminatedUnion('kind', [
+  /** Whole degrees, south is negative. That's close enough, and doesn't say where home is. */
+  z.strictObject({ kind: z.literal('DAY_LENGTH'), latitude: z.number().int().min(-90).max(90) }),
+  /** Switched by hand. */
+  z.strictObject({ kind: z.literal('GROWING') }),
+  z.strictObject({ kind: z.literal('WINTER') }),
+])
+
 /** Care of a whole pot, which counts for every plant in it. */
 export const potCare = ['WATER', 'FERTILIZE', 'FLUSH', 'FRESH_SOIL', 'ROTATE'] as const
 /** Care of one plant. CUSTOM can be either. */
@@ -138,6 +173,38 @@ export const careEntrySchema = z.object({
   customName: z.string().nullable(),
   notes: z.string().nullable(),
 })
+/** Flushing soaks the soil, so it counts as a watering. */
+export const wateringKinds = ['WATER', 'FLUSH'] as const satisfies readonly (typeof careKinds)[number][]
+
+/** When something is next needed, worked out from when it was last done. */
+const dueSchema = z.union([
+  z.object({
+    on: day,
+    /** What it's counted from. */
+    last: day,
+    /** Whose number it is. In a shared pot, the plant that needs it first. */
+    plantId: id,
+    /** Others in the pot with no date for this, so any of them could need it sooner. */
+    uncounted: z.array(id),
+    numbers,
+    /** Which number it used. BETWEEN is part of each. */
+    season: z.enum(['ALL_YEAR', 'GROWING', 'WINTER', 'BETWEEN']),
+    /** It's winter now, and this waits until it's over. */
+    paused: z.boolean(),
+  }),
+  z.object({
+    on: z.null(),
+    why: z.enum(['OUTDOORS', 'NO_NUMBER', 'NEVER_DONE', 'NO_SEASON', 'PAUSED']),
+  }),
+])
+export const nextCareSchema = z.object({
+  /** For a plant in water, when to change it. */
+  water: dueSchema,
+  /** Null for a plant in water. */
+  fertilizer: dueSchema.nullable(),
+})
+const scheduleSchema = z.record(z.enum(scheduleKinds), numbers.nullable())
+
 const stay = { startedOn: day, endedOn: day.nullable() }
 
 const placementSchema = z.object({
@@ -152,6 +219,9 @@ export const plantSchema = plantSummary.extend({
   placement: placementSchema.nullable(),
   /** For a plant with no pot: its own, or its last pot's. In a pot, see the container's. */
   lastWatering: careEntrySchema.nullable(),
+  schedule: scheduleSchema,
+  /** Its pot's, or its own if it has none. */
+  next: nextCareSchema.nullable(),
 })
 export const plantDetailSchema = plantSchema.extend({
   /** Newest first, including where it is now. */
@@ -167,6 +237,8 @@ export const containerSchema = containerSummary.extend({
   /** The plants in it now. */
   plants: z.array(plantSummary),
   lastWatering: careEntrySchema.nullable(),
+  /** Null when it's empty. */
+  next: nextCareSchema.nullable(),
 })
 export const containerDetailSchema = containerSchema.extend({
   /** Every plant that has been in it, newest first. */
@@ -189,6 +261,13 @@ export type PlantDetail = z.infer<typeof plantDetailSchema>
 export type PlantInput = z.infer<typeof plantInput>
 export type ContainerPatch = z.infer<typeof containerPatch>
 export type PlantPatch = z.infer<typeof plantPatch>
+export type ScheduleKind = (typeof scheduleKinds)[number]
+export type ScheduleNumbers = z.infer<typeof numbers>
+export type Schedule = z.infer<typeof scheduleSchema>
+export type SchedulePatch = z.infer<typeof schedulePatch>
+export type Season = z.infer<typeof seasonSchema>
+export type Due = z.infer<typeof dueSchema>
+export type NextCare = z.infer<typeof nextCareSchema>
 export type CareEntry = z.infer<typeof careEntrySchema>
 export type CareKind = CareEntry['kind']
 export type CareInput = z.infer<typeof careInput>

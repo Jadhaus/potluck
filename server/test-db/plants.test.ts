@@ -9,7 +9,7 @@ const database = createDatabase(testDatabaseUrl())
 const app = createApp({ database })
 const api = request(app)
 
-beforeEach(() => database.$executeRaw`TRUNCATE "Location", "Container", "Plant" CASCADE`)
+beforeEach(() => database.$executeRaw`TRUNCATE "Location", "Container", "Plant", "Home" CASCADE`)
 afterAll(() => database.$disconnect())
 
 async function post<T>(path: string, body: object, status = 201, field?: string): Promise<T> {
@@ -457,6 +457,122 @@ describe('care', () => {
   })
 })
 
+describe('due dates', () => {
+  const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10)
+  const log = (pot: { id: string }, kinds: string[], on: string) =>
+    post<CareEntry[]>('/care', { to: [{ kind: 'CONTAINER', containerId: pot.id }], kinds, on })
+  const set = (plant: { id: string }, body: object, status = 200) =>
+    api.patch(`/api/plants/${plant.id}/schedule`).send(body).expect(status)
+  const every = (days: number, more: object = {}) => ({
+    days,
+    winterDays: null,
+    pausesInWinter: false,
+    ...more,
+  })
+  const next = async (pot: { id: string }) =>
+    (await get<ContainerDetail>(`/containers/${pot.id}`)).next
+
+  it('counts from the last watering, so undoing one brings the old date back', async () => {
+    const pot = await addPot()
+    const ivy = await addPlant('Ivy', inPot(pot))
+    expect(await next(pot)).toMatchObject({ water: { on: null, why: 'NO_NUMBER' } })
+    await set(ivy, { WATER: every(7) })
+    expect(await next(pot)).toMatchObject({
+      water: { on: null, why: 'NEVER_DONE' },
+      fertilizer: { why: 'NO_NUMBER' },
+    })
+    await log(pot, ['WATER'], day(9))
+    // Flushing soaks the soil, so it counts too. Fresh soil doesn't.
+    const [flush] = await log(pot, ['FLUSH'], day(3))
+    await log(pot, ['FRESH_SOIL'], day(1))
+    expect(await next(pot)).toMatchObject({ water: { on: day(-4), last: day(3), plantId: ivy.id } })
+    expect((await get<ContainerDetail[]>('/containers'))[0]).toMatchObject({
+      next: { water: { on: day(-4) } },
+      lastWatering: { kind: 'FLUSH' },
+    })
+    expect(await get(`/care/watered?on=${day(3)}`)).toEqual([pot.id])
+    await api.delete(`/api/care/${flush!.id}`).expect(200)
+    expect(await next(pot)).toMatchObject({ water: { on: day(2) } })
+    expect((await get<PlantDetail>(`/plants/${ivy.id}`)).next).toEqual(await next(pot))
+  })
+
+  it('follows the plant that needs it first, and takes its last watering along on a move', async () => {
+    const [shared, old] = [await addPot({ name: 'Shared' }), await addPot({ name: 'Old' })]
+    const cactus = await addPlant('Cactus', inPot(shared))
+    const fern = await addPlant('Fern', inPot(old))
+    const mystery = await addPlant('Mystery', inPot(shared))
+    await set(cactus, { WATER: every(30) })
+    await set(fern, { WATER: every(5) })
+    await log(shared, ['WATER'], day(20))
+    await log(old, ['WATER'], day(4))
+    expect(await next(shared)).toMatchObject({ water: { on: day(-10), plantId: cactus.id, uncounted: [mystery.id] },
+    })
+    await post(`/plants/${fern.id}/moves`, { to: inPot(shared), on: day(2) })
+    expect(await next(shared)).toMatchObject({
+      water: { on: day(-1), last: day(4), plantId: fern.id },
+    })
+    expect(await next(old)).toBeNull()
+    await log(shared, ['WATER'], day(1))
+    expect(await next(shared)).toMatchObject({ water: { on: day(-4), last: day(1) } })
+  })
+
+  it('keeps a number for water apart from the one for a pot', async () => {
+    const cutting = await addPlant('Cutting', { kind: 'WATER', locationId: null }, day(3))
+    await set(cutting, { CHANGE_WATER: every(7), WATER: every(10) })
+    const detail = () => get<PlantDetail>(`/plants/${cutting.id}`)
+    // Counted from the day it went into fresh water.
+    expect((await detail()).next).toMatchObject({ water: { on: day(-4) }, fertilizer: null })
+    await post('/care', { to: [{ kind: 'PLANT', plantId: cutting.id }], kinds: ['WATER'], on: day(1) })
+    expect((await detail()).next).toMatchObject({ water: { on: day(-6) } })
+    await post(`/plants/${cutting.id}/moves`, { to: inPot(await addPot()), on: day(0) })
+    expect((await detail()).next).toMatchObject({ water: { on: day(-9) } })
+  })
+
+  it('gives no dates outdoors', async () => {
+    const balcony = await post<{ id: string }>('/locations', { name: 'Balcony', environment: 'OUTDOOR' })
+    const pot = await addPot({ locationId: balcony.id })
+    await set(await addPlant('Lavender', inPot(pot)), { WATER: every(7) })
+    await log(pot, ['WATER'], day(1))
+    expect(await next(pot)).toMatchObject({ water: { on: null, why: 'OUTDOORS' } })
+    const lilac = await addPlant('Lilac', { kind: 'GROUND', locationId: null })
+    const { next: ground } = await get<PlantDetail>(`/plants/${lilac.id}`)
+    expect(ground).toMatchObject({ water: { why: 'OUTDOORS' } })
+  })
+
+  it('asks about winter only when it matters, and changes only what was sent', async () => {
+    const pot = await addPot()
+    const ivy = await addPlant('Ivy', inPot(pot))
+    await log(pot, ['WATER', 'FERTILIZE'], day(1))
+    await set(ivy, { WATER: every(7, { winterDays: 14 }) })
+    await set(ivy, { FERTILIZE: every(28, { pausesInWinter: true }) })
+    expect(await get('/season')).toBeNull()
+    expect(await next(pot)).toMatchObject({ water: { why: 'NO_SEASON' }, fertilizer: { why: 'NO_SEASON' } })
+
+    const season = (body: object, status = 200) => api.put('/api/season').send(body).expect(status)
+    await season({ kind: 'WINTER' })
+    expect(await next(pot)).toMatchObject({ water: { on: day(-13) }, fertilizer: { why: 'PAUSED' } })
+    await season({ kind: 'GROWING' })
+    expect(await next(pot)).toMatchObject({ water: { on: day(-6) }, fertilizer: { on: day(-27) } })
+    await season({ kind: 'DAY_LENGTH', latitude: -34 })
+    expect(await get('/season')).toEqual({ kind: 'DAY_LENGTH', latitude: -34 })
+    await season({ kind: 'DAY_LENGTH' }, 400)
+    await season({ kind: 'DAY_LENGTH', latitude: 91 }, 400)
+
+    await set(ivy, { WATER: null })
+    expect((await get<PlantDetail>(`/plants/${ivy.id}`)).schedule).toEqual({
+      WATER: null,
+      FERTILIZE: every(28, { pausesInWinter: true }),
+      CHANGE_WATER: null,
+    })
+    await set(ivy, { WATER: every(0) }, 400)
+    await set(ivy, { WATER: every(7, { pausesInWinter: true }) }, 400)
+    await set({ id: 'nope' }, { WATER: every(7) }, 404)
+    // Its schedule goes with it.
+    await api.delete(`/api/plants/${ivy.id}`).expect(200)
+    expect(await database.schedule.count()).toBe(0)
+  })
+})
+
 describe('the database itself refuses', () => {
   const day = new Date('2026-01-01')
 
@@ -486,6 +602,22 @@ describe('the database itself refuses', () => {
     await expect(add('d', { containerId: pot.id, kind: 'ROTATE', amountMl: 5 })).rejects.toThrow()
     await expect(add('e', { containerId: pot.id, kind: 'CUSTOM' })).rejects.toThrow()
     await expect(add('f', { containerId: pot.id })).resolves.toBeTruthy()
+  })
+
+  it('contradictory schedules and settings', async () => {
+    const ivy = await addPlant('Ivy', { kind: 'WATER', locationId: null })
+    const add = (data: object) =>
+      database.schedule.create({ data: { plantId: ivy.id, kind: 'WATER', days: 7, ...data } })
+    await expect(add({ days: 0 })).rejects.toThrow()
+    await expect(add({ winterDays: 400 })).rejects.toThrow()
+    await expect(add({ pausesInWinter: true })).rejects.toThrow()
+    await expect(add({ kind: 'CHANGE_WATER', winterDays: 9 })).rejects.toThrow()
+    await expect(add({})).resolves.toBeTruthy()
+    const home = (data: object) => database.home.create({ data: { season: 'WINTER', ...data } })
+    await expect(home({ id: 2 })).rejects.toThrow()
+    await expect(home({ latitude: 40 })).rejects.toThrow()
+    await expect(home({ season: 'DAY_LENGTH' })).rejects.toThrow()
+    await expect(home({})).resolves.toBeTruthy()
   })
 
   it('a plant that is its own parent', async () => {

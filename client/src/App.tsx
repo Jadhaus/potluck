@@ -4,6 +4,7 @@ import { flushSync } from 'react-dom'
 import { api, ApiError, type Everything } from './api'
 import { idOf, nameOf, target, type Subject } from './care'
 import { hasCare } from './LogRoom'
+import { clashes, needsSeason, rowStatus } from './schedule'
 import type { Saved } from './forms'
 import { OpenPanel, type Panel } from './Panel'
 import { Plate, Sprout } from './pictures'
@@ -132,7 +133,7 @@ export function App() {
   /** The links under a pot, or under a plant that has none. */
   function links(of: Subject, label: string, vacant = false) {
     const id = idOf(of)
-    const { lastWatering } = 'pot' in of ? of.pot : of.plant
+    const { lastWatering, next } = 'pot' in of ? of.pot : of.plant
     // A plant just out of a pot shows that pot's watering, which isn't its own to undo.
     const own = 'pot' in of || !lastWatering?.container
     const wateredToday = lastWatering && own && agoWords(lastWatering.on) === 'today'
@@ -163,7 +164,7 @@ export function App() {
             {vacant
               ? // An unnamed pot already says so in its name.
                 'pot' in of && of.pot.name && 'Empty'
-              : lastWatering && !wateredToday && `Last watered ${agoWords(lastWatering.on)}`}
+              : !wateredToday && rowStatus(next, lastWatering ? agoWords(lastWatering.on) : undefined)}
           </span>
           <Button
             look="quiet"
@@ -237,6 +238,9 @@ export function App() {
           </div>
         </div>
         {links({ pot: container }, label, plants.length === 0)}
+        {container.next?.water.on && clashes(plants, 'WATER') && (
+          <p className="pb-2 text-[0.9375rem]">Its plants need different watering. See Details.</p>
+        )}
         {plants.length > 0 && (
           <ul className="mt-1 -mb-2.5 divide-y divide-line border-t border-line">{plants.map(plantRow)}</ul>
         )}
@@ -300,13 +304,16 @@ export function App() {
       )}
 
       {everything && hasCare(everything) && (
-        <Button
-          id="log-room"
-          className="justify-self-start"
-          onClick={(event) => open(event, { show: 'log-room' })}
-        >
-          Log care for a room
-        </Button>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Button id="log-room" onClick={(event) => open(event, { show: 'log-room' })}>
+            Log care for a room
+          </Button>
+          {needsSeason(everything.plants) && (
+            <Button look="quiet" onClick={(event) => open(event, { show: 'season' })}>
+              Winter setting
+            </Button>
+          )}
+        </div>
       )}
 
       {everything && everything.containers.length > 0 && (

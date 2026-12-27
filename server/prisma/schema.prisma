@@ -81,6 +81,7 @@ model Plant {
   updatedAt  DateTime      @updatedAt
   placements Placement[]
   care       CareEntry[]
+  schedules  Schedule[]
   /// For the family tree (#39). A cutting has one parent, a seed cross two.
   parents    PlantParent[] @relation("child")
   children   PlantParent[] @relation("parent")
@@ -123,6 +124,43 @@ enum PlacementKind {
   CONTAINER
   WATER
   GROUND
+}
+
+/// How often one plant needs something, as chosen by a person. It moves with the
+/// plant, and is used as it is: never adjusted for the pot, soil or light.
+model Schedule {
+  plant          Plant        @relation(fields: [plantId], references: [id], onDelete: Cascade)
+  plantId        String
+  kind           ScheduleKind
+  /// In the growing season, or all year if winter is no different.
+  days           Int
+  /// Null when winter is no different, or it pauses.
+  winterDays     Int?
+  pausesInWinter Boolean      @default(false)
+
+  @@id([plantId, kind])
+}
+
+enum ScheduleKind {
+  WATER
+  FERTILIZE
+  /// For a plant in water. Done by logging WATER.
+  CHANGE_WATER
+}
+
+/// The one row of settings for this home. Missing until someone sets them.
+model Home {
+  id       Int        @id @default(1)
+  /// How to tell when it's winter.
+  season   SeasonKind
+  /// Whole degrees, south is negative. Set only for DAY_LENGTH.
+  latitude Int?
+}
+
+enum SeasonKind {
+  DAY_LENGTH
+  GROWING
+  WINTER
 }
 
 /// One job done on one day. Pot care is on the container and counts for every

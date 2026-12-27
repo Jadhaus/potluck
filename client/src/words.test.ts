@@ -55,6 +55,7 @@ describe('telling pots and plants apart', () => {
     hasMossPole: false,
     plants: [],
     lastWatering: null,
+    next: null,
     id,
     ...more,
   })
@@ -72,11 +73,14 @@ describe('telling pots and plants apart', () => {
     species: 'Epipremnum aureum',
     placement: stay(container),
     lastWatering: null,
+    schedule: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
+    next: null,
   })
   const all = (containers: Container[], plants: Plant[] = []) => ({
     locations: [kitchen, office],
     containers,
     plants,
+    season: null,
   })
   const potNames = (containers: Container[], plants?: Plant[]) => [
     ...nameAll(all(containers, plants)).pots.values(),

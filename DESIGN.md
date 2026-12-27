@@ -285,6 +285,16 @@ A sheet rises from the bottom on a phone and sits in the middle on a wider scree
   form links to its pot's.
 - Say when it was last done, never that it's late.
 
+### Due dates
+
+- A row says when it's next needed: "Water in about 3 days", then "Ready for water". Never
+  "late" or "overdue", and one job per pot however long it's been.
+- **Details** has the reason right under each date, with the numbers behind it.
+- With no date, say what's missing and how to fix it. Don't guess a number.
+- A shared pot follows the plant that needs it first. Say which one, and warn when another
+  needs it half as often or less.
+- Paused in winter means no fertilizer date until winter is over, even if it was due before.
+
 ### Removing
 
 The question names the thing, says exactly what will be deleted and that it can't be

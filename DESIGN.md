@@ -271,6 +271,17 @@ A sheet rises from the bottom on a phone and sits in the middle on a wider scree
   Done. Only do this where people add several in a row.
 - A row has room for two links, so a row's other actions live in its **Details** sheet.
 
+### Logging care
+
+- **Watering** is a quiet link on the pot, or on a plant with no pot. One tap saves it.
+  The link then reads "Watered today", and tapping that offers undo or another watering.
+  If it didn't save, that's said right under the link.
+- **Everything else** is **Log care** in Details: tick what was done, then save. The day
+  starts as today; the amount and notes fold under More details.
+- Offer only what fits. Water, fertilizer and soil belong to the pot, so a potted plant's
+  form links to its pot's.
+- Say when it was last done, never that it's late.
+
 ### Removing
 
 The question names the thing, says exactly what will be deleted and that it can't be

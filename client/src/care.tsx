@@ -1,0 +1,223 @@
+import {
+  plantCare,
+  potCare,
+  type CareEntry,
+  type CareInput,
+  type CareKind,
+  type Container,
+  type Plant,
+} from '@potluck/shared'
+import { useState } from 'react'
+import { api, ApiError, type Everything } from './api'
+import { DayField, read, type FormProps } from './forms'
+import { Button, Checkbox, Form, MoreDetails, TextField } from './ui'
+import { careName, careWords, dayWords, lowerFirst, nameAll, plantName } from './words'
+
+/** What was cared for: a whole pot, or one plant. */
+export type Subject = { pot: Container } | { plant: Plant }
+
+export const idOf = (of: Subject) => ('pot' in of ? of.pot.id : of.plant.id)
+export const target = (of: Subject): CareInput['to'] =>
+  'pot' in of
+    ? { kind: 'CONTAINER', containerId: of.pot.id }
+    : { kind: 'PLANT', plantId: of.plant.id }
+
+export function nameOf(of: Subject, everything: Everything): string {
+  const names = nameAll(everything)
+  return 'pot' in of
+    ? (names.pots.get(of.pot.id) ?? 'Pot')
+    : (names.plants.get(of.plant.id) ?? plantName(of.plant))
+}
+
+/** A plant with no pot gets everything on itself, but has no potting soil to flush or change. */
+function kindsFor(of: Subject): CareKind[] {
+  if ('pot' in of) return [...potCare, 'CUSTOM']
+  if (of.plant.placement?.container) return [...plantCare, 'CUSTOM']
+  return ['WATER', 'FERTILIZE', 'ROTATE', ...plantCare, 'CUSTOM']
+}
+
+const readAmount = (data: FormData) => {
+  const amount = read(data, 'amountMl')
+  return amount === null ? null : Number(amount)
+}
+const AmountField = ({ start }: { start?: number | null }) => (
+  <TextField
+    label="Water, in ml"
+    name="amountMl"
+    type="number"
+    inputMode="numeric"
+    min="1"
+    max="100000"
+    step="1"
+    defaultValue={start ?? ''}
+  />
+)
+const CustomField = ({ label, start }: { label: string; start?: string | null }) => (
+  <TextField
+    label={label}
+    name="customName"
+    required
+    maxLength={100}
+    defaultValue={start ?? ''}
+  />
+)
+const NotesField = ({ start }: { start?: string | null }) => (
+  <TextField label="Notes" name="notes" maxLength={1000} defaultValue={start ?? ''} />
+)
+
+export function LogCare(props: FormProps & { of: Subject; onLogPot?: () => void }) {
+  const { of, everything, onDone, onCancel, onLogPot } = props
+  const [kinds, setKinds] = useState<CareKind[]>([])
+  const name = nameOf(of, everything)
+
+  async function save(data: FormData) {
+    if (kinds.length === 0) throw new ApiError('Tick at least one thing you did.')
+    const customName = read(data, 'customName')
+    await api.logCare({
+      to: target(of),
+      kinds,
+      on: read(data, 'on') ?? '',
+      amountMl: readAmount(data),
+      customName,
+      notes: read(data, 'notes'),
+    })
+    const done = kinds.map((kind) => 
+      lowerFirst(kind === 'CUSTOM' && customName ? customName : careWords[kind]),
+    )
+    await onDone({ id: idOf(of), message: `${name}: ${done.join(', ')}.` })
+  }
+
+  return (
+    <Form title={`Log care for ${name}`} submit="Save care" onSubmit={save} onCancel={onCancel}>
+      <fieldset>
+        <legend className="mb-1 font-semibold">What did you do?</legend>
+        <div className="grid grid-cols-2 gap-x-3">
+          {kindsFor(of).map((kind) => (
+            <Checkbox
+              key={kind}
+              label={careWords[kind]}
+              name="kinds"
+              value={kind}
+              checked={kinds.includes(kind)}
+              onChange={(e) =>
+                setKinds(e.target.checked ? [...kinds, kind] : kinds.filter((k) => k !== kind))
+              }
+            />
+          ))}
+        </div>
+      </fieldset>
+      {kinds.includes('CUSTOM') && <CustomField label="What else did you do?" />}
+      {onLogPot && (
+        <div>
+          <p className="text-muted">Water, fertilizer and soil are logged on its pot.</p>
+          <Button look="quiet" onClick={onLogPot}>
+            Log care for its pot
+          </Button>
+        </div>
+      )}
+      {'pot' in of && (
+        <p className="text-muted">
+          This counts for every plant in the pot. Repotted into a different one? Use Move in the
+          plant's details.
+        </p>
+      )}
+      <DayField label="Day" />
+      <MoreDetails open={false}>
+        {kinds.includes('WATER') && <AmountField />}
+        <NotesField />
+      </MoreDetails>
+    </Form>
+  )
+}
+
+type EntryProps = FormProps & { of: Subject; entry: CareEntry }
+
+/** Says who else a change to pot care touches, since it can be opened from one plant. */
+const Shared = ({ entry }: { entry: CareEntry }) =>
+  entry.container && (
+    <p className="text-muted">This counts for every plant that was in the pot that day.</p>
+  )
+
+export function CorrectCare(props: EntryProps & { onRemove: () => void }) {
+  const { of, entry, everything, onDone, onCancel, onRemove } = props
+
+  async function save(data: FormData) {
+    await api.correctCare(entry.id, {
+      on: read(data, 'on') ?? '',
+      notes: read(data, 'notes'),
+      ...(entry.kind === 'WATER' && { amountMl: readAmount(data) }),
+      ...(entry.kind === 'CUSTOM' && { customName: read(data, 'customName') }),
+    })
+    await onDone({ id: idOf(of), message: `Care corrected for ${nameOf(of, everything)}.` })
+  }
+
+  return (
+    <Form
+      title={`Correct: ${careName(entry)}`}
+      submit="Save changes"
+      onSubmit={save}
+      onCancel={onCancel}
+    >
+      <Shared entry={entry} />
+      {entry.kind === 'CUSTOM' && <CustomField label="What did you do?" start={entry.customName} />}
+      <DayField label="Day" start={entry.on} />
+      {entry.kind === 'WATER' && <AmountField start={entry.amountMl} />}
+      <NotesField start={entry.notes} />
+      <Button look="quiet" className="justify-self-start" onClick={onRemove}>
+        Remove this entry
+      </Button>
+    </Form>
+  )
+}
+
+export function RemoveCare({ of, entry, everything, onDone, onCancel }: EntryProps) {
+  async function remove() {
+    await api.removeCare(entry.id)
+    await onDone({ id: idOf(of), message: `Care corrected for ${nameOf(of, everything)}.` })
+  }
+
+  return (
+    <Form
+      title="Remove this care entry?"
+      submit="Remove entry"
+      danger
+      cancel="Keep it"
+      onSubmit={remove}
+      onCancel={onCancel}
+    >
+      <p>
+        <strong className="block">{careName(entry)}</strong>
+        {dayWords(entry.on)}
+      </p>
+      <Shared entry={entry} />
+      <p>It can't be undone.</p>
+    </Form>
+  )
+}
+
+/** Opened by tapping "Watered today". */
+export function WateredToday(props: EntryProps & { onAgain: () => void }) {
+  const { of, entry, everything, onDone, onCancel, onAgain } = props
+  const name = nameOf(of, everything)
+
+  async function undo() {
+    await api.removeCare(entry.id)
+    await onDone({ id: idOf(of), message: `Watering undone for ${name}.` })
+  }
+
+  return (
+    <Form
+      title={`${name} was watered today`}
+      submit="Undo watering"
+      danger
+      cancel="Close"
+      onSubmit={undo}
+      onCancel={onCancel}
+    >
+      <p>Tapped it by mistake? Undo it. If you've watered again, you can log that too.</p>
+      <Button className="justify-self-start" onClick={onAgain}>
+        Log another watering
+      </Button>
+    </Form>
+  )
+}

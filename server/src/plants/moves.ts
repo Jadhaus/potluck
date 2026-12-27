@@ -7,7 +7,7 @@ import { fromDay } from './serialize.js'
 
 const dayMs = 24 * 60 * 60 * 1000
 
-function checkNotFuture(day: string) {
+export function checkNotFuture(day: string) {
   // The person can be a day ahead of UTC, so allow one day.
   if (fromDay(day).getTime() > Date.now() + dayMs) {
     throw new RequestError(400, "The date can't be in the future.", 'on')
@@ -148,13 +148,14 @@ export function removeStay(database: Database, plantId: string, id: string) {
   })
 }
 
-/** Deletes a plant that was added by mistake, and its history. */
+/** Deletes a plant that was added by mistake, its history and its own care. Pot care stays. */
 export function removePlant(database: Database, id: string) {
   return database.$transaction(async (tx) => {
     await lockPlant(tx, id)
     if (await tx.plantParent.findFirst({ where: { parentId: id } })) {
       throw new RequestError(409, "Other plants were grown from this one, so it can't be removed.")
     }
+    await tx.careEntry.deleteMany({ where: { plantId: id } })
     await tx.placement.deleteMany({ where: { plantId: id } })
     await tx.plant.delete({ where: { id } })
   })
@@ -173,6 +174,7 @@ export function removeContainer(database: Database, id: string) {
         "Plants have lived in this pot, so it can't be removed. Correct their history first.",
       )
     }
+    await tx.careEntry.deleteMany({ where: { containerId: id } })
     await tx.container.delete({ where: { id } })
   })
 }

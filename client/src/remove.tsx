@@ -1,4 +1,4 @@
-import type { Container, ContainerDetail, Placement, Plant } from '@potluck/shared'
+import type { CareEntry, Container, ContainerDetail, Plant, PlantDetail } from '@potluck/shared'
 import { api } from './api'
 import type { FormProps, StayOf } from './forms'
 import { Sheet } from './Sheet'
@@ -11,10 +11,16 @@ function neighbour(items: { id: string }[], id: string): string | undefined {
   return (items[index + 1] ?? items[index - 1])?.id
 }
 
-export function RemovePlant(props: FormProps & { plant: Plant; history: Placement[] }) {
-  const { plant, history, everything, onDone, onCancel } = props
+const entries = (care: CareEntry[]) =>
+  care.length === 1 ? '1 care entry' : `${care.length} care entries`
+
+export function RemovePlant(props: FormProps & { plant: Plant; detail: PlantDetail }) {
+  const { plant, detail, everything, onDone, onCancel } = props
   const name = nameAll(everything).plants.get(plant.id) ?? plantName(plant)
+  const { history } = detail
   const first = history.at(-1)
+  // Its pots keep theirs.
+  const own = detail.care.filter((entry) => !entry.container)
 
   async function remove() {
     await api.removePlant(plant.id)
@@ -39,7 +45,7 @@ export function RemovePlant(props: FormProps & { plant: Plant; history: Placemen
         This deletes {plantName(plant)}
         {first &&
           ` and its history: ${history.length === 1 ? '1 stay' : `${history.length} stays`} since ${dayWords(first.startedOn)}`}
-        . It can't be undone.
+        {own.length > 0 && `, and ${entries(own)} of its own`}. It can't be undone.
       </p>
       <p>
         Only remove a plant you added by mistake. If it died or went to a new home, keep it, so its
@@ -49,12 +55,10 @@ export function RemovePlant(props: FormProps & { plant: Plant; history: Placemen
   )
 }
 
-export function RemovePot(
-  props: FormProps & { pot: Container; history: ContainerDetail['history'] },
-) {
-  const { pot, history, everything, onDone, onCancel } = props
+export function RemovePot(props: FormProps & { pot: Container; detail: ContainerDetail }) {
+  const { pot, detail, everything, onDone, onCancel } = props
   const name = nameAll(everything).pots.get(pot.id) ?? 'this pot'
-  const lived = [...new Map(history.map(({ plant }) => [plant.id, plant])).values()]
+  const lived = [...new Map(detail.history.map(({ plant }) => [plant.id, plant])).values()]
 
   if (lived.length > 0) {
     const one = lived.length === 1
@@ -93,7 +97,11 @@ export function RemovePot(
       onSubmit={remove}
       onCancel={onCancel}
     >
-      <p>This deletes the pot and its details. No plants have lived in it. It can't be undone.</p>
+      <p>
+        This deletes the pot and its details
+        {detail.care.length > 0 && `, with ${entries(detail.care)}`}. No plants have lived in it. It
+        can't be undone.
+      </p>
     </Form>
   )
 }

@@ -110,7 +110,7 @@ export function SelectField(all: Labelled & ComponentProps<'select'>) {
 export function Checkbox({ label, ...props }: { label: string } & ComponentProps<'input'>) {
   return (
     <label className="flex min-h-11 items-center gap-3">
-      <input type="checkbox" className="size-5" {...props} />
+      <input type="checkbox" className="size-5 shrink-0" {...props} />
       {label}
     </label>
   )

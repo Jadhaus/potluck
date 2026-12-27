@@ -1,4 +1,6 @@
 import type {
+  CareEntry,
+  CareKind,
   Container,
   ContainerSummary,
   Location,
@@ -55,7 +57,7 @@ export const fromMm = (mm: number, unit: Unit) => Math.round((mm / mmPer[unit]) 
 const sizeWords = (mm: number) =>
   savedUnit() === 'cm' ? `${fromMm(mm, 'cm')} cm` : `${fromMm(mm, 'in')}-inch`
 
-const lowerFirst = (words: string) => words.charAt(0).toLowerCase() + words.slice(1)
+export const lowerFirst = (words: string) => words.charAt(0).toLowerCase() + words.slice(1)
 const kindOf = ({ type }: ContainerSummary) => (type === 'OTHER' ? 'Container' : typeWords[type])
 
 /** Size and material, for example "6-inch terracotta". Empty when neither is known. */
@@ -212,7 +214,11 @@ export function towards({ kind, container }: Placement, before: Everything): str
  * A place in a plant's past. A pot's contents have changed since, so what's in it goes by
  * "now" and isn't its name.
  */
-export function pastPlace(stay: Placement, plantId: string, { containers, plants }: Everything) {
+export function pastPlace(
+  stay: Pick<Placement, 'container' | 'kind' | 'location'>,
+  plantId: string,
+  { containers, plants }: Everything,
+) {
   const { container, kind, location } = stay
   const room = location && locationWords(location)
   if (!container) {
@@ -249,6 +255,44 @@ export const dayWords = (day: string) =>
     dateStyle: 'medium',
     timeZone: 'UTC',
   })
+
+export const careWords = {
+  WATER: 'Watered',
+  FERTILIZE: 'Fertilized',
+  FLUSH: 'Flushed the soil',
+  FRESH_SOIL: 'Changed the soil',
+  ROTATE: 'Rotated',
+  PRUNE: 'Pruned',
+  CLEAN_LEAVES: 'Cleaned the leaves',
+  MIST: 'Misted',
+  CUSTOM: 'Something else',
+} satisfies Record<CareKind, string>
+
+export const careName = ({ kind, customName }: Pick<CareEntry, 'kind' | 'customName'>) =>
+  customName ?? careWords[kind]
+
+/** "today", "3 days ago", or the date once counting days stops helping. */
+export function agoWords(day: string): string {
+  const days = Math.round((Date.parse(today()) - Date.parse(day)) / (24 * 60 * 60 * 1000))
+  if (days <= 0) return 'today'
+  if (days === 1) return 'yesterday'
+  return days < 14 ? `${days} days ago` : `on ${dayWords(day)}`
+}
+
+/** The latest of each kind, newest first, as in "Watered 3 days ago". Custom care is only in the list. */
+export function lastCare(care: CareEntry[]): string[] {
+  const latest = new Map<CareKind, CareEntry>()
+  for (const entry of care) {
+    if (entry.kind !== 'CUSTOM' && !latest.has(entry.kind)) latest.set(entry.kind, entry)
+  }
+  return [...latest.values()].map((entry) => `${careWords[entry.kind]} ${agoWords(entry.on)}`)
+}
+
+/** Adds a number to any that would read the same. */
+export const numbered = (labels: string[]) =>
+  labels.map((label, i) =>
+    labels.indexOf(label) === labels.lastIndexOf(label) ? label : `${label}, number ${i + 1}`,
+  )
 
 /** "Since Mar 1, 2026", or both ends once it's over. */
 export const stayWords = ({ startedOn, endedOn }: Pick<Placement, 'startedOn' | 'endedOn'>) =>

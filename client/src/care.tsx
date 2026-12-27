@@ -29,10 +29,11 @@ export function nameOf(of: Subject, everything: Everything): string {
     : (names.plants.get(of.plant.id) ?? plantName(of.plant))
 }
 
-/** A plant with no pot gets everything on itself, but has no potting soil to flush or change. */
+/** A plant with no pot gets everything on itself. In water, there's no soil to care for. */
 function kindsFor(of: Subject): CareKind[] {
   if ('pot' in of) return [...potCare, 'CUSTOM']
   if (of.plant.placement?.container) return [...plantCare, 'CUSTOM']
+  if (of.plant.placement?.kind === 'GROUND') return [...potCare, ...plantCare, 'CUSTOM']
   return ['WATER', 'FERTILIZE', 'ROTATE', ...plantCare, 'CUSTOM']
 }
 

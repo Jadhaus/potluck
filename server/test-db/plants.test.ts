@@ -330,6 +330,37 @@ describe('care', () => {
     await api.delete(`/api/care/${newest!.id}`).expect(404)
   })
 
+  it("counts an old pot's waterings once a plant has no pot again", async () => {
+    const pot = await addPot()
+    const cutting = await addPlant('Cutting', water)
+    const last = async (path: string) => {
+      const found = await get<PlantDetail | PlantDetail[]>(path)
+      return (Array.isArray(found) ? found[0] : found)?.lastWatering
+    }
+    await log(onPlant(cutting), ['WATER'], '2026-01-10')
+    await post(`/plants/${cutting.id}/moves`, { to: inPot(pot), on: '2026-02-01' })
+    await log(onPot(pot), ['WATER'], '2026-03-01')
+    expect(await last('/plants')).toBeNull()
+    await post(`/plants/${cutting.id}/moves`, { to: water, on: '2026-04-01' })
+    await log(onPot(pot), ['WATER'], '2026-05-01')
+    expect(await last('/plants')).toMatchObject({ on: '2026-03-01', container: { id: pot.id } })
+    expect(await last(`/plants/${cutting.id}`)).toEqual(await last('/plants'))
+  })
+
+  it('still corrects the notes after a corrected move changed where it was that day', async () => {
+    const pot = await addPot()
+    const cutting = await addPlant('Cutting', water)
+    const [entry] = await log(onPlant(cutting), ['WATER'], '2026-02-01')
+    const [stay] = (await get<PlantDetail>(`/plants/${cutting.id}`)).history
+    await api
+      .patch(`/api/plants/${cutting.id}/stays/${stay!.id}`)
+      .send({ to: inPot(pot), on: '2026-01-01' })
+      .expect(200)
+    const patch = (body: object) => api.patch(`/api/care/${entry!.id}`).send(body)
+    await patch({ on: '2026-02-01', notes: 'Dry', amountMl: 50 }).expect(200)
+    await patch({ on: '2026-02-02' }).expect(409)
+  })
+
   it('keeps the amount and a custom name with the right entry, and corrects them', async () => {
     const pot = await addPot()
     const more = { amountMl: 300, customName: 'Added a stake', notes: 'Dry' }

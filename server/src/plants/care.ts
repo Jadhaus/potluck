@@ -16,16 +16,31 @@ export const containerCare = (database: Database, containerId: string) =>
   })
 
 /** A plant's own care, and its pots' while it was in them. Both ends of a stay count. */
-export function careOfPlant(database: Database, plantId: string, stays: Placement[]) {
-  const withPots = stays.flatMap(({ containerId, startedOn, endedOn }) =>
-    containerId ? [{ containerId, doneOn: { gte: startedOn, ...(endedOn && { lte: endedOn }) } }] : [],
-  )
-  return database.careEntry.findMany({
-    where: { OR: [{ plantId }, ...withPots] },
+const caredFor = (plantId: string, stays: Placement[]): Prisma.CareEntryWhereInput => ({
+  OR: [
+    { plantId },
+    ...stays.flatMap(({ containerId, startedOn, endedOn }) =>
+      containerId
+        ? [{ containerId, doneOn: { gte: startedOn, ...(endedOn && { lte: endedOn }) } }]
+        : [],
+    ),
+  ],
+})
+
+export const careOfPlant = (database: Database, plantId: string, stays: Placement[]) =>
+  database.careEntry.findMany({
+    where: caredFor(plantId, stays),
     orderBy: careNewestFirst,
     include: careInclude,
   })
-}
+
+export const lastWateringOf = (database: Database, plantId: string, stays: Placement[]) =>
+  database.careEntry.findMany({
+    where: { kind: 'WATER', ...caredFor(plantId, stays) },
+    orderBy: careNewestFirst,
+    take: 1,
+    include: careInclude,
+  })
 
 /** Refuses watering one plant that shares, or has, a pot: that belongs on the pot. */
 async function checkPotless(tx: Prisma.TransactionClient, plantId: string, on: Date) {
@@ -103,7 +118,9 @@ export function correctCare(database: Database, id: string, { on, ...patch }: Ca
   return database.$transaction(async (tx) => {
     const entry = await findEntry(tx, id)
     checkDetails([entry.kind], { ...entry, ...patch })
-    if (on && entry.plantId && isPotCare(entry.kind)) {
+    // Only a new day: correcting a move may have put it in a pot on the old one.
+    const newDay = on && fromDay(on).getTime() !== entry.doneOn.getTime()
+    if (newDay && entry.plantId && isPotCare(entry.kind)) {
       await checkPotless(tx, entry.plantId, fromDay(on))
     }
     return tx.careEntry.update({

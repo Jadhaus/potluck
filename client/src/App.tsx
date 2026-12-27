@@ -131,7 +131,9 @@ export function App() {
   function links(of: Subject, label: string, vacant = false) {
     const id = idOf(of)
     const { lastWatering } = 'pot' in of ? of.pot : of.plant
-    const wateredToday = lastWatering && agoWords(lastWatering.on) === 'today'
+    // A plant just out of a pot shows that pot's watering, which isn't its own to undo.
+    const own = 'pot' in of || !lastWatering?.container
+    const wateredToday = lastWatering && own && agoWords(lastWatering.on) === 'today'
     return (
       <>
         <div className="mt-1 flex items-center gap-3">

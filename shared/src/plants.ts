@@ -141,7 +141,7 @@ const placementSchema = z.object({
 })
 export const plantSchema = plantSummary.extend({
   placement: placementSchema.nullable(),
-  /** Its own, from when it had no pot. In a pot, see the container's. */
+  /** For a plant with no pot: its own, or its last pot's. In a pot, see the container's. */
   lastWatering: careEntrySchema.nullable(),
 })
 export const plantDetailSchema = plantSchema.extend({

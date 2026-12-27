@@ -34,15 +34,9 @@ const care = {
   orderBy: careNewestFirst,
   take: 1,
   include: careInclude,
-} satisfies Prisma.Plant$careArgs
+} satisfies Prisma.Container$careArgs
 
 export const plantInclude = {
-  care,
-  placements: { where: { endedOn: null }, include: placementInclude },
-} satisfies Prisma.PlantInclude
-
-export const plantDetailInclude = {
-  care,
   placements: { orderBy: newestFirst, include: placementInclude },
 } satisfies Prisma.PlantInclude
 
@@ -115,17 +109,20 @@ function toPlacement(row: PlacementRow): ApiPlacement {
   }
 }
 
-export function toPlant(row: PlantRow): ApiPlant {
+/** `care` is newest first, and only needed for a plant with no pot. */
+export function toPlant(row: PlantRow, care: CareRow[]): ApiPlant {
   const current = row.placements.find((placement) => placement.endedOn === null)
   return {
     ...toPlantSummary(row),
     placement: current ? toPlacement(current) : null,
-    lastWatering: lastWatering(row.care),
+    lastWatering: current?.containerId
+      ? null
+      : lastWatering(care.filter((entry) => entry.kind === 'WATER')),
   }
 }
 
 export const toPlantDetail = (row: PlantRow, care: CareRow[]): PlantDetail => ({
-  ...toPlant(row),
+  ...toPlant(row, care),
   history: row.placements.map(toPlacement),
   care: care.map(toCareEntry),
 })

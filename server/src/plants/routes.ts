@@ -12,7 +12,7 @@ import { Router } from 'express'
 import type { Database } from '../lib/database.js'
 import { RequestError } from '../lib/errors.js'
 import { shortId } from '../lib/shortId.js'
-import { careOfPlant, containerCare, correctCare, logCare, removeCare } from './care.js'
+import { careOfPlant, containerCare, correctCare, lastWateringOf, logCare, removeCare } from './care.js'
 import {
   addPlant,
   checkLocation,
@@ -25,7 +25,6 @@ import {
 import {
   containerDetailInclude,
   containerInclude,
-  plantDetailInclude,
   plantInclude,
   toCareEntry,
   toContainer,
@@ -39,7 +38,7 @@ export function plantRoutes(database: Database) {
   const router = Router()
 
   async function plantDetail(id: string) {
-    const plant = await database.plant.findUnique({ where: { id }, include: plantDetailInclude })
+    const plant = await database.plant.findUnique({ where: { id }, include: plantInclude })
     if (!plant) throw new RequestError(404, "That plant doesn't exist.")
     return toPlantDetail(plant, await careOfPlant(database, id, plant.placements))
   }
@@ -107,7 +106,16 @@ export function plantRoutes(database: Database) {
       orderBy: { createdAt: 'asc' },
       include: plantInclude,
     })
-    res.json(plants.map(toPlant))
+    // Few plants have no pot, so one small query each is fine.
+    res.json(
+      await Promise.all(
+        plants.map(async (plant) => {
+          const inPot = plant.placements.some((stay) => !stay.endedOn && stay.containerId)
+          const care = inPot ? [] : await lastWateringOf(database, plant.id, plant.placements)
+          return toPlant(plant, care)
+        }),
+      ),
+    )
   })
 
   router.post('/plants', async (req, res) => {

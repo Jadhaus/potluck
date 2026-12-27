@@ -615,6 +615,34 @@ describe('care', () => {
     expect(screen.queryByRole('button', { name: 'Water Big pot' })).not.toBeInTheDocument()
   })
 
+  it("shows, but never undoes, the watering a plant got in its old pot", async () => {
+    sharedPot()
+    data['/api/plants'] = (data['/api/plants'] as Plant[]).map((item) =>
+      item.nickname === 'Cutting' ? { ...item, lastWatering: care('w', today(), inLongPot) } : item,
+    )
+    render(<App />)
+    const button = await screen.findByRole('button', { name: 'Water Cutting' })
+    expect(button.closest('li')).toHaveTextContent('Last watered today')
+  })
+
+  it('offers soil care in the ground, but not in water', async () => {
+    sharedPot()
+    const cutting = (data['/api/plants'] as Plant[]).find((item) => item.nickname === 'Cutting')!
+    const placement = { ...cutting.placement!, kind: 'GROUND' as const }
+    data['/api/plants'] = [cutting, { ...cutting, id: '9', nickname: 'Lavender', placement }]
+    render(<App />)
+    for (const [name, count] of [
+      ['Cutting', 0],
+      ['Lavender', 1],
+    ] as const) {
+      fireEvent.click(await screen.findByRole('button', { name: `Details of ${name}` }))
+      click('Log care')
+      expect(screen.queryAllByRole('checkbox', { name: 'Changed the soil' })).toHaveLength(count)
+      click('Cancel')
+      click('Close')
+    }
+  })
+
   it('logs several things at once', async () => {
     sharedPot()
     data['/api/containers/a'] = { ...pot('a', 'Long pot'), history: [], care: [] }

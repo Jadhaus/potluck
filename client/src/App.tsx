@@ -6,7 +6,7 @@ import { AddContainer, AddPlant, MovePlant, type Saved } from './forms'
 import { History, type HistoryOf } from './History'
 import { Plate, Sprout } from './pictures'
 import { Button, card } from './ui'
-import { containerName, describeContainer, locationWords, placementWords, plantName } from './words'
+import { nameAll, placementWords, plantName, potFacts } from './words'
 
 const retryDelayMs = 2000
 const savedMessageMs = 6000
@@ -80,6 +80,10 @@ export function App() {
   const itemClass = (id: string) =>
     `scroll-mt-4 scroll-mb-24 ${saved?.id === id ? 'just-saved' : ''}`
 
+  const names = everything && nameAll(everything)
+  const plantLabel = (plant: Plant) => names?.plants.get(plant.id) ?? plantName(plant)
+  const plantLabels = new Set(names?.plants.values())
+
   const plantRow = (plant: Plant) => (
     <li
       key={plant.id}
@@ -100,18 +104,18 @@ export function App() {
       <div className="ml-auto flex gap-3">
         <Button
           look="quiet"
-          aria-label={`Move ${plantName(plant)}`}
+          aria-label={`Move ${plantLabel(plant)}`}
           onClick={(event) => open(event, { show: 'move', plant })}
         >
           Move
         </Button>
         <Button
           look="quiet"
-          aria-label={`History of ${plantName(plant)}`}
+          aria-label={`History of ${plantLabel(plant)}`}
           onClick={(event) =>
             open(event, {
               show: 'history',
-              of: { kind: 'plant', id: plant.id, name: plantName(plant) },
+              of: { kind: 'plant', id: plant.id, name: plantLabel(plant) },
             })
           }
         >
@@ -121,44 +125,49 @@ export function App() {
     </li>
   )
 
-  const potCard = (container: Container, plants: Plant[]) => (
-    <li key={container.id} className={`${card} ${itemClass(container.id)}`}>
-      <div className="flex items-center gap-3">
-        <Plate of="pot" id={container.id} />
-        <div className="min-w-0 flex-1 wrap-anywhere">
-          <h3 id={container.id} tabIndex={-1} className="text-xl leading-[1.15] outline-none">{containerName(container)}</h3>
-          <p className="mt-0.5 text-[0.9375rem] text-muted">
-            {[
-              container.name && describeContainer(container),
-              container.location && locationWords(container.location),
-              container.soil,
-              container.hasMossPole && 'Moss pole',
-              container.hasDrainage === false && 'No drainage',
-            ]
-              .filter(Boolean)
-              .join('\u00a0· ')}
-          </p>
+  const potCard = (container: Container, plants: Plant[]) => {
+    const name = names?.pots.get(container.id) ?? ''
+    // A pot and a plant can share a name, and their buttons mustn't.
+    const label = plantLabels.has(name) ? `${name} (pot)` : name
+    return (
+      <li key={container.id} className={`${card} ${itemClass(container.id)}`}>
+        <div className="flex items-center gap-3">
+          <Plate of="pot" id={container.id} />
+          <div className="min-w-0 flex-1 wrap-anywhere">
+            <h3 id={container.id} tabIndex={-1} className="text-xl leading-[1.15] outline-none">{name}</h3>
+            <p className="mt-0.5 text-[0.9375rem] text-muted">
+              {[
+                ...potFacts(container, plants),
+                container.soil,
+                container.hasMossPole && 'Moss pole',
+                container.hasDrainage === false && 'No drainage',
+              ]
+                .filter(Boolean)
+                .join('\u00a0· ')}
+            </p>
+          </div>
+          <Button
+            look="quiet"
+            aria-label={`History of ${label}`}
+            onClick={(event) =>
+              open(event, {
+                show: 'history',
+                of: { kind: 'container', id: container.id, name: label },
+              })
+            }
+          >
+            History
+          </Button>
         </div>
-        <Button
-          look="quiet"
-          aria-label={`History of ${containerName(container)}`}
-          onClick={(event) =>
-            open(event, {
-              show: 'history',
-              of: { kind: 'container', id: container.id, name: containerName(container) },
-            })
-          }
-        >
-          History
-        </Button>
-      </div>
-      {plants.length > 0 ? (
-        <ul className="mt-3 -mb-2.5 divide-y divide-line border-t border-line">{plants.map(plantRow)}</ul>
-      ) : (
-        <p className="mt-3 border-t border-line pt-3 text-muted">Empty</p>
-      )}
-    </li>
-  )
+        {plants.length > 0 ? (
+          <ul className="mt-3 -mb-2.5 divide-y divide-line border-t border-line">{plants.map(plantRow)}</ul>
+        ) : (
+          // An unnamed pot already says so in its name.
+          container.name && <p className="mt-3 border-t border-line pt-3 text-muted">Empty</p>
+        )}
+      </li>
+    )
+  }
 
   const potless = everything?.plants.filter((plant) => !plant.placement?.container) ?? []
   const empty = everything?.containers.length === 0 && potless.length === 0
@@ -204,7 +213,9 @@ export function App() {
       {everything && panel?.show === 'move' && (
         <MovePlant plant={panel.plant} everything={everything} onDone={done} onCancel={close} />
       )}
-      {panel?.show === 'history' && <History of={panel.of} onClose={close} />}
+      {everything && panel?.show === 'history' && (
+        <History of={panel.of} everything={everything} onClose={close} />
+      )}
 
       {empty && (
         <div className="grid justify-items-center gap-2 px-4 py-12 text-center">

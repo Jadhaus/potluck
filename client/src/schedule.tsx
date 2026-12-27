@@ -12,7 +12,7 @@ import { api } from './api'
 import { read, type FormProps } from './forms'
 import { dryEnough, origin, strength } from './guide'
 import { Button, Form, SelectField, TextField } from './ui'
-import { careStatus, dayWords, every, nameAll, numbered, plantName, today } from './words'
+import { askOn, careStatus, dayWords, every, nameAll, numbered, plantName, today } from './words'
 
 const inWater = (plant: Plant) => plant.placement?.kind === 'WATER'
 const kindsFor = (plant: Plant): ScheduleKind[] =>
@@ -88,6 +88,14 @@ function whose(due: Extract<Due, { on: string }>, job: ScheduleKind, together: P
   return ` This is for ${name(due.plantId)}. Not counted, with no date yet: ${others}.`
 }
 
+/** What someone chose instead of the usual day. */
+function putOff({ postponed }: Extract<Due, { on: string }>): string {
+  if (!postponed) return ''
+  return postponed.until
+    ? ` Put off until ${dayWords(postponed.until)}.`
+    : ` It was skipped on ${dayWords(postponed.on)}, so it counts from then.`
+}
+
 const plantOf = (due: Due, plants: Plant[]) =>
   due.on === null ? undefined : plants.find(({ id }) => id === due.plantId)
 
@@ -96,6 +104,13 @@ function onTheDay(due: Extract<Due, { on: string }>, job: ScheduleKind, plant: P
   const dry = job === 'WATER' && dryEnough(plant, due.winterNow)
   const amount = job === 'FERTILIZE' && strength(plant)
   return dry ? ` if ${dry}` : amount ? `, at ${amount} strength` : ''
+}
+
+/** The whole instruction, such as "Water if the soil is dry on top". Empty when the verb says it all. */
+export function dayHint(due: Extract<Due, { on: string }>, job: ScheduleKind, plants: Plant[]) {
+  if (job === 'CHANGE_WATER') return verbs[job]
+  const more = onTheDay(due, job, plantOf(due, plants))
+  return more && `${verbs[job]}${more}`
 }
 
 function DateLine({ due, job, together }: { due: Due; job: ScheduleKind; together: Plant[] }) {
@@ -113,6 +128,7 @@ function DateLine({ due, job, together }: { due: Due; job: ScheduleKind; togethe
         </span>
         <span className="block text-muted">
           {reason(due, origin(due, job, plant))}
+          {putOff(due)}
           {whose(due, job, together)}
         </span>
       </p>
@@ -462,5 +478,5 @@ export const rowStatus = (
   if (water.on === null) return lastWatered ? `No date yet, last watered ${lastWatered}` : 'No date yet'
   const job = fertilizer ? 'WATER' : 'CHANGE_WATER'
   const status = careStatus(water, job, onTheDay(water, job, plantOf(water, plants)))
-  return water.on < today() && lastWatered ? `${status}, last watered ${lastWatered}` : status
+  return askOn(water) < today() && lastWatered ? `${status}, last watered ${lastWatered}` : status
 }

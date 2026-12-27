@@ -1,6 +1,7 @@
 import { wateringKinds, type Due, type NextCare, type ScheduleKind } from '@potluck/shared'
 import type { Database } from '../lib/database.js'
 import { earliest, nextDue } from './due.js'
+import { postponements } from './postpone.js'
 import { readSeason } from './schedule.js'
 import { toDay, toSchedule } from './serialize.js'
 
@@ -55,7 +56,7 @@ const outdoors: NextCare = { water: noDate('OUTDOORS'), fertilizer: noDate('OUTD
  * pot's. Worked out each time and never saved, so correcting the past corrects the dates.
  */
 export async function nextCare(database: Database): Promise<Map<string, NextCare>> {
-  const [season, plants, ofPots, ofPlants] = await Promise.all([
+  const [season, plants, ofPots, ofPlants, putOff] = await Promise.all([
     readSeason(database),
     database.plant.findMany({
       orderBy: { createdAt: 'asc' },
@@ -69,17 +70,28 @@ export async function nextCare(database: Database): Promise<Map<string, NextCare
     }),
     latestOfPots(database),
     latestOfPlants(database),
+    postponements(database),
   ])
   const today = toDay(new Date())
 
-  function due(plant: (typeof plants)[number], kind: ScheduleKind, last: string | undefined): Due {
+  /** `at` is what the job is done on: the pot, or the plant if it has none. */
+  function due(
+    plant: (typeof plants)[number],
+    kind: ScheduleKind,
+    last: string | undefined,
+    at: string,
+  ): Due {
     const { schedule, follows } = toSchedule(plant)
     const numbers = schedule[kind]
     if (follows[kind] === 'OFF') return noDate('NOT_WANTED')
     if (!numbers) return noDate('NO_NUMBER')
     if (!last) return noDate('NEVER_DONE')
-    const next = nextDue(last, numbers, season, today)
-    return next.on === null ? next : { ...next, plantId: plant.id, uncounted: [] }
+    // Doing the job on the same day or later ends the wait.
+    const found = putOff.get(at)?.[kind]
+    const postponed = found && found.on > last ? found : null
+    const from = postponed && postponed.until === null ? postponed.on : last
+    const next = nextDue(from, numbers, season, today)
+    return next.on === null ? next : { ...next, plantId: plant.id, uncounted: [], postponed }
   }
 
   const next = new Map<string, NextCare>()
@@ -101,14 +113,14 @@ export async function nextCare(database: Database): Promise<Map<string, NextCare
       const together = inPots.get(container.id) ?? []
       together.push({
         plantId: id,
-        water: due(plant, 'WATER', later(own?.water, pot?.water)),
-        fertilizer: due(plant, 'FERTILIZE', later(own?.fertilizer, pot?.fertilizer)),
+        water: due(plant, 'WATER', later(own?.water, pot?.water), container.id),
+        fertilizer: due(plant, 'FERTILIZE', later(own?.fertilizer, pot?.fertilizer), container.id),
       })
       inPots.set(container.id, together)
     } else {
       // It went into fresh water on its first day there.
       const last = later(own?.water, toDay(stay.startedOn))
-      next.set(id, { water: due(plant, 'CHANGE_WATER', last), fertilizer: null })
+      next.set(id, { water: due(plant, 'CHANGE_WATER', last, id), fertilizer: null })
     }
   }
 

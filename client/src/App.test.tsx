@@ -42,6 +42,7 @@ let refuse: { error: string; field?: string } | undefined
 
 beforeEach(() => {
   localStorage.clear()
+  window.location.hash = '#plants'
   data = { '/api/locations': [], '/api/containers': [], '/api/plants': [], '/api/season': null }
   posts = []
   refuse = undefined
@@ -500,7 +501,7 @@ describe('fixing mistakes', () => {
     data['/api/containers'] = []
     click('Remove pot')
     await said('Big pot removed.')
-    expect(screen.getByRole('heading', { name: 'Potluck' })).toHaveFocus()
+    expect(screen.getByRole('heading', { name: 'Plants' })).toHaveFocus()
   })
 })
 
@@ -925,6 +926,7 @@ describe('due dates', () => {
     on: inDays(days),
     last: inDays(days - 7),
     plantId: '1',
+    postponed: null,
     uncounted: [],
     numbers: every(7),
     season: 'ALL_YEAR',
@@ -1117,6 +1119,7 @@ describe('the care guide', () => {
             on: '2026-01-15',
             last: '2026-01-01',
             plantId: '1',
+            postponed: null,
             uncounted: [],
             numbers: { days: 10, winterDays: 14, pausesInWinter: false },
             season: 'WINTER',
@@ -1172,6 +1175,7 @@ describe('the care guide', () => {
         on: '2026-01-15',
         last: '2026-01-01',
         plantId: '1',
+        postponed: null,
         uncounted: [],
         numbers: { days: 10, winterDays: 14, pausesInWinter: false },
         season: 'WINTER' as const,

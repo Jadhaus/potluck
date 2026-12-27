@@ -528,6 +528,63 @@ describe('due dates', () => {
     expect((await detail()).next).toMatchObject({ water: { on: day(-9) } })
   })
 
+  it('puts a job off until a day, and doing it ends that', async () => {
+    const pot = await addPot()
+    await set(await addPlant('Ivy', inPot(pot)), { WATER: every(7), FERTILIZE: every(7) })
+    await log(pot, ['WATER', 'FERTILIZE'], day(9))
+    const later = (until: string | null, status = 201, more: object = {}) =>
+      post<{ id: string }>('/postponements', { to: inPot(pot), job: 'WATER', on: day(0), until, ...more }, status)
+    await later(day(-1))
+    const { id } = await later(day(-3))
+    // The worked out day stays, so it can still be explained. Only that job waits.
+    expect(await next(pot)).toMatchObject({
+      water: { on: day(2), postponed: { id, on: day(0), until: day(-3) } },
+      fertilizer: { on: day(2), postponed: null },
+    })
+    expect(await database.postponement.count()).toBe(1)
+
+    const [entry] = await log(pot, ['WATER'], day(0))
+    expect(await next(pot)).toMatchObject({ water: { on: day(-7), postponed: null } })
+    await api.delete(`/api/care/${entry!.id}`).expect(200)
+    expect(await next(pot)).toMatchObject({ water: { postponed: { id } } })
+    await api.delete(`/api/postponements/${id}`).expect(200)
+    await api.delete(`/api/postponements/${id}`).expect(200)
+    expect(await next(pot)).toMatchObject({ water: { on: day(2), postponed: null } })
+
+    await later(day(0), 400)
+    await later(null, 400, { on: day(-3) })
+    await later(null, 400, { job: 'CHANGE_WATER' })
+    await later(null, 404, { to: { kind: 'CONTAINER', containerId: 'nope' } })
+  })
+
+  it('skips a job without logging it, for a pot or a plant in water', async () => {
+    const pot = await addPot()
+    const ivy = await addPlant('Ivy', inPot(pot))
+    await set(ivy, { WATER: every(7) })
+    await log(pot, ['WATER'], day(9))
+    const skip = (to: object, job: string, status = 201) =>
+      post('/postponements', { to, job, on: day(0), until: null }, status)
+    await skip(inPot(pot), 'WATER')
+    expect(await next(pot)).toMatchObject({
+      water: { on: day(-7), last: day(0), postponed: { until: null } },
+    })
+    const detail = await get<ContainerDetail>(`/containers/${pot.id}`)
+    expect(detail.care).toHaveLength(1)
+    expect(detail.lastWatering).toMatchObject({ on: day(9) })
+    // A potted plant's watering belongs to its pot.
+    await skip({ kind: 'PLANT', plantId: ivy.id }, 'WATER', 409)
+
+    const cutting = await addPlant('Cutting', { kind: 'WATER', locationId: null }, day(9))
+    await set(cutting, { CHANGE_WATER: every(7) })
+    await skip({ kind: 'PLANT', plantId: cutting.id }, 'CHANGE_WATER')
+    expect((await get<PlantDetail>(`/plants/${cutting.id}`)).next).toMatchObject({
+      water: { on: day(-7) },
+    })
+    // It's only about a pot or plant that's there.
+    await api.delete(`/api/plants/${cutting.id}`).expect(200)
+    expect(await database.postponement.count()).toBe(1)
+  })
+
   it('gives no dates outdoors', async () => {
     const balcony = await post<{ id: string }>('/locations', { name: 'Balcony', environment: 'OUTDOOR' })
     const pot = await addPot({ locationId: balcony.id })
@@ -651,6 +708,18 @@ describe('the database itself refuses', () => {
     await expect(add('d', { containerId: pot.id, kind: 'ROTATE', amountMl: 5 })).rejects.toThrow()
     await expect(add('e', { containerId: pot.id, kind: 'CUSTOM' })).rejects.toThrow()
     await expect(add('f', { containerId: pot.id })).resolves.toBeTruthy()
+  })
+
+  it('contradictory postponements', async () => {
+    const { id: containerId } = await database.container.create({ data: { id: 'p', type: 'POT' } })
+    const { id: plantId } = await database.plant.create({ data: { id: 'i', nickname: 'Ivy' } })
+    const madeOn = new Date('2026-01-02')
+    const put = (data: object) =>
+      database.postponement.create({ data: { id: 'x', kind: 'WATER', madeOn, ...data } })
+    await expect(put({})).rejects.toThrow()
+    await expect(put({ containerId, plantId })).rejects.toThrow()
+    await expect(put({ plantId })).rejects.toThrow()
+    await expect(put({ containerId, until: madeOn })).rejects.toThrow()
   })
 
   it('contradictory schedules and settings', async () => {

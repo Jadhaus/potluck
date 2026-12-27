@@ -107,6 +107,23 @@ const peperomiaRhs = rhs('peperomia/how-to-grow-peperomia')
 const succulentIowa = iowa('how-to/growing-succulents-indoors')
 const succulentIllinois = illinois('blogs/good-growing/2017-12-13-stepping-world-succulents')
 
+const pearlsWisconsin = wisconsin('string-of-pearls-senecio-rowleyanus')
+const heartsWisconsin = wisconsin('string-of-hearts-ceropegia-woodii')
+const heartsRhs = rhs('74288/ceropegia-linearis-subsp-woodii/details')
+const ponytailWisconsin = wisconsin('ponytail-palm-beaucarnea-recurvata')
+const burroWisconsin = wisconsin('burros-tail-sedum-morganianum')
+const burroRhs = rhs('16969/sedum-morganianum/details')
+const cactiRhs = rhs('types/cacti-succulents/houseplants/growing-guide')
+const philodendronIowa = iowa('how-to/growing-philodendrons-home')
+const philodendronRhs = rhs('philodendron/growing-guide')
+const satinUconn = from(
+  'University of Connecticut',
+  'https://homegarden.cahnr.uconn.edu/2026/06/21/scindapsus/',
+)
+const satinRhs = rhs('119870/scindapsus-pictus-argyraeus/details')
+const adansoniiRhs = rhs('11191/monstera-adansonii/details')
+const anthuriumRhs = rhs('anthuriums/how-to-grow-anthuriums')
+
 const stated = (...sources: GuideSource[]) => ({ basis: 'SOURCE' as const, sources })
 const workedOut = (note: string, ...sources: GuideSource[]) => ({
   basis: 'WORKED_OUT' as const,
@@ -123,6 +140,19 @@ const fromDryness = (...sources: GuideSource[]) =>
     'No source gives days. This is from how dry the soil should get, for a medium pot in bright, indirect light.',
     ...sources,
   )
+/** Iowa State's philodendron page says its close relatives do well in the same conditions. */
+const likePhilodendron = workedOut(
+  'From advice for philodendrons. The page says this close relative does well in the same conditions.',
+  philodendronIowa,
+)
+const everyTwoOrThreeWeeks = workedOut(
+  'From general advice for succulents: every 2 to 3 weeks.',
+  succulentIowa,
+)
+const philodendronWinter = estimate(
+  'The source says to water less in winter, but not how much less. It was written for modern philodendron varieties.',
+  nybg('philodendron'),
+)
 const lessInWinter = (...sources: GuideSource[]) =>
   estimate('Sources say to water less in winter, but not how much less.', ...sources)
 
@@ -130,7 +160,7 @@ const entries = {
   'golden-pothos': {
     name: 'golden pothos',
     names: ['golden pothos', 'pothos', 'epipremnum aureum', 'scindapsus aureus', "devil's ivy"],
-    limits: 'Not for silver pothos, which is a different plant.',
+    limits: 'Not for satin or silver pothos, which has its own guide.',
     dryness: { when: 'the soil is dry on top', ...stated(pothosWisconsin, nybg('pothos')) },
     winterDryness: { when: 'the soil is nearly dry', ...stated(nybg('pothos')) },
     water: { days: 10, ...fromDryness(pothosWisconsin, nybg('pothos')) },
@@ -145,7 +175,7 @@ const entries = {
   monstera: {
     name: 'monstera',
     names: ['monstera', 'monstera deliciosa', 'swiss cheese plant'],
-    limits: 'Written for Monstera deliciosa, the one with large split leaves.',
+    limits: 'Written for Monstera deliciosa, the one with large split leaves. Monstera adansonii has its own guide.',
     dryness: { when: 'the top 2 inches are dry', ...stated(uconnMonstera, monsteraPenn) },
     water: { days: 10, ...fromDryness(uconnMonstera, monsteraPenn) },
     winterWater: { days: 14, ...lessInWinter(nybg('monstera')) },
@@ -374,6 +404,285 @@ const entries = {
       { ...succulentIllinois, says: 'Fertilize up to once a month in spring and summer.' },
     ],
   },
+  'string-of-pearls': {
+    name: 'string of pearls',
+    names: ['string of pearls', 'curio rowleyanus', 'senecio rowleyanus'],
+    dryness: { when: 'the soil is completely dry', ...stated(pearlsWisconsin) },
+    water: { days: 21, ...everyTwoOrThreeWeeks },
+    winterWater: {
+      days: 28,
+      ...workedOut(
+        'From general advice for succulents: once every few weeks.',
+        succulentIllinois,
+      ),
+    },
+    fertilizer: {
+      // About a year, because winter days don't count. It can't ask for spring, so the note does.
+      days: 215,
+      ...workedOut(
+        "From once a year, not counting winter days. Do the first one in spring, and later dates stay near it. Skip it in a year you repot.",
+        pearlsWisconsin,
+      ),
+    },
+    winterFertilizer: {
+      days: null,
+      ...workedOut('From general advice for succulents.', succulentIowa, succulentIllinois),
+    },
+    strength: {
+      amount: 'half',
+      ...workedOut('From general advice for succulents.', succulentIowa, succulentIllinois),
+    },
+    differs: [
+      {
+        ...cactiRhs,
+        says: 'For cacti and succulents in general, fertilize monthly, April to September.',
+      },
+    ],
+  },
+  'string-of-hearts': {
+    name: 'string of hearts',
+    names: [
+      'string of hearts',
+      'hearts on a string',
+      'ceropegia woodii',
+      'ceropegia linearis subsp. woodii',
+    ],
+    dryness: { when: 'the soil is dry', ...stated(heartsWisconsin) },
+    water: { days: 14, ...fromDryness(heartsWisconsin) },
+    winterWater: { days: 28, ...lessInWinter(heartsWisconsin) },
+    fertilizer: {
+      days: 90,
+      ...workedOut('From two or three times in a growing season.', heartsRhs),
+    },
+    winterFertilizer: { days: null, ...stated(heartsWisconsin) },
+    strength: { amount: 'half', ...stated(heartsWisconsin) },
+    differs: [
+      { ...heartsWisconsin, says: 'Fertilize up to once a month while it grows.' },
+      { ...heartsRhs, says: "Keep it dry when it isn't growing." },
+    ],
+  },
+  'ponytail-palm': {
+    name: 'ponytail palm',
+    names: ['ponytail palm', 'pony tail palm', 'beaucarnea recurvata'],
+    dryness: { when: 'the soil is dry', ...stated(ponytailWisconsin) },
+    water: { days: 21, ...everyTwoOrThreeWeeks },
+    winterWater: { days: 42, ...lessInWinter(ponytailWisconsin) },
+    fertilizer: {
+      days: 180,
+      ...workedOut('From once or twice in a growing season.', ponytailWisconsin),
+    },
+    winterFertilizer: { days: null, ...stated(ponytailWisconsin) },
+    differs: [],
+  },
+  'burros-tail': {
+    name: "burro's tail",
+    names: [
+      "burro's tail",
+      'burros tail',
+      'donkey tail',
+      "donkey's tail",
+      'sedum morganianum',
+      'sedum burrito',
+    ],
+    dryness: { when: 'the soil is nearly dry', ...stated(burroWisconsin) },
+    water: { days: 21, ...everyTwoOrThreeWeeks },
+    winterWater: {
+      days: 30,
+      ...workedOut('From often needing water no more than once a month indoors.', burroWisconsin),
+    },
+    fertilizer: {
+      days: 180,
+      ...workedOut('From once or twice in a growing season.', burroWisconsin),
+    },
+    winterFertilizer: { days: null, ...stated(burroWisconsin) },
+    strength: { amount: 'half', ...stated(burroRhs) },
+    differs: [{ ...burroRhs, says: 'Fertilize monthly while it grows, at half strength.' }],
+  },
+  philodendron: {
+    name: 'philodendron',
+    names: ['philodendron', 'heartleaf philodendron', 'heart leaf philodendron'],
+    genera: ['philodendron'],
+    dryness: { when: 'the soil is dry on top', ...stated(philodendronIowa, philodendronRhs) },
+    water: { days: 10, ...fromDryness(philodendronIowa, philodendronRhs) },
+    winterWater: { days: 14, ...philodendronWinter },
+    fertilizer: {
+      days: 30,
+      ...workedOut('From once or twice a month in spring and summer.', philodendronIowa),
+    },
+    winterFertilizer: { days: null, ...stated(philodendronIowa) },
+    strength: {
+      amount: 'half',
+      ...estimate('The source says to fertilize lightly, but not how lightly.', philodendronIowa),
+    },
+    differs: [
+      {
+        ...nybg('philodendron'),
+        says: 'For modern varieties, fertilize every 2 to 4 weeks at half strength, and every other month in autumn and winter.',
+      },
+    ],
+  },
+  'satin-pothos': {
+    name: 'satin pothos',
+    names: ['satin pothos', 'silver pothos', 'scindapsus pictus'],
+    dryness: { when: 'the top inch is dry', ...stated(satinUconn) },
+    water: { days: 10, ...fromDryness(satinUconn) },
+    winterWater: { days: 14, ...lessInWinter(satinRhs) },
+    fertilizer: { days: 30, ...stated(satinRhs) },
+    winterFertilizer: { days: null, ...stated(satinRhs) },
+    differs: [
+      {
+        ...philodendronIowa,
+        says: 'For philodendrons and close relatives like this, fertilize lightly once or twice a month in spring and summer.',
+      },
+    ],
+  },
+  'monstera-adansonii': {
+    name: 'Monstera adansonii',
+    names: [
+      'monstera adansonii',
+      'monkey mask',
+      'monkey mask monstera',
+      'monstera monkey mask',
+      'swiss cheese vine',
+    ],
+    dryness: { when: 'the soil is dry on top', ...likePhilodendron },
+    water: { days: 10, ...fromDryness(philodendronIowa) },
+    winterWater: { days: 14, ...lessInWinter(adansoniiRhs) },
+    fertilizer: { days: 30, ...stated(adansoniiRhs) },
+    winterFertilizer: { days: null, ...stated(adansoniiRhs) },
+    differs: [
+      {
+        ...philodendronIowa,
+        says: 'For philodendrons and close relatives like this, fertilize lightly once or twice a month in spring and summer.',
+      },
+    ],
+  },
+  'mini-monstera': {
+    name: 'mini monstera',
+    names: ['mini monstera', 'rhaphidophora tetrasperma'],
+    limits: 'For Rhaphidophora tetrasperma, not a young monstera.',
+    dryness: { when: 'the soil is dry on top', ...likePhilodendron },
+    water: { days: 10, ...fromDryness(philodendronIowa) },
+    winterWater: {
+      days: 14,
+      ...estimate(
+        'No source covers this plant in winter. This is the same as for philodendron, from a page about its modern varieties.',
+        nybg('philodendron'),
+      ),
+    },
+    fertilizer: {
+      days: 30,
+      ...workedOut(
+        'From once or twice a month in spring and summer, for philodendrons and close relatives like this.',
+        philodendronIowa,
+      ),
+    },
+    winterFertilizer: { days: null, ...likePhilodendron },
+    differs: [],
+  },
+  'money-tree': {
+    name: 'money tree',
+    // Not "money tree", because jade plant is called that too.
+    names: ['pachira', 'pachira aquatica', 'guiana chestnut', 'malabar chestnut'],
+    limits: 'For Pachira aquatica. Jade plant is sometimes called money tree too.',
+    dryness: { when: 'the soil is nearly dry', ...stated(nybg('pachira')) },
+    water: { days: 10, ...fromDryness(nybg('pachira')) },
+    winterWater: {
+      days: 14,
+      ...estimate(
+        'This expects the soil to dry more slowly. The source says it can also dry faster in heated rooms, so check it first.',
+        nybg('pachira'),
+      ),
+    },
+    fertilizer: { days: 14, ...stated(nybg('pachira')) },
+    winterFertilizer: { days: null, ...stated(nybg('pachira')) },
+    strength: { amount: 'half', ...stated(nybg('pachira')) },
+    differs: [],
+  },
+  anthurium: {
+    name: 'anthurium',
+    names: [
+      'anthurium',
+      'flamingo flower',
+      'flamingo lily',
+      'anthurium andraeanum',
+      'anthurium scherzerianum',
+    ],
+    limits: 'For the ones grown for their flowers, not their leaves.',
+    dryness: {
+      when: 'the soil is starting to dry on top',
+      ...workedOut('From keeping it lightly damp while it grows.', nybg('anthurium')),
+    },
+    winterDryness: { when: 'the top half inch is dry', ...stated(nybg('anthurium')) },
+    water: { days: 7, ...fromDryness(nybg('anthurium')) },
+    winterWater: { days: 10, ...lessInWinter(nybg('anthurium')) },
+    fertilizer: { days: 30, ...stated(nybg('anthurium')) },
+    winterFertilizer: { days: 56, ...stated(nybg('anthurium')) },
+    strength: {
+      amount: 'half',
+      ...estimate('The source says to dilute it, but not by how much.', nybg('anthurium')),
+    },
+    differs: [
+      {
+        ...anthuriumRhs,
+        says: 'Water once the soil is nearly dry 2 inches down. Fertilize April to October.',
+      },
+    ],
+  },
+  'african-milk-tree': {
+    name: 'African milk tree',
+    names: ['african milk tree', 'euphorbia trigona'],
+    dryness: { when: 'the soil is nearly dry', ...stated(nybg('Africanmilktree')) },
+    winterDryness: {
+      when: 'the stems are about to wrinkle',
+      ...workedOut(
+        'From watering only as often as it takes to stop them wrinkling.',
+        nybg('Africanmilktree'),
+      ),
+    },
+    water: { days: 14, ...fromDryness(nybg('Africanmilktree')) },
+    winterWater: { days: 30, ...lessInWinter(nybg('Africanmilktree')) },
+    fertilizer: {
+      days: 60,
+      ...workedOut('From three or four times in a growing season.', nybg('Africanmilktree')),
+    },
+    winterFertilizer: { days: null, ...stated(nybg('Africanmilktree')) },
+    strength: { amount: 'half', ...stated(nybg('Africanmilktree')) },
+    differs: [],
+  },
+  'desert-cactus': {
+    name: 'desert cactus',
+    // Which cacti count is for the person to say, so it's nearly always picked.
+    names: ['desert cactus'],
+    limits: 'General advice for cacti. Not for Christmas, Thanksgiving or Easter cactus.',
+    dryness: { when: 'the top inch is dry', ...stated(nybg('cactiindoors')) },
+    winterDryness: {
+      when: 'the stem is about to shrivel',
+      ...workedOut(
+        'From watering only enough to stop it shriveling.',
+        nybg('cactiindoors'),
+        cactiRhs,
+      ),
+    },
+    water: { days: 21, ...everyTwoOrThreeWeeks },
+    winterWater: { days: 42, ...lessInWinter(nybg('cactiindoors'), cactiRhs) },
+    fertilizer: {
+      days: 84,
+      ...workedOut('From every third or fourth watering, for succulents.', succulentIowa),
+    },
+    winterFertilizer: { days: null, ...stated(nybg('cactiindoors')) },
+    strength: {
+      amount: 'half',
+      ...workedOut('From general advice for succulents.', succulentIowa, succulentIllinois),
+    },
+    differs: [
+      {
+        ...nybg('cactiindoors'),
+        says: 'Fertilize about every 2 weeks while it grows. Water as often as weekly in a hot, dry home.',
+      },
+      { ...cactiRhs, says: 'Fertilize monthly, April to September.' },
+    ],
+  },
 } satisfies Record<string, GuideEntry>
 
 export type GuideKey = keyof typeof entries
@@ -387,17 +696,21 @@ const plain = (name: string) =>
   name
     .toLowerCase()
     .replace(/[‘’`]/g, "'")
-    // A variety is cared for like the rest of its species.
-    .replace(/\s'[^']+'$/, '')
     .replace(/[-\s]+/g, ' ')
     .trim()
+
+const variety = /\s'([^']+)'$/
 
 const byName = new Map(guideKeys.flatMap((key) => guide[key].names.map((name) => [plain(name), key])))
 const byGenus = new Map(guideKeys.flatMap((key) => (guide[key].genera ?? []).map((genus) => [genus, key])))
 
 /** The guide for a plant's name, if the whole name is one it knows. Never a guess from part of it. */
 export function findGuide(species: string | null, nickname: string | null): GuideKey | null {
-  const name = plain(species ?? nickname ?? '')
+  const whole = plain(species ?? nickname ?? '')
+  // A few varieties have their own guide. The rest are cared for like their species.
+  const own = byName.get(whole.replace(variety, ' $1'))
+  if (own) return own
+  const name = whole.replace(variety, '')
   const genus = species ? byGenus.get(name.split(' ')[0] ?? '') : undefined
   return byName.get(name) ?? genus ?? null
 }

@@ -20,6 +20,18 @@ describe('the care guide', () => {
         'hoya',
         'peperomia',
         'succulent',
+        'string-of-pearls',
+        'string-of-hearts',
+        'ponytail-palm',
+        'burros-tail',
+        'philodendron',
+        'satin-pothos',
+        'monstera-adansonii',
+        'mini-monstera',
+        'money-tree',
+        'anthurium',
+        'african-milk-tree',
+        'desert-cactus',
       ]),
     )
   })
@@ -69,6 +81,15 @@ describe('the care guide', () => {
     ['Nephrolepis exaltata ‘Bostoniensis’', null, 'boston-fern'],
     ['Hoya carnosa', null, 'hoya'],
     [null, 'Snake plant', 'snake-plant'],
+    // Close relatives and lookalikes each get their own.
+    ['Scindapsus pictus ‘Argyraeus’', null, 'satin-pothos'],
+    ["Monstera 'Monkey Mask'", null, 'monstera-adansonii'],
+    ['Monstera adansonii', null, 'monstera-adansonii'],
+    ['Rhaphidophora tetrasperma', null, 'mini-monstera'],
+    ['Philodendron hederaceum', null, 'philodendron'],
+    [null, 'Heart-Leaf Philodendron', 'philodendron'],
+    ['Pachira aquatica', null, 'money-tree'],
+    [null, 'Donkey’s tail', 'burros-tail'],
     // The species decides, whatever it's called.
     ['Ficus lyrata', 'Monstera', 'fiddle-leaf-fig'],
   ])('knows %s, called %s', (species, nickname, key) => {
@@ -76,9 +97,10 @@ describe('the care guide', () => {
   })
 
   it.each([
-    ['Silver pothos', null],
-    ['Scindapsus pictus', null],
-    ['Monstera adansonii', null],
+    ['Money tree', null],
+    ['Jade plant', null],
+    ['Thaumatophyllum bipinnatifidum', null],
+    ['Christmas cactus', null],
     ['Asparagus fern', null],
     ['Dracaena marginata', null],
     ['Ficus benjamina', null],

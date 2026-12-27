@@ -1,4 +1,4 @@
-import type { Due, ScheduleNumbers, Season } from '@potluck/shared'
+import { guide, type Due, type ScheduleNumbers, type Season } from '@potluck/shared'
 import { describe, expect, it } from 'vitest'
 import { dayLength, earliest, nextDue } from './due.js'
 
@@ -70,6 +70,15 @@ describe('something that pauses in winter', () => {
     expect(next('2026-06-01', paused(28))).toMatchObject({ on: '2026-06-29', paused: false, season: 'GROWING' })
     // Missed in the fall, so it's ready as soon as winter ends.
     expect(next('2026-08-01', paused(28), at(45), '2027-04-15')).toMatchObject({ on: '2026-08-29', paused: false })
+  })
+
+  it('keeps a yearly spring job in spring', () => {
+    let on = '2027-04-15'
+    for (let year = 2028; year < 2033; year++) {
+      const due = next(on, paused(guide['string-of-pearls'].fertilizer.days), at(45))
+      on = due.on ?? ''
+      expect(on >= `${year}-02-20` && on < `${year}-06-01`, on).toBe(true)
+    }
   })
 
   it('has no date while winter is switched on by hand', () => {

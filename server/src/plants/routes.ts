@@ -1,4 +1,6 @@
 import {
+  careInput,
+  carePatch,
   containerInput,
   containerPatch,
   locationInput,
@@ -10,6 +12,7 @@ import { Router } from 'express'
 import type { Database } from '../lib/database.js'
 import { RequestError } from '../lib/errors.js'
 import { shortId } from '../lib/shortId.js'
+import { careOfPlant, containerCare, correctCare, lastWateringOf, logCare, removeCare } from './care.js'
 import {
   addPlant,
   checkLocation,
@@ -22,8 +25,8 @@ import {
 import {
   containerDetailInclude,
   containerInclude,
-  plantDetailInclude,
   plantInclude,
+  toCareEntry,
   toContainer,
   toContainerDetail,
   toLocation,
@@ -35,9 +38,9 @@ export function plantRoutes(database: Database) {
   const router = Router()
 
   async function plantDetail(id: string) {
-    const plant = await database.plant.findUnique({ where: { id }, include: plantDetailInclude })
+    const plant = await database.plant.findUnique({ where: { id }, include: plantInclude })
     if (!plant) throw new RequestError(404, "That plant doesn't exist.")
-    return toPlantDetail(plant)
+    return toPlantDetail(plant, await careOfPlant(database, id, plant.placements))
   }
 
   async function containerDetail(id: string) {
@@ -46,7 +49,7 @@ export function plantRoutes(database: Database) {
       include: containerDetailInclude,
     })
     if (!container) throw new RequestError(404, "That pot doesn't exist.")
-    return toContainerDetail(container)
+    return toContainerDetail(container, await containerCare(database, id))
   }
 
   router.get('/locations', async (_req, res) => {
@@ -103,7 +106,16 @@ export function plantRoutes(database: Database) {
       orderBy: { createdAt: 'asc' },
       include: plantInclude,
     })
-    res.json(plants.map(toPlant))
+    // Few plants have no pot, so one small query each is fine.
+    res.json(
+      await Promise.all(
+        plants.map(async (plant) => {
+          const inPot = plant.placements.some((stay) => !stay.endedOn && stay.containerId)
+          const care = inPot ? [] : await lastWateringOf(database, plant.id, plant.placements)
+          return toPlant(plant, care)
+        }),
+      ),
+    )
   })
 
   router.post('/plants', async (req, res) => {
@@ -146,6 +158,21 @@ export function plantRoutes(database: Database) {
 
   router.delete('/plants/:id', async (req, res) => {
     await removePlant(database, req.params.id)
+    res.json({ id: req.params.id })
+  })
+
+  router.post('/care', async (req, res) => {
+    const saved = await logCare(database, careInput.parse(req.body))
+    res.status(201).json(saved.map(toCareEntry))
+  })
+
+  router.patch('/care/:id', async (req, res) => {
+    const entry = await correctCare(database, req.params.id, carePatch.parse(req.body))
+    res.json(toCareEntry(entry))
+  })
+
+  router.delete('/care/:id', async (req, res) => {
+    await removeCare(database, req.params.id)
     res.json({ id: req.params.id })
   })
 

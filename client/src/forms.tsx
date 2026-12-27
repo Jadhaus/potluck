@@ -38,7 +38,7 @@ export interface FormProps {
 }
 
 const newLocation = 'new'
-const read = (data: FormData, name: string) => String(data.get(name) ?? '').trim() || null
+export const read = (data: FormData, name: string) => String(data.get(name) ?? '').trim() || null
 
 /** Picks a location, or adds one on the way. */
 function useLocationPicker(saved: Location[], start?: Location | null) {
@@ -267,7 +267,7 @@ function useDestinationPicker(
   return { fields, resolve }
 }
 
-const DayField = (props: { label: string; start?: string; min?: string; max?: string | null }) => (
+export const DayField = (props: { label: string; start?: string; min?: string; max?: string | null }) => (
   <TextField
     label={props.label}
     name="on"

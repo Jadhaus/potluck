@@ -61,8 +61,9 @@ It's working when:
 
 ## Capabilities and Constraints
 
-- **Today:** add pots and plants, move a plant, and see where it has lived. No
-  care logging, schedules, photos or accounts yet.
+- **Today:** add pots and plants, move a plant, and see where it has lived. Water
+  a pot with one tap, log other care, and see its history. No whole-room logging,
+  schedules, photos or accounts yet.
 - **v1:** accounts, care logging, seasonal schedules with reasons, photos, push
   notifications and MCP (#1).
 - Self-hosted, with accounts by invitation. Moves are kept as dated history.

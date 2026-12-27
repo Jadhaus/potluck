@@ -45,6 +45,7 @@ model Container {
   createdAt   DateTime           @default(now())
   updatedAt   DateTime           @updatedAt
   placements  Placement[]
+  care        CareEntry[]
 
   @@index([locationId])
 }
@@ -79,6 +80,7 @@ model Plant {
   createdAt  DateTime      @default(now())
   updatedAt  DateTime      @updatedAt
   placements Placement[]
+  care       CareEntry[]
   /// For the family tree (#39). A cutting has one parent, a seed cross two.
   parents    PlantParent[] @relation("child")
   children   PlantParent[] @relation("parent")
@@ -121,4 +123,49 @@ enum PlacementKind {
   CONTAINER
   WATER
   GROUND
+}
+
+/// One job done on one day. Pot care is on the container and counts for every
+/// plant that was in it that day, worked out from the placements. Due dates and
+/// "last watered" are worked out from these too, and never saved.
+model CareEntry {
+  id          String     @id
+  kind        CareKind
+  /// Set for care of a whole pot. Exactly one of container and plant is set.
+  container   Container? @relation(fields: [containerId], references: [id], onDelete: Restrict)
+  containerId String?
+  /// Set for care of one plant, and for any care of a plant with no pot.
+  plant       Plant?     @relation(fields: [plantId], references: [id], onDelete: Restrict)
+  plantId     String?
+  doneOn      DateTime   @db.Date
+  /// Only for WATER.
+  amountMl    Int?
+  /// Set only for CUSTOM.
+  customName  String?
+  notes       String?
+  source      CareSource @default(APP)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@index([containerId, doneOn])
+  @@index([plantId, doneOn])
+}
+
+enum CareKind {
+  WATER
+  FERTILIZE
+  FLUSH
+  FRESH_SOIL
+  ROTATE
+  PRUNE
+  CLEAN_LEAVES
+  MIST
+  CUSTOM
+}
+
+enum CareSource {
+  APP
+  ASSISTANT
+  SENSOR
+  IMPORT
 }

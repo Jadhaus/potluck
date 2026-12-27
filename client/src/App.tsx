@@ -1,12 +1,13 @@
-import type { Container, Plant } from '@potluck/shared'
+import type { CareEntry, Container, Plant } from '@potluck/shared'
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
 import { flushSync } from 'react-dom'
-import { api, type Everything } from './api'
+import { api, ApiError, type Everything } from './api'
+import { idOf, nameOf, target, type Subject } from './care'
 import type { Saved } from './forms'
 import { OpenPanel, type Panel } from './Panel'
 import { Plate, Sprout } from './pictures'
 import { Button, card } from './ui'
-import { nameAll, placementWords, plantName, potDetails } from './words'
+import { agoWords, nameAll, placementWords, plantName, potDetails, today } from './words'
 
 const retryDelayMs = 2000
 const savedMessageMs = 6000
@@ -16,16 +17,26 @@ export function App() {
   const [failed, setFailed] = useState(false)
   const [panel, setPanel] = useState<Panel>()
   const [saved, setSaved] = useState<Saved>()
+  const [trouble, setTrouble] = useState<{ id: string; message: string }>()
+  const watering = useRef(new Set<string>())
   const opener = useRef<HTMLElement>(null)
 
+  const waterings = useRef(0)
   const load = useCallback(async () => {
-    const now = await api.everything()
+    let before: number
+    let now: Everything
+    // A list asked for before a watering was saved would hide it, so ask again.
+    do {
+      before = waterings.current
+      now = await api.everything()
+    } while (before !== waterings.current)
     setEverything(now)
     setFailed(false)
     return now
   }, [])
 
-  // The page can open before the server is ready, so keep trying.
+  // The page can open before the server is ready, so keep trying. Coming back to it loads it
+  // again, because someone else may have watered, or it may be a new day.
   useEffect(() => {
     let stopped = false
     let retry: ReturnType<typeof setTimeout> | undefined
@@ -33,12 +44,20 @@ export function App() {
       load().catch(() => {
         if (stopped) return
         setFailed(true)
+        clearTimeout(retry)
         retry = setTimeout(attempt, retryDelayMs)
       })
+    const back = () => {
+      if (document.visibilityState !== 'visible') return
+      clearTimeout(retry)
+      void attempt()
+    }
     void attempt()
+    document.addEventListener('visibilitychange', back)
     return () => {
       stopped = true
       clearTimeout(retry)
+      document.removeEventListener('visibilitychange', back)
     }
   }, [load])
 
@@ -52,6 +71,7 @@ export function App() {
     // Safari doesn't focus a button when it's tapped, so the sheet can't remember it for us.
     opener.current = event.currentTarget
     setSaved(undefined)
+    setTrouble(undefined)
     setPanel(next)
   }
 
@@ -79,6 +99,89 @@ export function App() {
     name?.closest('li')?.scrollIntoView({ block: 'nearest' })
   }
 
+  /** One tap. The list is updated in place, so the button can't offer the same job again. */
+  async function water(of: Subject) {
+    const id = idOf(of)
+    if (!everything || watering.current.has(id)) return
+    watering.current.add(id)
+    setTrouble(undefined)
+    try {
+      const [entry] = await api.logCare({ to: target(of), kinds: ['WATER'], on: today() })
+      waterings.current++
+      const update = <T extends { id: string; lastWatering: CareEntry | null }>(item: T): T =>
+        entry && item.id === id ? { ...item, lastWatering: entry } : item
+      setEverything(
+        (now) =>
+          now && {
+            ...now,
+            containers: now.containers.map(update),
+            plants: now.plants.map(update),
+          },
+      )
+      setSaved({ id, message: `${nameOf(of, everything)} watered.` })
+    } catch (err) {
+      const message = err instanceof ApiError ? err.message : 'Something went wrong. Try again.'
+      setTrouble({ id, message: `Not saved. ${message}` })
+    } finally {
+      watering.current.delete(id)
+    }
+  }
+
+  /** The links under a pot, or under a plant that has none. */
+  function links(of: Subject, label: string, vacant = false) {
+    const id = idOf(of)
+    const { lastWatering } = 'pot' in of ? of.pot : of.plant
+    // A plant just out of a pot shows that pot's watering, which isn't its own to undo.
+    const own = 'pot' in of || !lastWatering?.container
+    const wateredToday = lastWatering && own && agoWords(lastWatering.on) === 'today'
+    return (
+      <>
+        <div className="mt-1 flex items-center gap-3">
+          {vacant ? (
+            <Button
+              look="quiet"
+              aria-label={`Add a plant to ${label}`}
+              onClick={(event) => open(event, { show: 'add-plant', potId: id })}
+            >
+              Add a plant
+            </Button>
+          ) : (
+            <Button
+              look="quiet"
+              aria-label={wateredToday ? `Watered today: ${label}` : `Water ${label}`}
+              onClick={(event) => {
+                if (wateredToday) open(event, { show: 'watered', of, entry: lastWatering })
+                else void water(of)
+              }}
+            >
+              {wateredToday ? 'Watered today' : 'Water'}
+            </Button>
+          )}
+          <span className="min-w-0 flex-1 text-[0.9375rem] text-muted">
+            {vacant
+              ? // An unnamed pot already says so in its name.
+                'pot' in of && of.pot.name && 'Empty'
+              : lastWatering && !wateredToday && `Last watered ${agoWords(lastWatering.on)}`}
+          </span>
+          <Button
+            look="quiet"
+            aria-label={`Details of ${label}`}
+            onClick={(event) =>
+              open(event, 'pot' in of ? { show: 'pot', pot: of.pot } : { show: 'plant', plant: of.plant })
+            }
+          >
+            Details
+          </Button>
+        </div>
+        {trouble?.id === id && (
+          <p role="alert" className="font-semibold text-warning">
+            {trouble.message}
+          </p>
+        )}
+      </>
+    )
+  }
+
   const itemClass = (id: string) =>
     `scroll-mt-4 scroll-mb-24 ${saved?.id === id && !saved.removed ? 'just-saved' : ''}`
 
@@ -87,38 +190,32 @@ export function App() {
   const plantLabels = new Set(names?.plants.values())
 
   const plantRow = (plant: Plant) => (
-    <li
-      key={plant.id}
-      className={`flex flex-wrap items-center gap-x-3 py-2.5 ${itemClass(plant.id)}`}
-    >
-      <Plate of="plant" id={plant.id} />
-      {/* The buttons drop below when the name would get too narrow to read. */}
-      <div className="min-w-0 flex-1 basis-36 wrap-anywhere">
-        <p
-          id={plant.id}
-          tabIndex={-1}
-          className="font-display text-lg leading-[1.15] font-bold outline-none"
-        >
-          {plantName(plant)}
-        </p>
-        {plant.nickname && plant.species && <p className="text-[0.9375rem] text-muted italic">{plant.species}</p>}
+    <li key={plant.id} className={`py-2.5 ${itemClass(plant.id)}`}>
+      <div className="flex items-center gap-3">
+        <Plate of="plant" id={plant.id} />
+        <div className="min-w-0 flex-1 wrap-anywhere">
+          <p
+            id={plant.id}
+            tabIndex={-1}
+            className="font-display text-lg leading-[1.15] font-bold outline-none"
+          >
+            {plantName(plant)}
+          </p>
+          {plant.nickname && plant.species && (
+            <p className="text-[0.9375rem] text-muted italic">{plant.species}</p>
+          )}
+        </div>
+        {plant.placement?.container && (
+          <Button
+            look="quiet"
+            aria-label={`Details of ${plantLabel(plant)}`}
+            onClick={(event) => open(event, { show: 'plant', plant })}
+          >
+            Details
+          </Button>
+        )}
       </div>
-      <div className="ml-auto flex gap-3">
-        <Button
-          look="quiet"
-          aria-label={`Move ${plantLabel(plant)}`}
-          onClick={(event) => open(event, { show: 'move', plant })}
-        >
-          Move
-        </Button>
-        <Button
-          look="quiet"
-          aria-label={`Details of ${plantLabel(plant)}`}
-          onClick={(event) => open(event, { show: 'plant', plant })}
-        >
-          Details
-        </Button>
-      </div>
+      {!plant.placement?.container && links({ plant }, plantLabel(plant))}
     </li>
   )
 
@@ -136,28 +233,10 @@ export function App() {
               {potDetails(container, plants)}
             </p>
           </div>
-          <Button
-            look="quiet"
-            aria-label={`Details of ${label}`}
-            onClick={(event) => open(event, { show: 'pot', pot: container })}
-          >
-            Details
-          </Button>
         </div>
-        {plants.length > 0 ? (
-          <ul className="mt-3 -mb-2.5 divide-y divide-line border-t border-line">{plants.map(plantRow)}</ul>
-        ) : (
-          // An unnamed pot already says so in its name.
-          <div className="mt-3 -mb-2.5 flex items-center gap-3 border-t border-line py-1">
-            {container.name && <p className="text-muted">Empty</p>}
-            <Button
-              look="quiet"
-              aria-label={`Add a plant to ${label}`}
-              onClick={(event) => open(event, { show: 'add-plant', potId: container.id })}
-            >
-              Add a plant
-            </Button>
-          </div>
+        {links({ pot: container }, label, plants.length === 0)}
+        {plants.length > 0 && (
+          <ul className="mt-1 -mb-2.5 divide-y divide-line border-t border-line">{plants.map(plantRow)}</ul>
         )}
       </li>
     )
@@ -205,6 +284,7 @@ export function App() {
           go={setPanel}
           onDone={done}
           onShow={show}
+          onWater={(of) => void water(of)}
           onClose={close}
         />
       )}

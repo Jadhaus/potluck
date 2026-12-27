@@ -1,6 +1,7 @@
 import type { Container, Location, Placement, Plant } from '@potluck/shared'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
+  agoWords,
   dayWords,
   describeContainer,
   nameAll,
@@ -32,6 +33,14 @@ describe('words', () => {
     expect(dayWords('2026-03-01')).toMatch(/\b1\b/)
     expect(dayWords('2026-03-01')).toContain('2026')
   })
+
+  it('counts recent days, across a clock change too', () => {
+    vi.useFakeTimers({ now: new Date(2026, 2, 9, 0, 30) })
+    expect(agoWords('2026-03-09')).toBe('today')
+    expect(agoWords('2026-03-08')).toBe('yesterday')
+    expect(agoWords('2026-03-06')).toBe('3 days ago')
+    expect(agoWords('2026-01-01')).toBe(`on ${dayWords('2026-01-01')}`)
+  })
 })
 
 describe('telling pots and plants apart', () => {
@@ -45,6 +54,7 @@ describe('telling pots and plants apart', () => {
     soil: null,
     hasMossPole: false,
     plants: [],
+    lastWatering: null,
     id,
     ...more,
   })
@@ -61,6 +71,7 @@ describe('telling pots and plants apart', () => {
     nickname,
     species: 'Epipremnum aureum',
     placement: stay(container),
+    lastWatering: null,
   })
   const all = (containers: Container[], plants: Plant[] = []) => ({
     locations: [kitchen, office],

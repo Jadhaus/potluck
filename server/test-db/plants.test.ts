@@ -1,4 +1,4 @@
-import type { ContainerDetail, PlantDetail } from '@potluck/shared'
+import type { CareEntry, ContainerDetail, PlantDetail } from '@potluck/shared'
 import request from 'supertest'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../src/app.js'
@@ -273,6 +273,149 @@ describe('fixes mistakes', () => {
   })
 })
 
+describe('care', () => {
+  const water = { kind: 'WATER', locationId: null }
+  const onPot = (pot: { id: string }) => ({ kind: 'CONTAINER', containerId: pot.id })
+  const onPlant = (plant: { id: string }) => ({ kind: 'PLANT', plantId: plant.id })
+  const log = (to: object, kinds: string[], on: string, more = {}, status = 201, field?: string) =>
+    post<CareEntry[]>('/care', { to, kinds, on, ...more }, status, field)
+  const careOf = async (path: string) =>
+    (await get<PlantDetail>(path)).care.map((entry) => [entry.kind, entry.on])
+
+  it('counts one watering for every plant that was in the pot that day', async () => {
+    const [a, b] = [await addPot({ name: 'A' }), await addPot({ name: 'B' })]
+    const ivy = await addPlant('Ivy', inPot(a))
+    const fern = await addPlant('Fern', inPot(a))
+    await post(`/plants/${ivy.id}/moves`, { to: inPot(b), on: '2026-03-01' })
+    await log(onPot(a), ['WATER'], '2026-02-01')
+    await log(onPot(a), ['WATER'], '2026-03-01')
+    await log(onPot(a), ['WATER'], '2026-04-01')
+    await log(onPot(b), ['WATER', 'FERTILIZE'], '2026-04-02')
+    await log(onPlant(ivy), ['PRUNE'], '2026-02-10')
+
+    expect((await careOf(`/plants/${ivy.id}`)).sort()).toEqual([
+      ['FERTILIZE', '2026-04-02'],
+      ['PRUNE', '2026-02-10'],
+      ['WATER', '2026-02-01'],
+      ['WATER', '2026-03-01'], // The day it moved counts for both pots.
+      ['WATER', '2026-04-02'],
+    ])
+    expect(await careOf(`/plants/${fern.id}`)).toEqual([
+      ['WATER', '2026-04-01'],
+      ['WATER', '2026-03-01'],
+      ['WATER', '2026-02-01'],
+    ])
+    expect(await careOf(`/containers/${a.id}`)).toHaveLength(3)
+    expect(await database.careEntry.count()).toBe(6)
+
+    // Correcting the move corrects which waterings it got.
+    const [stay] = (await get<PlantDetail>(`/plants/${ivy.id}`)).history
+    await api
+      .patch(`/api/plants/${ivy.id}/stays/${stay!.id}`)
+      .send({ to: inPot(b), on: '2026-04-02' })
+      .expect(200)
+    expect(await careOf(`/plants/${ivy.id}`)).toContainEqual(['WATER', '2026-04-01'])
+  })
+
+  it('works out the last watering, so undoing one brings back the one before', async () => {
+    const pot = await addPot()
+    const last = async () => (await get<ContainerDetail[]>('/containers'))[0]?.lastWatering?.on
+    expect(await last()).toBeUndefined()
+    const [newest] = await log(onPot(pot), ['WATER'], '2026-03-10')
+    await log(onPot(pot), ['WATER'], '2026-03-01') // Backdated.
+    await log(onPot(pot), ['ROTATE'], '2026-03-20')
+    expect(await last()).toBe('2026-03-10')
+    await api.delete(`/api/care/${newest!.id}`).expect(200)
+    expect(await last()).toBe('2026-03-01')
+    await api.delete(`/api/care/${newest!.id}`).expect(404)
+  })
+
+  it("counts an old pot's waterings once a plant has no pot again", async () => {
+    const pot = await addPot()
+    const cutting = await addPlant('Cutting', water)
+    const last = async (path: string) => {
+      const found = await get<PlantDetail | PlantDetail[]>(path)
+      return (Array.isArray(found) ? found[0] : found)?.lastWatering
+    }
+    await log(onPlant(cutting), ['WATER'], '2026-01-10')
+    await post(`/plants/${cutting.id}/moves`, { to: inPot(pot), on: '2026-02-01' })
+    await log(onPot(pot), ['WATER'], '2026-03-01')
+    expect(await last('/plants')).toBeNull()
+    await post(`/plants/${cutting.id}/moves`, { to: water, on: '2026-04-01' })
+    await log(onPot(pot), ['WATER'], '2026-05-01')
+    expect(await last('/plants')).toMatchObject({ on: '2026-03-01', container: { id: pot.id } })
+    expect(await last(`/plants/${cutting.id}`)).toEqual(await last('/plants'))
+  })
+
+  it('still corrects the notes after a corrected move changed where it was that day', async () => {
+    const pot = await addPot()
+    const cutting = await addPlant('Cutting', water)
+    const [entry] = await log(onPlant(cutting), ['WATER'], '2026-02-01')
+    const [stay] = (await get<PlantDetail>(`/plants/${cutting.id}`)).history
+    await api
+      .patch(`/api/plants/${cutting.id}/stays/${stay!.id}`)
+      .send({ to: inPot(pot), on: '2026-01-01' })
+      .expect(200)
+    const patch = (body: object) => api.patch(`/api/care/${entry!.id}`).send(body)
+    await patch({ on: '2026-02-01', notes: 'Dry', amountMl: 50 }).expect(200)
+    await patch({ on: '2026-02-02' }).expect(409)
+  })
+
+  it('keeps the amount and a custom name with the right entry, and corrects them', async () => {
+    const pot = await addPot()
+    const more = { amountMl: 300, customName: 'Added a stake', notes: 'Dry' }
+    await log(onPot(pot), ['WATER', 'CUSTOM'], '2026-03-01', more)
+    const { care } = await get<ContainerDetail>(`/containers/${pot.id}`)
+    const watered = care.find((entry) => entry.kind === 'WATER')!
+    const custom = care.find((entry) => entry.kind === 'CUSTOM')!
+    expect(watered).toMatchObject({ amountMl: 300, customName: null, notes: 'Dry' })
+    expect(custom).toMatchObject({ amountMl: null, customName: 'Added a stake', notes: 'Dry' })
+
+    const patch = (id: string, body: object) => api.patch(`/api/care/${id}`).send(body)
+    const res = await patch(watered.id, { on: '2026-02-01', amountMl: null }).expect(200)
+    expect(res.body).toMatchObject({ on: '2026-02-01', amountMl: null, notes: 'Dry' })
+    expect((await patch(custom.id, { customName: null }).expect(400)).body.field).toBe('customName')
+    await patch(custom.id, { amountMl: 5 }).expect(400)
+    await patch(custom.id, { on: '2999-01-01' }).expect(400)
+    await patch('nope', { on: '2026-02-01' }).expect(404)
+  })
+
+  it('puts care where it belongs', async () => {
+    const pot = await addPot()
+    const ivy = await addPlant('Ivy', inPot(pot))
+    const cutting = await addPlant('Cutting', water)
+    await log(onPlant(ivy), ['WATER'], '2026-02-01', {}, 409, 'on')
+    await log(onPot(pot), ['PRUNE'], '2026-02-01', {}, 400, 'kinds')
+    await log(onPot(pot), ['CUSTOM'], '2026-02-01', {}, 400, 'customName')
+    await log(onPot(pot), ['ROTATE'], '2026-02-01', { amountMl: 5 }, 400, 'amountMl')
+    await log(onPot(pot), [], '2026-02-01', {}, 400)
+    await log(onPot(pot), ['WATER', 'WATER'], '2026-02-01', {}, 400)
+    await log(onPot(pot), ['WATER'], '2999-01-01', {}, 400, 'on')
+    await log(onPot({ id: 'nope' }), ['WATER'], '2026-02-01', {}, 404)
+    await log(onPlant({ id: 'nope' }), ['PRUNE'], '2026-02-01', {}, 404)
+    expect(await database.careEntry.count()).toBe(0)
+
+    // Even from before it was added. Potting it up later leaves its own care alone.
+    const [entry] = await log(onPlant(cutting), ['WATER'], '2025-12-01')
+    await post(`/plants/${cutting.id}/moves`, { to: inPot(pot), on: '2026-03-01' })
+    await log(onPlant(cutting), ['WATER'], '2026-03-01')
+    await log(onPlant(cutting), ['WATER'], '2026-03-02', {}, 409, 'on')
+    await api.patch(`/api/care/${entry!.id}`).send({ on: '2026-03-02' }).expect(409)
+    expect(await careOf(`/plants/${cutting.id}`)).toHaveLength(2)
+  })
+
+  it("goes with a plant or pot added by mistake, and leaves the pot's care", async () => {
+    const [used, spare] = [await addPot(), await addPot()]
+    const ivy = await addPlant('Ivy', inPot(used))
+    await log(onPlant(ivy), ['PRUNE'], '2026-02-01')
+    await log(onPot(used), ['WATER'], '2026-02-01')
+    await log(onPot(spare), ['WATER'], '2026-02-01')
+    await api.delete(`/api/plants/${ivy.id}`).expect(200)
+    await api.delete(`/api/containers/${spare.id}`).expect(200)
+    expect(await database.careEntry.findMany()).toMatchObject([{ containerId: used.id }])
+  })
+})
+
 describe('the database itself refuses', () => {
   const day = new Date('2026-01-01')
 
@@ -288,6 +431,20 @@ describe('the database itself refuses', () => {
     await expect(add('c', { kind: 'CONTAINER' })).rejects.toThrow()
     await expect(add('d', { containerId: pot.id })).rejects.toThrow()
     await expect(add('e', {})).resolves.toBeTruthy()
+  })
+
+  it('contradictory care', async () => {
+    const pot = await addPot()
+    const ivy = await addPlant('Ivy', inPot(pot))
+    const add = (id: string, data: object) =>
+      database.careEntry.create({ data: { id, kind: 'WATER', doneOn: day, ...data } })
+
+    await expect(add('a', {})).rejects.toThrow()
+    await expect(add('b', { containerId: pot.id, plantId: ivy.id })).rejects.toThrow()
+    await expect(add('c', { containerId: pot.id, kind: 'PRUNE' })).rejects.toThrow()
+    await expect(add('d', { containerId: pot.id, kind: 'ROTATE', amountMl: 5 })).rejects.toThrow()
+    await expect(add('e', { containerId: pot.id, kind: 'CUSTOM' })).rejects.toThrow()
+    await expect(add('f', { containerId: pot.id })).resolves.toBeTruthy()
   })
 
   it('a plant that is its own parent', async () => {

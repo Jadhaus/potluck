@@ -72,6 +72,33 @@ export const plantInput = z
     path: ['nickname'],
   })
 
+/** Care of a whole pot, which counts for every plant in it. */
+export const potCare = ['WATER', 'FERTILIZE', 'FLUSH', 'FRESH_SOIL', 'ROTATE'] as const
+/** Care of one plant. CUSTOM can be either. */
+export const plantCare = ['PRUNE', 'CLEAN_LEAVES', 'MIST'] as const
+export const careKinds = [...potCare, ...plantCare, 'CUSTOM'] as const
+
+const careFields = {
+  on: day,
+  /** Only for WATER. */
+  amountMl: z.number().int().positive().max(100_000).nullable(),
+  /** What a CUSTOM entry was. */
+  customName: text(100).nullable(),
+  notes: text(1000).nullable(),
+}
+export const carePatch = z.strictObject(careFields).partial()
+/** Saves one entry for each kind. */
+export const careInput = carePatch.required({ on: true }).extend({
+  to: z.discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('CONTAINER'), containerId: id }),
+    z.strictObject({ kind: z.literal('PLANT'), plantId: id }),
+  ]),
+  kinds: z
+    .array(z.enum(careKinds))
+    .min(1)
+    .refine((kinds) => new Set(kinds).size === kinds.length, 'Pick each kind once.'),
+})
+
 // What the API returns.
 
 export const locationSchema = z.object({
@@ -92,6 +119,16 @@ export const containerSummary = z.object({
   diameterMm: z.number().nullable(),
   location: locationSchema.nullable(),
 })
+export const careEntrySchema = z.object({
+  id,
+  kind: z.enum(careKinds),
+  /** The pot, if it was care of a whole pot. */
+  container: containerSummary.nullable(),
+  on: day,
+  amountMl: z.number().nullable(),
+  customName: z.string().nullable(),
+  notes: z.string().nullable(),
+})
 const stay = { startedOn: day, endedOn: day.nullable() }
 
 const placementSchema = z.object({
@@ -102,10 +139,16 @@ const placementSchema = z.object({
   location: locationSchema.nullable(),
   ...stay,
 })
-export const plantSchema = plantSummary.extend({ placement: placementSchema.nullable() })
+export const plantSchema = plantSummary.extend({
+  placement: placementSchema.nullable(),
+  /** For a plant with no pot: its own, or its last pot's. In a pot, see the container's. */
+  lastWatering: careEntrySchema.nullable(),
+})
 export const plantDetailSchema = plantSchema.extend({
   /** Newest first, including where it is now. */
   history: z.array(placementSchema),
+  /** Newest first: its own, and its pots' while it was in them. */
+  care: z.array(careEntrySchema),
 })
 export const containerSchema = containerSummary.extend({
   heightMm: z.number().nullable(),
@@ -114,10 +157,13 @@ export const containerSchema = containerSummary.extend({
   hasMossPole: z.boolean(),
   /** The plants in it now. */
   plants: z.array(plantSummary),
+  lastWatering: careEntrySchema.nullable(),
 })
 export const containerDetailSchema = containerSchema.extend({
   /** Every plant that has been in it, newest first. */
   history: z.array(z.object({ id, plant: plantSummary, ...stay })),
+  /** Newest first. */
+  care: z.array(careEntrySchema),
 })
 
 export type Location = z.infer<typeof locationSchema>
@@ -134,4 +180,8 @@ export type PlantDetail = z.infer<typeof plantDetailSchema>
 export type PlantInput = z.infer<typeof plantInput>
 export type ContainerPatch = z.infer<typeof containerPatch>
 export type PlantPatch = z.infer<typeof plantPatch>
+export type CareEntry = z.infer<typeof careEntrySchema>
+export type CareKind = CareEntry['kind']
+export type CareInput = z.infer<typeof careInput>
+export type CarePatch = z.infer<typeof carePatch>
 export type MoveInput = z.infer<typeof moveInput>

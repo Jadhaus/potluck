@@ -1074,7 +1074,7 @@ describe('the care guide', () => {
     data['/api/containers'] = [desk]
     render(<App />)
     fireEvent.click(await screen.findByRole('button', { name: /Add a plant to Desk pot/ }))
-    type('Species', 'Silver pothos')
+    type('Species', 'Epipremnum pinnatum')
     expect(screen.getByLabelText(/^Care guide/)).toHaveValue('')
     type('Species', 'Epipremnum aureum')
     expect(screen.getByLabelText(/^Care guide/)).toHaveValue('golden-pothos')
@@ -1248,7 +1248,7 @@ describe('the care guide', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^Edit/ }))
     type('Nickname', 'Goldilocks')
     expect(screen.getByLabelText(/^Care guide/)).toHaveValue('golden-pothos')
-    type('Species', 'Scindapsus pictus')
+    type('Species', 'Epipremnum pinnatum')
     expect(screen.getByLabelText(/^Care guide/)).toHaveValue('')
     expect(screen.getByText('It used the guide for golden pothos.')).toBeInTheDocument()
     type('Species', 'Ficus lyrata')

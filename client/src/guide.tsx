@@ -123,7 +123,7 @@ export function NameFields({ plant }: { plant?: Plant }) {
   if (value !== saved && saved) hint = `It used the guide for ${guide[saved].name}.`
   else if (value && renamed && !match && picked === undefined) hint = 'Check it still fits the new name.'
   else if (!value && match) hint = `There's a guide for ${guide[match].name}.`
-  else if (!value && typed[0] && !match) hint = 'Not in the care guide yet. You can set your own numbers later.'
+  else if (!value && typed[0] && !match) hint = 'No guide matches that name. Pick one if it fits, or set your own numbers later.'
 
   return (
     <>
@@ -157,7 +157,7 @@ export function GuidePicker({ plant }: { plant: Plant }) {
     plant.follows.FERTILIZE && 'fertilizer',
   ].filter(Boolean)
   const hint = !value
-    ? `There's no guide for ${plant.species ?? plantName(plant)} yet. Only pick one if it's that kind of plant.`
+    ? `No guide matches ${plant.species ?? plantName(plant)}. Only pick one if it's that kind of plant.`
     : own.length > 0
       ? `Your own ${own.join(' and ')} choice stays as it is.`
       : undefined

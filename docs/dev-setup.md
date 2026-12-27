@@ -39,9 +39,15 @@ The same checks and a full build run on every pull request.
 | `mcp` | Lets Claude talk to Potluck |
 | `shared` | Definitions the other three share |
 
+## Who can reach it
+
+The app only accepts connections from your own computer, because it has no sign-in yet.
+
 ## Changing the database
 
 Edit `server/prisma/schema.prisma`, then run `npm run db:migrate -- --name what-changed`. Commit the migration it creates.
+
+Some rules, such as a plant being in one place at a time, live only in the migration SQL because Prisma's schema can't describe them. Keep them when you change those tables.
 
 ## Versions held back
 

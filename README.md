@@ -2,7 +2,7 @@
 
 A self-hosted plant care app for a shared home: houseplants, mixed pots, moss poles and, later, the garden.
 
-**Status: just started.** The project is set up, but there are no plant features yet. The plans live in [Issues](../../issues), grouped by [milestone](../../milestones).
+**Status: just started.** You can add pots and plants, move plants between pots, and see their history. Care schedules come next. The plans live in [Issues](../../issues), grouped by [milestone](../../milestones).
 
 ## What makes it different
 

@@ -1,1 +1,19 @@
 @import "tailwindcss";
+
+@theme {
+  --color-leaf: #2f6b45;
+  --color-leaf-dark: #24533a;
+  --color-soil: #2b2622;
+  --color-muted: #665e56;
+  --color-line: #d8d5cc;
+  --color-page: #f3f4ee;
+}
+
+@layer base {
+  body {
+    @apply bg-page text-soil;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-leaf;
+  }
+}

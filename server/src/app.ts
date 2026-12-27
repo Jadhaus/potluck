@@ -2,14 +2,17 @@ import type { Health } from '@potluck/shared'
 import express, { type ErrorRequestHandler } from 'express'
 import { pino, type Logger } from 'pino'
 import { pinoHttp } from 'pino-http'
+import { ZodError } from 'zod'
+import { type Database, pingDatabase } from './lib/database.js'
+import { RequestError } from './lib/errors.js'
+import { plantRoutes } from './plants/routes.js'
 
 interface AppOptions {
-  /** Resolves when the database answers, rejects when it doesn't. */
-  pingDatabase: () => Promise<void>
+  database: Database
   logger?: Logger
 }
 
-export function createApp({ pingDatabase, logger = pino({ level: 'silent' }) }: AppOptions) {
+export function createApp({ database, logger = pino({ level: 'silent' }) }: AppOptions) {
   const app = express()
   app.disable('x-powered-by')
   app.use(pinoHttp({ logger, redact: ['req.headers.authorization', 'req.headers.cookie'] }))
@@ -17,7 +20,7 @@ export function createApp({ pingDatabase, logger = pino({ level: 'silent' }) }: 
 
   app.get('/api/health', async (req, res) => {
     try {
-      await pingDatabase()
+      await pingDatabase(database)
       res.json({ status: 'ok', database: 'connected' } satisfies Health)
     } catch (err) {
       req.log.error({ err }, 'database check failed')
@@ -25,12 +28,24 @@ export function createApp({ pingDatabase, logger = pino({ level: 'silent' }) }: 
     }
   })
 
+  app.use('/api', plantRoutes(database))
+
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'Not found' })
   })
 
   const handleError: ErrorRequestHandler = (err, req, res, next) => {
     if (res.headersSent) return next(err)
+    if (err instanceof RequestError) {
+      return void res.status(err.status).json({ error: err.message })
+    }
+    if (err instanceof ZodError) {
+      const [issue] = err.issues
+      const field = issue?.path.join('.')
+      return void res
+        .status(400)
+        .json({ error: `${field ? `${field}: ` : ''}${issue?.message ?? 'Invalid request'}` })
+    }
     // body-parser marks a bad request with its own 4xx status.
     const status = err?.status >= 400 && err?.status < 500 ? err.status : 500
     if (status === 500) req.log.error({ err }, 'request failed')

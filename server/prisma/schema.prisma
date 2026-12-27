@@ -8,4 +8,117 @@ datasource db {
   provider = "postgresql"
 }
 
-// No models yet: containers and plants arrive with #5.
+// Every id is a short permanent code (src/lib/shortId.ts), so a plant's or
+// container's id can go straight on a printed tag.
+//
+// The first real migration also adds CHECK constraints and a partial unique
+// index that Prisma can't describe here. See its migration.sql.
+
+model Location {
+  id          String      @id
+  name        String      @unique
+  environment Environment
+  createdAt   DateTime    @default(now())
+  containers  Container[]
+  placements  Placement[]
+}
+
+enum Environment {
+  INDOOR
+  OUTDOOR
+}
+
+/// Something you water: a pot, a window box, a glass.
+model Container {
+  id          String             @id
+  name        String?
+  type        ContainerType
+  /// Null means not known, here and below.
+  material    ContainerMaterial?
+  diameterMm  Int?
+  heightMm    Int?
+  hasDrainage Boolean?
+  soil        String?
+  hasMossPole Boolean            @default(false)
+  location    Location?          @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  locationId  String?
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  placements  Placement[]
+
+  @@index([locationId])
+}
+
+enum ContainerType {
+  POT
+  HANGING_BASKET
+  WINDOW_BOX
+  PLANTER
+  RAISED_BED
+  GLASS
+  OTHER
+}
+
+enum ContainerMaterial {
+  TERRACOTTA
+  GLAZED_CERAMIC
+  PLASTIC
+  FABRIC
+  WOOD
+  METAL
+  CONCRETE
+  GLASS
+  OTHER
+}
+
+/// Something you prune. At least one of nickname and species is set.
+model Plant {
+  id         String        @id
+  nickname   String?
+  species    String?
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+  placements Placement[]
+  /// For the family tree (#39). A cutting has one parent, a seed cross two.
+  parents    PlantParent[] @relation("child")
+  children   PlantParent[] @relation("parent")
+}
+
+model PlantParent {
+  child    Plant  @relation("child", fields: [childId], references: [id], onDelete: Cascade)
+  childId  String
+  parent   Plant  @relation("parent", fields: [parentId], references: [id], onDelete: Restrict)
+  parentId String
+
+  @@id([childId, parentId])
+  @@index([parentId])
+}
+
+/// Where a plant was, and when. Moving ends one row and starts another, which
+/// is what keeps the history of both the plant and the container.
+model Placement {
+  id          String        @id
+  plant       Plant         @relation(fields: [plantId], references: [id], onDelete: Restrict)
+  plantId     String
+  kind        PlacementKind
+  /// Set only for CONTAINER.
+  container   Container?    @relation(fields: [containerId], references: [id], onDelete: Restrict)
+  containerId String?
+  /// Set only for WATER and GROUND. A container has its own location.
+  location    Location?     @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  locationId  String?
+  startedOn   DateTime      @db.Date
+  /// Null while the plant is still here.
+  endedOn     DateTime?     @db.Date
+  createdAt   DateTime      @default(now())
+
+  @@index([plantId, startedOn])
+  @@index([containerId])
+  @@index([locationId])
+}
+
+enum PlacementKind {
+  CONTAINER
+  WATER
+  GROUND
+}

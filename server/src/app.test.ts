@@ -1,12 +1,13 @@
 import request from 'supertest'
 import { describe, expect, it } from 'vitest'
 import { createApp } from './app.js'
+import type { Database } from './lib/database.js'
 
-const working = createApp({ pingDatabase: async () => {} })
-const broken = createApp({
-  pingDatabase: async () => {
-    throw new Error('secret connection details')
-  },
+const withQuery = ($queryRaw: () => Promise<unknown>) =>
+  createApp({ database: { $queryRaw } as unknown as Database })
+const working = withQuery(async () => [])
+const broken = withQuery(async () => {
+  throw new Error('secret connection details')
 })
 
 describe('GET /api/health', () => {

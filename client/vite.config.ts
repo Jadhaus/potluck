@@ -9,7 +9,7 @@ export default defineConfig({
     // quietly start on a different address.
     port: 5174,
     strictPort: true,
-    proxy: { '/api': `http://localhost:${process.env.API_PORT ?? 3011}` },
+    proxy: { '/api': `http://127.0.0.1:${process.env.API_PORT ?? 3011}` },
   },
   test: {
     environment: 'jsdom',

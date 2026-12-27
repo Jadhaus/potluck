@@ -9,3 +9,5 @@ server/src/generated/
 coverage/
 *.log
 .DS_Store
+deploy/backups/
+*.dump

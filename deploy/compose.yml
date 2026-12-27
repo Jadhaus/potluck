@@ -1,0 +1,92 @@
+# Potluck on the home server. Setup, backups and restoring: docs/home-server.md.
+# For development, use the docker-compose.yml in the main folder instead.
+
+# Its own name, so on a computer that also runs the development copy the two
+# never share a database.
+name: potluck-home
+
+x-app: &app
+  image: ${COMPOSE_PROJECT_NAME}
+  build: ..
+
+x-database-tools: &database-tools
+  image: postgres:18-alpine
+  init: true
+  volumes:
+    - ./database.sh:/database.sh:ro
+    - ${BACKUP_DIR:-./backups}:/backups
+  environment:
+    PGHOST: postgres
+    PGUSER: potluck
+    PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in deploy/.env}
+    PGDATABASE: potluck
+    TZ: ${TZ:-UTC}
+    BACKUP_TIME: ${BACKUP_TIME:-03:00}
+    BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-30}
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: potluck
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in deploy/.env}
+      POSTGRES_DB: potluck
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U potluck -d potluck"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  # Runs once before each update. If it fails, nothing is changed.
+  backup-before-update:
+    <<: *database-tools
+    command: ["sh", "/database.sh", "backup", "before-update"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # Runs once after that, to bring the database up to date with the app.
+  migrate:
+    <<: *app
+    command: ["npx", "prisma", "migrate", "deploy"]
+    environment: &app-environment
+      DATABASE_URL: postgresql://potluck:${POSTGRES_PASSWORD}@postgres:5432/potluck
+      TZ: ${TZ:-UTC}
+    healthcheck: { disable: true }
+    depends_on:
+      backup-before-update: { condition: service_completed_successfully }
+
+  app:
+    <<: *app
+    restart: unless-stopped
+    init: true
+    environment:
+      <<: *app-environment
+      # Who may sign in, checked by the app (#7).
+      ACCESS_TEAM_DOMAIN: ${ACCESS_TEAM_DOMAIN:-}
+      ACCESS_AUD: ${ACCESS_AUD:-}
+      OWNER_EMAIL: ${OWNER_EMAIL:-}
+    ports:
+      # This machine only, for a tunnel or proxy to pass on over HTTPS.
+      - "127.0.0.1:${POTLUCK_PORT:-3020}:3011"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  # Shows as "unhealthy" in `docker compose ps` when backups stop working.
+  backup:
+    <<: *database-tools
+    restart: unless-stopped
+    command: ["sh", "/database.sh", "schedule"]
+    healthcheck:
+      test: ["CMD", "sh", "/database.sh", "healthy"]
+      interval: 5m
+      timeout: 10s
+      start_period: 1m
+      start_interval: 2s
+    depends_on:
+      backup-before-update: { condition: service_completed_successfully }
+
+volumes:
+  postgres_data:

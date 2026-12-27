@@ -30,4 +30,5 @@ A self-hosted plant care app for a shared home: houseplants, mixed pots, moss po
 
 ## Running it
 
-See [the setup guide](docs/dev-setup.md).
+- [On your computer](docs/dev-setup.md), for development
+- [On a home server](docs/home-server.md), with backups

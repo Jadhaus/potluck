@@ -5,14 +5,17 @@ import { pinoHttp } from 'pino-http'
 import { ZodError } from 'zod'
 import { type Database, pingDatabase } from './lib/database.js'
 import { RequestError } from './lib/errors.js'
+import { serveClient } from './lib/client.js'
 import { plantRoutes } from './plants/routes.js'
 
 interface AppOptions {
   database: Database
   logger?: Logger
+  /** The built client. Without it, only the API is served. */
+  clientDir?: string
 }
 
-export function createApp({ database, logger = pino({ level: 'silent' }) }: AppOptions) {
+export function createApp({ database, logger = pino({ level: 'silent' }), clientDir }: AppOptions) {
   const app = express()
   app.disable('x-powered-by')
   app.use(pinoHttp({ logger, redact: ['req.headers.authorization', 'req.headers.cookie'] }))
@@ -33,6 +36,8 @@ export function createApp({ database, logger = pino({ level: 'silent' }) }: AppO
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'Not found' })
   })
+
+  if (clientDir) app.use(serveClient(clientDir))
 
   const handleError: ErrorRequestHandler = (err, req, res, next) => {
     if (res.headersSent) return next(err)

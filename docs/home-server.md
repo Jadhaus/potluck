@@ -1,0 +1,99 @@
+# Running Potluck on a home server
+
+**Not ready for real use yet.** Potluck has no sign-in until [#7](https://github.com/Jadhaus/potluck/issues/7), so anyone who can open it can change everything. Until then, try it on the server itself, and don't point a web address at it.
+
+You need [Docker](https://www.docker.com/) with Compose, and Git.
+
+## Start it
+
+```bash
+git clone https://github.com/Jadhaus/potluck.git
+cd potluck/deploy
+cp .env.example .env
+```
+
+Fill in `.env`, then:
+
+```bash
+docker compose up -d --build --wait app backup
+```
+
+Potluck is now at `http://127.0.0.1:3020`, on that machine only. It has its own database, separate from a development copy on the same computer.
+
+Run every command below from the `deploy` folder.
+
+## Open it on your phones
+
+Once sign-in exists, fill in the sign-in settings in `.env`, then have your Cloudflare Tunnel pass an HTTPS address on to port 3020, with Cloudflare Access in front of it. Phones need HTTPS to install Potluck and get notifications. If the tunnel runs in Docker, `127.0.0.1` means the tunnel itself, so put Potluck's `app` on the tunnel's Docker network and use `app:3011`.
+
+Keep the address and other home details in the tunnel's settings or `.env`. This repo is public.
+
+## Update it
+
+```bash
+git pull
+docker compose up -d --build --wait app backup
+```
+
+This backs up the database first. If that backup fails, the update stops, and Potluck stays off until it's fixed.
+
+## Backups
+
+- **When:** every night at `BACKUP_TIME`, and before each update.
+- **Checked:** each backup is restored into a temporary database before it counts. One that can't be restored isn't kept.
+- **Where:** `BACKUP_DIR`, normally `deploy/backups`. The files are readable only by the server's administrator.
+- **How long:** `BACKUP_KEEP_DAYS`, normally 30. The newest seven always stay.
+
+`docker compose ps` shows `backup` as **unhealthy** if there's been no good backup for 26 hours. `docker compose logs backup` says why.
+
+**Copy the backup folder somewhere else too**, such as another machine or the server's own off-site backup. Backups on the same disk don't survive that disk failing.
+
+Backups hold the database only. Photos join them when they're added ([#19](https://github.com/Jadhaus/potluck/issues/19)).
+
+To back up right now:
+
+```bash
+docker compose exec backup sh /database.sh backup
+```
+
+## Restore a backup
+
+```bash
+./restore.sh          # lists the backups
+./restore.sh <file>   # restores one
+```
+
+This stops Potluck, restores the backup, and starts it again. A backup from an older version is brought up to date. If the file is damaged, your current data stays as it was.
+
+The data it replaced is kept in a database named `potluck_replaced_` and the time. Once you're sure you don't need it:
+
+```bash
+docker compose exec postgres dropdb -U potluck <name>
+```
+
+### On a new server
+
+Follow [Start it](#start-it), copy the backup file into the backup folder, then restore it.
+
+### Practise it
+
+Do this once before relying on Potluck, then every few months:
+
+1. Add a room called "Restore test".
+2. Restore last night's backup.
+3. Check that "Restore test" is gone and your plants and their latest care are there.
+4. Log anything you did since that backup again.
+
+## Bring your plants from your computer
+
+In the main folder on your computer, with the development database running:
+
+```bash
+docker compose exec -T postgres pg_dump -U potluck -Fc potluck > from-computer.dump
+```
+
+Copy that file into the server's backup folder and run `./restore.sh from-computer.dump`. It holds your real plant data, so never commit it. Delete both copies when you're done; they aren't cleaned up automatically.
+
+## Test the setup
+
+`deploy/test.sh` starts a temporary copy, backs it up, loses some data and gets it back. It runs on every pull request and never touches a real copy.

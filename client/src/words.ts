@@ -33,6 +33,7 @@ export const materialWords = {
 } satisfies Record<NonNullable<ContainerSummary['material']>, string>
 
 export const inchesToMm = (inches: number) => Math.round(inches * mmPerInch)
+export const mmToInches = (mm: number) => Math.round((mm / mmPerInch) * 10) / 10
 
 const lowerFirst = (words: string) => words.charAt(0).toLowerCase() + words.slice(1)
 const kindOf = ({ type }: ContainerSummary) => (type === 'OTHER' ? 'Container' : typeWords[type])
@@ -40,7 +41,7 @@ const kindOf = ({ type }: ContainerSummary) => (type === 'OTHER' ? 'Container' :
 /** Size and material, for example "6-inch terracotta". Empty when neither is known. */
 function build({ material, diameterMm }: ContainerSummary): string {
   const made = material && material !== 'OTHER' ? materialWords[material] : null
-  const size = diameterMm ? `${Math.round((diameterMm / mmPerInch) * 10) / 10}-inch` : null
+  const size = diameterMm ? `${mmToInches(diameterMm)}-inch` : null
   return size && made ? `${size} ${lowerFirst(made)}` : (size ?? made ?? '')
 }
 
@@ -102,7 +103,7 @@ function tellApart(
   )
 }
 
-function listPlants(plants: PlantSummary[]): string {
+export function listPlants(plants: PlantSummary[]): string {
   const [first, second] = plants.map(plantName)
   if (!first) return ''
   if (!second) return first
@@ -168,6 +169,17 @@ export function potFacts(container: Container, plants: Plant[]): string[] {
   ].filter((fact) => typeof fact === 'string')
 }
 
+/** Everything known about a pot, on its card and in its details. */
+export const potDetails = (container: Container, plants: Plant[]): string =>
+  [
+    ...potFacts(container, plants),
+    container.soil,
+    container.hasMossPole && 'Moss pole',
+    container.hasDrainage === false && 'No drainage',
+  ]
+    .filter(Boolean)
+    .join('\u00a0· ')
+
 /** Where a plant went, as in "Basil moved to the pot with Fern". */
 export function towards({ kind, container }: Placement, before: Everything): string {
   if (!container) return kind === 'WATER' ? 'to water' : 'to the ground'
@@ -217,6 +229,10 @@ export const dayWords = (day: string) =>
     dateStyle: 'medium',
     timeZone: 'UTC',
   })
+
+/** "Since Mar 1, 2026", or both ends once it's over. */
+export const stayWords = ({ startedOn, endedOn }: Pick<Placement, 'startedOn' | 'endedOn'>) =>
+  endedOn ? `${dayWords(startedOn)} to ${dayWords(endedOn)}` : `Since ${dayWords(startedOn)}`
 
 /** Today where the person is, as YYYY-MM-DD. */
 export function today(): string {

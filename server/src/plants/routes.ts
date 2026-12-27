@@ -10,7 +10,15 @@ import { Router } from 'express'
 import type { Database } from '../lib/database.js'
 import { RequestError } from '../lib/errors.js'
 import { shortId } from '../lib/shortId.js'
-import { addPlant, checkLocation, movePlant } from './moves.js'
+import {
+  addPlant,
+  checkLocation,
+  correctStay,
+  movePlant,
+  removeContainer,
+  removePlant,
+  removeStay,
+} from './moves.js'
 import {
   containerDetailInclude,
   containerInclude,
@@ -85,6 +93,11 @@ export function plantRoutes(database: Database) {
     res.json(await containerDetail(id))
   })
 
+  router.delete('/containers/:id', async (req, res) => {
+    await removeContainer(database, req.params.id)
+    res.json({ id: req.params.id })
+  })
+
   router.get('/plants', async (_req, res) => {
     const plants = await database.plant.findMany({
       orderBy: { createdAt: 'asc' },
@@ -117,6 +130,23 @@ export function plantRoutes(database: Database) {
     const { id } = req.params
     await movePlant(database, id, moveInput.parse(req.body))
     res.status(201).json(await plantDetail(id))
+  })
+
+  router.patch('/plants/:id/stays/:stayId', async (req, res) => {
+    const { id, stayId } = req.params
+    await correctStay(database, id, stayId, moveInput.parse(req.body))
+    res.json(await plantDetail(id))
+  })
+
+  router.delete('/plants/:id/stays/:stayId', async (req, res) => {
+    const { id, stayId } = req.params
+    await removeStay(database, id, stayId)
+    res.json(await plantDetail(id))
+  })
+
+  router.delete('/plants/:id', async (req, res) => {
+    await removePlant(database, req.params.id)
+    res.json({ id: req.params.id })
   })
 
   return router

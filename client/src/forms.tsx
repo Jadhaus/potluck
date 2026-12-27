@@ -1,13 +1,15 @@
-import type { Container, Destination, Location, Plant } from '@potluck/shared'
+import type { Container, Destination, Location, Placement, Plant } from '@potluck/shared'
 import { useState } from 'react'
 import { api, ApiError, type Everything } from './api'
-import { Checkbox, Form, SelectField, TextField } from './ui'
+import { Button, Checkbox, Form, SelectField, TextField } from './ui'
 import {
   describeContainer,
   inchesToMm,
   locationWords,
   nameAll,
   materialWords,
+  mmToInches,
+  pastPlace,
   plantName,
   plantsIn,
   potFacts,
@@ -18,11 +20,13 @@ import {
 
 /** What to say after saving, and the pot or plant to show. */
 export interface Saved {
-  id: string
+  /** After removing something, what's next to it. Nothing if it was the last. */
+  id: string | undefined
   message: string
+  removed?: boolean
 }
 
-interface FormProps {
+export interface FormProps {
   everything: Everything
   /** Called after saving, to reload and close. */
   onDone: (saved: Saved) => Promise<void>
@@ -33,8 +37,8 @@ const newLocation = 'new'
 const read = (data: FormData, name: string) => String(data.get(name) ?? '').trim() || null
 
 /** Picks a location, or adds one on the way. */
-function useLocationPicker(saved: Location[]) {
-  const [value, setValue] = useState('')
+function useLocationPicker(saved: Location[], start?: Location | null) {
+  const [value, setValue] = useState(start?.id ?? '')
   const [added, setAdded] = useState<Location[]>([])
 
   const fields = (
@@ -93,32 +97,52 @@ function options(words: Record<string, string>) {
   ))
 }
 
-export function AddContainer({ everything, onDone, onCancel }: FormProps) {
-  const location = useLocationPicker(everything.locations)
+/** Adds a pot, or edits one. */
+export function PotForm(props: FormProps & { pot?: Container }) {
+  const { everything, pot, onDone, onCancel } = props
+  const location = useLocationPicker(everything.locations, pot?.location)
+  const inches = pot?.diameterMm ? String(mmToInches(pot.diameterMm)) : ''
+  const drainage = { true: 'yes', false: 'no', null: '' }[String(pot?.hasDrainage ?? null)]
 
   async function save(data: FormData) {
-    const inches = Number(read(data, 'inches'))
-    const drainage = read(data, 'drainage')
-    const pot = await api.addContainer({
+    const width = read(data, 'inches')
+    const holes = read(data, 'drainage')
+    const input = {
       type: read(data, 'type') as Container['type'],
       name: read(data, 'name'),
       material: read(data, 'material') as Container['material'],
-      diameterMm: inches ? inchesToMm(inches) : null,
-      hasDrainage: drainage === null ? null : drainage === 'yes',
+      // Shown rounded, so an untouched size goes back exactly as it was.
+      diameterMm:
+        pot && (width ?? '') === inches ? pot.diameterMm : width ? inchesToMm(Number(width)) : null,
+      hasDrainage: holes === null ? null : holes === 'yes',
       soil: read(data, 'soil'),
       hasMossPole: data.has('mossPole'),
       locationId: await location.resolve(data),
+    }
+    const saved = await (pot ? api.editContainer(pot.id, input) : api.addContainer(input))
+    await onDone({
+      id: saved.id,
+      message: `${saved.name ?? describeContainer(saved)} ${pot ? 'updated' : 'added'}.`,
     })
-    await onDone({ id: pot.id, message: `${pot.name ?? describeContainer(pot)} added.` })
   }
 
   return (
-    <Form title="Add a pot" submit="Add pot" onSubmit={save} onCancel={onCancel}>
-      <SelectField label="Type" name="type">
+    <Form
+      title={pot ? `Edit ${nameAll(everything).pots.get(pot.id) ?? 'pot'}` : 'Add a pot'}
+      submit={pot ? 'Save changes' : 'Add pot'}
+      onSubmit={save}
+      onCancel={onCancel}
+    >
+      <SelectField label="Type" name="type" defaultValue={pot?.type}>
         {options(typeWords)}
       </SelectField>
-      <TextField label="Name (optional)" name="name" maxLength={100} />
-      <SelectField label="Material" name="material">
+      <TextField
+        label="Name (optional)"
+        name="name"
+        maxLength={100}
+        defaultValue={pot?.name ?? ''}
+      />
+      <SelectField label="Material" name="material" defaultValue={pot?.material ?? ''}>
         <option value="">Not sure</option>
         {options(materialWords)}
       </SelectField>
@@ -130,26 +154,30 @@ export function AddContainer({ everything, onDone, onCancel }: FormProps) {
         min="0.5"
         max="390"
         step="any"
+        defaultValue={inches}
       />
-      <SelectField label="Drainage holes" name="drainage">
+      <SelectField label="Drainage holes" name="drainage" defaultValue={drainage}>
         <option value="">Not sure</option>
         <option value="yes">Yes</option>
         <option value="no">No</option>
       </SelectField>
-      <TextField label="Soil" name="soil" maxLength={500} />
-      <Checkbox label="Has a moss pole" name="mossPole" />
+      <TextField label="Soil" name="soil" maxLength={500} defaultValue={pot?.soil ?? ''} />
+      <Checkbox label="Has a moss pole" name="mossPole" defaultChecked={pot?.hasMossPole} />
       {location.fields}
     </Form>
   )
 }
 
 /** Picks a pot, water or the ground. */
-function useDestinationPicker(everything: Everything, currentId?: string) {
+function useDestinationPicker(
+  everything: Everything,
+  { without, start }: { without?: string; start?: Placement } = {},
+) {
   const { containers, plants, locations } = everything
   const names = nameAll(everything).pots
-  const choices = containers.filter((container) => container.id !== currentId)
-  const [value, setValue] = useState('')
-  const location = useLocationPicker(locations)
+  const choices = containers.filter((container) => container.id !== without)
+  const [value, setValue] = useState(start ? (start.container?.id ?? start.kind) : '')
+  const location = useLocationPicker(locations, start?.container ? null : start?.location)
   const potless = value === 'WATER' || value === 'GROUND'
 
   const fields = (
@@ -199,8 +227,29 @@ function useDestinationPicker(everything: Everything, currentId?: string) {
   return { fields, resolve }
 }
 
-const DayField = ({ label }: { label: string }) => (
-  <TextField label={label} name="on" type="date" required defaultValue={today()} max={today()} />
+const DayField = (props: { label: string; start?: string; min?: string; max?: string | null }) => (
+  <TextField
+    label={props.label}
+    name="on"
+    type="date"
+    required
+    defaultValue={props.start ?? today()}
+    min={props.min}
+    max={props.max ?? today()}
+  />
+)
+
+const NameFields = ({ plant }: { plant?: Plant }) => (
+  <>
+    <p>Fill in a nickname, a species or both.</p>
+    <TextField
+      label="Nickname"
+      name="nickname"
+      maxLength={100}
+      defaultValue={plant?.nickname ?? ''}
+    />
+    <TextField label="Species" name="species" maxLength={200} defaultValue={plant?.species ?? ''} />
+  </>
 )
 
 const arrived = (plant: Plant, how: 'added' | 'moved', before: Everything) =>
@@ -221,9 +270,7 @@ export function AddPlant({ everything, onDone, onCancel }: FormProps) {
 
   return (
     <Form title="Add a plant" submit="Add plant" onSubmit={save} onCancel={onCancel}>
-      <p>Fill in a nickname, a species or both.</p>
-      <TextField label="Nickname" name="nickname" maxLength={100} />
-      <TextField label="Species" name="species" maxLength={200} />
+      <NameFields />
       {destination.fields}
       <DayField label="There since" />
     </Form>
@@ -231,7 +278,9 @@ export function AddPlant({ everything, onDone, onCancel }: FormProps) {
 }
 
 export function MovePlant({ plant, everything, onDone, onCancel }: FormProps & { plant: Plant }) {
-  const destination = useDestinationPicker(everything, plant.placement?.container?.id)
+  const destination = useDestinationPicker(everything, {
+    without: plant.placement?.container?.id,
+  })
 
   async function save(data: FormData) {
     const moved = await api.movePlant(plant.id, {
@@ -250,6 +299,76 @@ export function MovePlant({ plant, everything, onDone, onCancel }: FormProps & {
     >
       {destination.fields}
       <DayField label="Moved on" />
+    </Form>
+  )
+}
+
+export function EditPlant({ plant, everything, onDone, onCancel }: FormProps & { plant: Plant }) {
+  async function save(data: FormData) {
+    const saved = await api.editPlant(plant.id, {
+      nickname: read(data, 'nickname'),
+      species: read(data, 'species'),
+    })
+    await onDone({ id: saved.id, message: `${plantName(saved)} updated.` })
+  }
+
+  return (
+    <Form
+      title={`Edit ${nameAll(everything).plants.get(plant.id) ?? plantName(plant)}`}
+      submit="Save changes"
+      onSubmit={save}
+      onCancel={onCancel}
+    >
+      <NameFields plant={plant} />
+    </Form>
+  )
+}
+
+/** One stay in a plant's history. The history is newest first. */
+export interface StayOf {
+  plant: Plant
+  history: Placement[]
+  stay: Placement
+}
+
+/** Corrects where a plant was, or the day it got there. */
+export function CorrectStay(props: FormProps & StayOf & { onRemove: () => void }) {
+  const { plant, history, stay, everything, onDone, onCancel, onRemove } = props
+  const destination = useDestinationPicker(everything, { start: stay })
+  const before = history[history.indexOf(stay) + 1]
+
+  async function save(data: FormData) {
+    await api.correctStay(plant.id, stay.id, {
+      to: await destination.resolve(data),
+      on: read(data, 'on') ?? '',
+    })
+    await onDone({ id: plant.id, message: `${plantName(plant)}'s history corrected.` })
+  }
+
+  return (
+    <Form
+      title={`Correct ${plantName(plant)}'s history`}
+      submit="Save changes"
+      onSubmit={save}
+      onCancel={onCancel}
+    >
+      {destination.fields}
+      <DayField
+        label={before ? 'Moved on' : 'There since'}
+        start={stay.startedOn}
+        min={before?.startedOn}
+        max={stay.endedOn}
+      />
+      {before && (
+        <p className="text-muted">
+          The stay before it ends the same day: {pastPlace(before, plant.id, everything).name}.
+        </p>
+      )}
+      {history.length > 1 && (
+        <Button look="quiet" className="justify-self-start" onClick={onRemove}>
+          {before ? 'This move never happened' : 'It was never here'}
+        </Button>
+      )}
     </Form>
   )
 }

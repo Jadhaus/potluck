@@ -1,5 +1,5 @@
 import type { Destination, MoveInput, PlantInput } from '@potluck/shared'
-import type { Prisma } from '../generated/prisma/client.js'
+import type { Placement, Prisma } from '../generated/prisma/client.js'
 import type { Database } from '../lib/database.js'
 import { RequestError } from '../lib/errors.js'
 import { shortId } from '../lib/shortId.js'
@@ -20,16 +20,49 @@ export async function checkLocation(tx: Prisma.TransactionClient, id: string | n
   }
 }
 
-async function place(tx: Prisma.TransactionClient, plantId: string, to: Destination, on: string) {
+/** The columns for a place, once it's known to exist. */
+async function checkPlace(tx: Prisma.TransactionClient, to: Destination) {
   const containerId = to.kind === 'CONTAINER' ? to.containerId : null
   const locationId = to.kind === 'CONTAINER' ? null : to.locationId
   if (containerId && !(await tx.container.findUnique({ where: { id: containerId } }))) {
     throw new RequestError(400, "That pot doesn't exist.", 'to')
   }
   await checkLocation(tx, locationId)
+  return { kind: to.kind, containerId, locationId }
+}
+
+async function place(tx: Prisma.TransactionClient, plantId: string, to: Destination, on: string) {
+  const where = await checkPlace(tx, to)
   await tx.placement.create({
-    data: { id: shortId(), plantId, kind: to.kind, containerId, locationId, startedOn: fromDay(on) },
+    data: { id: shortId(), plantId, ...where, startedOn: fromDay(on) },
   })
+}
+
+type Place = Pick<Placement, 'kind' | 'containerId' | 'locationId'>
+const samePlace = (a: Place | undefined, b: Place | undefined) =>
+  a !== undefined &&
+  b !== undefined &&
+  a.kind === b.kind &&
+  a.containerId === b.containerId &&
+  a.locationId === b.locationId
+
+/** Locks the plant, so two changes to its history happen one after the other. */
+async function lockPlant(tx: Prisma.TransactionClient, id: string) {
+  const found = await tx.$queryRaw<unknown[]>`SELECT 1 FROM "Plant" WHERE id = ${id} FOR UPDATE`
+  if (found.length === 0) throw new RequestError(404, "That plant doesn't exist.")
+}
+
+/** One stay in a plant's history, with the ones before and after it. */
+async function findStay(tx: Prisma.TransactionClient, plantId: string, id: string) {
+  await lockPlant(tx, plantId)
+  const history = await tx.placement.findMany({
+    where: { plantId },
+    orderBy: [{ startedOn: 'asc' }, { createdAt: 'asc' }],
+  })
+  const index = history.findIndex((stay) => stay.id === id)
+  const stay = history[index]
+  if (!stay) throw new RequestError(404, "That move doesn't exist.")
+  return { before: history[index - 1], stay, after: history[index + 1] }
 }
 
 /** Adds a plant and records where it starts. Returns its id. */
@@ -46,10 +79,7 @@ export function addPlant(database: Database, { nickname, species, to, on }: Plan
 export function movePlant(database: Database, plantId: string, { to, on }: MoveInput) {
   checkNotFuture(on)
   return database.$transaction(async (tx) => {
-    // Locks the plant, so two moves at once happen one after the other.
-    const found = await tx.$queryRaw<unknown[]>`
-      SELECT 1 FROM "Plant" WHERE id = ${plantId} FOR UPDATE`
-    if (found.length === 0) throw new RequestError(404, "That plant doesn't exist.")
+    await lockPlant(tx, plantId)
 
     const current = await tx.placement.findFirst({ where: { plantId, endedOn: null } })
     if (current) {
@@ -65,5 +95,84 @@ export function movePlant(database: Database, plantId: string, { to, on }: MoveI
       await tx.placement.update({ where: { id: current.id }, data: { endedOn: fromDay(on) } })
     }
     await place(tx, plantId, to, on)
+  })
+}
+
+/** Corrects where and when one stay started. The stay before it ends on the new day. */
+export function correctStay(
+  database: Database,
+  plantId: string,
+  id: string,
+  { to, on }: MoveInput,
+) {
+  checkNotFuture(on)
+  const startedOn = fromDay(on)
+  return database.$transaction(async (tx) => {
+    const { before, stay, after } = await findStay(tx, plantId, id)
+    const where = await checkPlace(tx, to)
+    if (samePlace(before, where) || samePlace(after, where)) {
+      throw new RequestError(
+        409,
+        'The plant was already there just before or after. Remove this move instead.',
+        'to',
+      )
+    }
+    if (before && startedOn < before.startedOn) {
+      throw new RequestError(409, "This can't be before the move that came earlier.", 'on')
+    }
+    if (stay.endedOn && startedOn > stay.endedOn) {
+      throw new RequestError(409, "This can't be after the plant's next move.", 'on')
+    }
+    if (before) await tx.placement.update({ where: { id: before.id }, data: { endedOn: startedOn } })
+    await tx.placement.update({ where: { id }, data: { ...where, startedOn } })
+  })
+}
+
+/** Removes a stay that never happened. The one before it covers its days. */
+export function removeStay(database: Database, plantId: string, id: string) {
+  return database.$transaction(async (tx) => {
+    const { before, stay, after } = await findStay(tx, plantId, id)
+    if (!before && !after) {
+      throw new RequestError(409, 'This is the only place the plant has been. Correct it instead.')
+    }
+    // Taking out the middle of A, B, A leaves one stay in A.
+    const rejoined = after && samePlace(before, after) ? after : undefined
+    await tx.placement.deleteMany({ where: { id: { in: [id, ...(rejoined ? [rejoined.id] : [])] } } })
+    // Last, because a plant can only have one stay without an end.
+    if (before) {
+      await tx.placement.update({
+        where: { id: before.id },
+        data: { endedOn: (rejoined ?? stay).endedOn },
+      })
+    }
+  })
+}
+
+/** Deletes a plant that was added by mistake, and its history. */
+export function removePlant(database: Database, id: string) {
+  return database.$transaction(async (tx) => {
+    await lockPlant(tx, id)
+    if (await tx.plantParent.findFirst({ where: { parentId: id } })) {
+      throw new RequestError(409, "Other plants were grown from this one, so it can't be removed.")
+    }
+    await tx.placement.deleteMany({ where: { plantId: id } })
+    await tx.plant.delete({ where: { id } })
+  })
+}
+
+/** Deletes a pot no plant has lived in. Any other is part of a plant's history. */
+export function removeContainer(database: Database, id: string) {
+  return database.$transaction(async (tx) => {
+    // Locked, so a plant can't move in meanwhile.
+    const found = await tx.$queryRaw<unknown[]>`
+      SELECT 1 FROM "Container" WHERE id = ${id} FOR UPDATE`
+    if (found.length === 0) throw new RequestError(404, "That pot doesn't exist.")
+    if (await tx.placement.findFirst({ where: { containerId: id } })) {
+      throw new RequestError(
+        409,
+        "Plants have lived in this pot, so it can't be removed. Correct their history first.",
+      )
+    }
+    await tx.container.delete({ where: { id } })
   })
 }

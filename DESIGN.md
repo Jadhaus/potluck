@@ -1,0 +1,281 @@
+---
+name: Potluck
+description: A calm, friendly list of what your plants need, served on painted plates.
+colors:
+  page: "#e6eef8"
+  page-dark: "#0d1219"
+  card: "#ffffff"
+  card-dark: "#161e29"
+  ink: "#14264a"
+  ink-dark: "#dfe6f0"
+  muted: "#51617f"
+  muted-dark: "#97a5b8"
+  line: "#dbe4f0"
+  line-dark: "#263140"
+  soft: "#e6edf8"
+  soft-dark: "#212c3b"
+  action: "#2b50bd"
+  action-dark: "#2b4275"
+  action-hover: "#22419c"
+  action-hover-dark: "#35508a"
+  action-ink: "#ffffff"
+  action-ink-dark: "#dce6fb"
+  accent: "#2b50bd"
+  accent-dark: "#9db8f2"
+  leaf: "#3f8f4c"
+  leaf-dark: "#6fae79"
+  warning: "#a3242b"
+  warning-dark: "#ffb3ad"
+  rim-blue: "#2b50bd"
+  rim-blue-dark: "#4a66a8"
+  rim-pink: "#e2557f"
+  rim-pink-dark: "#96496a"
+  rim-green: "#3f8f4c"
+  rim-green-dark: "#3f7348"
+  rim-orange: "#e98a2b"
+  rim-orange-dark: "#94622f"
+  tag-water: "#d2e0fb"
+  tag-water-ink: "#173a86"
+  tag-water-dark: "#1c3052"
+  tag-water-ink-dark: "#a9c6f5"
+  tag-check: "#fadfbd"
+  tag-check-ink: "#6b3900"
+  tag-check-dark: "#3b2c18"
+  tag-check-ink-dark: "#e8c18c"
+typography:
+  display:
+    fontFamily: "Gabarito Variable, Figtree Variable, sans-serif"
+    fontSize: "2rem"
+    fontWeight: 700
+    lineHeight: 1.1
+  headline:
+    fontFamily: "Gabarito Variable, Figtree Variable, sans-serif"
+    fontSize: "1.375rem"
+    fontWeight: 700
+    lineHeight: 1.15
+  title:
+    fontFamily: "Gabarito Variable, Figtree Variable, sans-serif"
+    fontSize: "1.25rem"
+    fontWeight: 700
+    lineHeight: 1.15
+  body:
+    fontFamily: "Figtree Variable, system-ui, sans-serif"
+    fontSize: "1rem"
+    fontWeight: 400
+    lineHeight: 1.4
+  label:
+    fontFamily: "Figtree Variable, system-ui, sans-serif"
+    fontSize: "0.9375rem"
+    fontWeight: 600
+    lineHeight: 1.35
+rounded:
+  control: "12px"
+  card: "18px"
+  plate: "50%"
+spacing:
+  row: "12px"
+  card: "14px"
+  section: "24px"
+components:
+  button-primary:
+    backgroundColor: "{colors.action}"
+    textColor: "{colors.action-ink}"
+    rounded: "{rounded.control}"
+    padding: "0 16px"
+    height: "44px"
+  button-primary-hover:
+    backgroundColor: "{colors.action-hover}"
+  button-secondary:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.control}"
+    padding: "0 16px"
+    height: "44px"
+  button-quiet:
+    textColor: "{colors.muted}"
+    typography: "{typography.label}"
+    height: "44px"
+  card:
+    backgroundColor: "{colors.card}"
+    rounded: "{rounded.card}"
+    padding: "{spacing.card}"
+  field:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.control}"
+    height: "44px"
+  tag-water:
+    backgroundColor: "{colors.tag-water}"
+    textColor: "{colors.tag-water-ink}"
+    height: "24px"
+  tag-check:
+    backgroundColor: "{colors.tag-check}"
+    textColor: "{colors.tag-check-ink}"
+    height: "24px"
+---
+
+# Design System: Potluck
+
+Chosen on 2026-12-27 after three rounds of mockups (#47). Parts marked
+**planned** were designed in those mockups but aren't in the app yet.
+
+## Overview
+
+**Creative North Star: "Everyone brought a plate"**
+
+Potluck is a short, clear list first. The playful part is small and comes from
+the name: every plant and pot sits on a round plate with a painted rim, and the
+names are set in a chunky, friendly typeface. Everything else stays quiet so
+someone holding a watering can sees what to do at a glance.
+
+**Key Characteristics:**
+
+- Pale blue page, white cards, navy text
+- Round plates with rims in four colours
+- Simple lists, with small controls and full-size tap areas
+- A dark mode that is properly dark
+
+## Colors
+
+Cool blues for the app, with the brighter colours kept for plates and tags.
+Colours are named for their job. In `client/src/index.css` each one is defined
+once with a light and a dark value; a `-dark` name above is the dark value of the
+same colour, not a separate one.
+
+### Primary
+
+- **Blueberry** (`action`, `accent`): main buttons, focus rings, the current tab.
+
+### Secondary
+
+- **Plate rims** (`rim-*`): blue, pink, green and orange. They mean nothing; a
+  plant or pot simply keeps the same one.
+- **Leaf** (`leaf`): the sprout and the plant icon.
+
+### Tertiary
+
+- **Task tags** (`tag-*`), **planned**: pale blue for Water, apricot for Check.
+
+### Neutral
+
+- **Page, card, soft**: the background, what sits on it, and quiet fills inside a card.
+- **Ink, muted**: main text, and supporting text and field outlines.
+- **Line**: dividers between rows. Decoration only, never the edge of a control.
+- **Warning**: error text.
+
+### Named Rules
+
+**The Words First Rule.** Colour never carries meaning alone. A tag has an icon
+and a word, and an error says what went wrong.
+
+**The Lights Off Rule.** Dark mode isn't light mode inverted. Surfaces stay close
+to black, buttons and tags are deep colours with pale text, and photos are
+dimmed to about 82% brightness.
+
+## Typography
+
+**Display Font:** Gabarito
+**Body Font:** Figtree
+
+**Character:** Gabarito is round and sturdy without being cute. Figtree is plain
+and easy to read small. Potluck serves both itself, so no request goes to a font
+company.
+
+### Hierarchy
+
+- **Display** (700, 32px, 1.1): the one title at the top of a screen.
+- **Headline** (700, 22px, 1.15): section and form titles.
+- **Title** (700, 20px, 1.15): pot names. A plant listed inside a pot is 18px.
+- **Body** (400, 16px, 1.4): everything else. Never below 16px in a field.
+- **Label** (600, 15px, 1.35): links in rows and supporting facts. 13px is the
+  smallest size, for the tab bar only.
+
+### Named Rules
+
+**The Whole Name Rule.** Plant names wrap; they are never cut off.
+
+## Layout
+
+One column, at most 672px wide, with 16px at the sides. Designed at 390px first.
+
+- 24px between sections, 12px between cards, 14px inside a card.
+- In a row: plate, then name and facts, then the action on the right.
+- Every control has a tap area of at least 44 by 44px, even when it looks smaller.
+
+## Elevation & Depth
+
+Flat. White cards on a tinted page are enough, and in dark mode the card is a
+step lighter than the page. No shadows, and no card inside a card.
+
+## Shapes
+
+- Circles for plates, photos and ticks.
+- 18px corners on cards, 12px on controls.
+- One pointed shape: the task tag, like a label pushed into a pot. The tag for a
+  real pot (#26) uses the same shape.
+
+No wavy edges, tape or handwriting. Those were tried and dropped.
+
+## Components
+
+### Buttons
+
+Only as wide as their words.
+
+- **Primary:** blueberry with white text. One per form or screen.
+- **Secondary:** card-coloured with a thin muted outline.
+- **Quiet:** underlined muted text, for actions repeated on every row.
+- **Hover / Focus:** a darker or softer fill; a 2px accent ring, 2px away.
+
+### Plates
+
+A circle with a 2.5px painted rim, a thin gap, then the photo or an icon. 48px
+in a list, so the names under each other line up. Without a photo it shows a small drawing,
+never an empty circle.
+
+### Cards / Containers
+
+18px corners, 14px padding, no border or shadow. Rows inside are split by a thin
+line.
+
+### Inputs / Fields
+
+44px high, 12px corners, a 1px muted outline, and the label always above.
+
+### Task tags (planned)
+
+24px high, pointed on the right, with a 15px icon and one word. Use the same tag
+everywhere a task appears.
+
+### Task rows (planned)
+
+Plate, name, tag, a "Why today?" link, and a 34px round tick with a 44px tap
+area. "Check" tasks show an arrow instead of a tick because they ask a question.
+
+### Progress photos (planned)
+
+One large photo, then a row of 78px round ones with the month below. The latest
+has a coloured rim.
+
+### Navigation (planned)
+
+A bottom bar with four labelled icons: Today, Plants, Add, Settings.
+
+### App icon
+
+A two-leaf sprout on a white plate with a blueberry rim, on blueberry.
+
+## Do's and Don'ts
+
+### Do:
+
+- **Do** use the colour names from `index.css`, so new screens get both modes.
+- **Do** check every screen in light and dark at 390 × 844.
+- **Do** draw icons in one style: 24px grid, 2px round strokes, no fill.
+
+### Don't:
+
+- **Don't** put yellow and red together as main colours; it looks like a hotdog.
+- **Don't** use large filled buttons on every row of a list.
+- **Don't** use emoji or text symbols as icons.
+- **Don't** use a tag for anything except a task.

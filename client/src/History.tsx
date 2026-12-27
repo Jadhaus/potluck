@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
-import { Button } from './ui'
+import { Button, card } from './ui'
 import { containerName, dayWords, placementWords, plantName } from './words'
 
 interface Stay {
@@ -44,17 +44,17 @@ export function History({ of, onClose }: { of: HistoryOf; onClose: () => void })
   }, [of])
 
   return (
-    <section aria-label="History" className="grid gap-3 rounded-lg border border-line bg-white p-4">
+    <section aria-label="History" className={`grid gap-3 ${card}`}>
       {state === 'loading' && <p>Loading…</p>}
       {state === 'failed' && <p role="alert">Couldn't load the history. Close it and try again.</p>}
       {typeof state === 'object' && (
         <>
-          <h2 className="text-xl font-semibold">{state.title}: history</h2>
+          <h2 className="text-[1.375rem] leading-[1.15]">{state.title}: history</h2>
           {state.stays.length === 0 && <p>No plants have been in it yet.</p>}
           <ol className="grid gap-2">
             {state.stays.map((stay) => (
               <li key={stay.id}>
-                <span className="font-medium">{stay.what}</span>
+                <span className="font-semibold">{stay.what}</span>
                 <span className="block text-muted">
                   {stay.endedOn
                     ? `${dayWords(stay.startedOn)} to ${dayWords(stay.endedOn)}`

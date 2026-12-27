@@ -1,19 +1,52 @@
 @import "tailwindcss";
+@import "@fontsource-variable/figtree";
+@import "@fontsource-variable/gabarito";
 
+/* Named for their job, light value then dark. DESIGN.md says when to use each. */
 @theme {
-  --color-leaf: #2f6b45;
-  --color-leaf-dark: #24533a;
-  --color-soil: #2b2622;
-  --color-muted: #665e56;
-  --color-line: #d8d5cc;
-  --color-page: #f3f4ee;
+  --font-sans: "Figtree Variable", system-ui, sans-serif;
+  --font-display: "Gabarito Variable", "Figtree Variable", sans-serif;
+
+  --radius-control: 12px;
+  --radius-card: 18px;
+
+  --color-page: light-dark(#e6eef8, #0d1219);
+  --color-card: light-dark(#ffffff, #161e29);
+  --color-soft: light-dark(#e6edf8, #212c3b);
+  --color-line: light-dark(#dbe4f0, #263140);
+  --color-ink: light-dark(#14264a, #dfe6f0);
+  --color-muted: light-dark(#51617f, #97a5b8);
+  --color-action: light-dark(#2b50bd, #2b4275);
+  --color-action-hover: light-dark(#22419c, #35508a);
+  --color-action-ink: light-dark(#ffffff, #dce6fb);
+  --color-accent: light-dark(#2b50bd, #9db8f2);
+  --color-leaf: light-dark(#3f8f4c, #6fae79);
+  --color-warning: light-dark(#a3242b, #ffb3ad);
+
+  --color-rim-blue: light-dark(#2b50bd, #4a66a8);
+  --color-rim-pink: light-dark(#e2557f, #96496a);
+  --color-rim-green: light-dark(#3f8f4c, #3f7348);
+  --color-rim-orange: light-dark(#e98a2b, #94622f);
 }
 
 @layer base {
+  :root {
+    /* Follows the device, and makes light-dark() and browser controls match. */
+    color-scheme: light dark;
+    accent-color: var(--color-accent);
+  }
   body {
-    @apply bg-page text-soil;
+    @apply bg-page leading-[1.4] text-ink;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display font-bold text-balance;
   }
   :focus-visible {
-    @apply outline-2 outline-offset-2 outline-leaf;
+    @apply outline-2 outline-offset-2 outline-accent;
+  }
+  ::selection {
+    @apply bg-action text-action-ink;
   }
 }

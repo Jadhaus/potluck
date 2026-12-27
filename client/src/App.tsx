@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react
 import { flushSync } from 'react-dom'
 import { api, ApiError, type Everything } from './api'
 import { idOf, nameOf, target, type Subject } from './care'
+import { hasCare } from './LogRoom'
 import type { Saved } from './forms'
 import { OpenPanel, type Panel } from './Panel'
 import { Plate, Sprout } from './pictures'
@@ -106,7 +107,7 @@ export function App() {
     watering.current.add(id)
     setTrouble(undefined)
     try {
-      const [entry] = await api.logCare({ to: target(of), kinds: ['WATER'], on: today() })
+      const [entry] = await api.logCare({ to: [target(of)], kinds: ['WATER'], on: today() })
       waterings.current++
       const update = <T extends { id: string; lastWatering: CareEntry | null }>(item: T): T =>
         entry && item.id === id ? { ...item, lastWatering: entry } : item
@@ -295,6 +296,16 @@ export function App() {
           <h2 className="mt-4 text-[1.375rem] leading-[1.15]">Nothing here yet</h2>
           <p className="text-muted">Add a pot first, then the plants that live in it.</p>
         </div>
+      )}
+
+      {everything && hasCare(everything) && (
+        <Button
+          id="log-room"
+          className="justify-self-start"
+          onClick={(event) => open(event, { show: 'log-room' })}
+        >
+          Log care for a room
+        </Button>
       )}
 
       {everything && everything.containers.length > 0 && (

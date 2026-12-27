@@ -17,7 +17,7 @@ import { careName, careWords, dayWords, lowerFirst, nameAll, plantName } from '.
 export type Subject = { pot: Container } | { plant: Plant }
 
 export const idOf = (of: Subject) => ('pot' in of ? of.pot.id : of.plant.id)
-export const target = (of: Subject): CareInput['to'] =>
+export const target = (of: Subject): CareInput['to'][number] =>
   'pot' in of
     ? { kind: 'CONTAINER', containerId: of.pot.id }
     : { kind: 'PLANT', plantId: of.plant.id }
@@ -75,7 +75,7 @@ export function LogCare(props: FormProps & { of: Subject; onLogPot?: () => void 
     if (kinds.length === 0) throw new ApiError('Tick at least one thing you did.')
     const customName = read(data, 'customName')
     await api.logCare({
-      to: target(of),
+      to: [target(of)],
       kinds,
       on: read(data, 'on') ?? '',
       amountMl: readAmount(data),

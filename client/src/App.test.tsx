@@ -526,7 +526,7 @@ describe('care', () => {
     expect(posts).toEqual([
       {
         path: '/api/care',
-        body: { to: { kind: 'CONTAINER', containerId: 'a' }, kinds: ['WATER'], on: today() },
+        body: { to: [{ kind: 'CONTAINER', containerId: 'a' }], kinds: ['WATER'], on: today() },
       },
     ])
     expect(button).toHaveTextContent('Watered today')
@@ -668,7 +668,7 @@ describe('care', () => {
       {
         path: '/api/care',
         body: {
-          to: { kind: 'CONTAINER', containerId: 'a' },
+          to: [{ kind: 'CONTAINER', containerId: 'a' }],
           kinds: ['WATER', 'FERTILIZE', 'CUSTOM'],
           on: '2026-03-01',
           amountMl: 500,
@@ -760,5 +760,126 @@ describe('care', () => {
     click('Close')
     await ask('Big pot')
     expect(screen.getByRole('dialog')).toHaveTextContent('with 2 care entries.')
+  })
+})
+
+describe('a whole room', () => {
+  const kitchen = { id: 'k', name: 'Kitchen', environment: 'INDOOR' as const }
+  const office = { id: 'o', name: 'Office', environment: 'INDOOR' as const }
+  const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+  const box = (name: string) => screen.getByRole<HTMLInputElement>('checkbox', { name })
+  const openRoom = async () => {
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Log care for a room' }))
+  }
+  const choose = (id: string) =>
+    fireEvent.change(screen.getByLabelText('Room'), { target: { value: id } })
+
+  function home() {
+    const watered: CareEntry = {
+      id: 'w',
+      kind: 'WATER',
+      container: null,
+      on: today(),
+      amountMl: null,
+      customName: null,
+      notes: null,
+    }
+    const inside = (id: string, name: string) => [{ id, nickname: name, species: null }]
+    const [a, b, c] = [
+      { ...pot('a', 'Long pot', inside('1', 'Ivy')), location: kitchen },
+      { ...pot('b', 'Big pot', inside('2', 'Fern')), location: kitchen, lastWatering: watered },
+      { ...pot('c', 'Desk pot', inside('4', 'Zed')), location: office },
+    ]
+    const cutting = plant('3', 'Cutting', null)
+    data['/api/locations'] = [kitchen, office, { ...office, id: 'x', name: 'Unused room' }]
+    data['/api/containers'] = [a, b, c, { ...pot('d', 'Spare pot'), location: kitchen }]
+    data['/api/plants'] = [
+      plant('1', 'Ivy', a!),
+      plant('2', 'Fern', b!),
+      { ...cutting, placement: { ...cutting.placement!, location: kitchen } },
+      plant('4', 'Zed', c!),
+      plant('5', 'Stray', null),
+    ]
+    data['saved'] = []
+  }
+
+  it('logs what is still ticked, in one go', async () => {
+    home()
+    await openRoom()
+    const rooms = within(screen.getByLabelText('Room')).getAllByRole('option')
+    expect(rooms.map((option) => option.textContent)).toEqual([
+      'Choose a room',
+      'Kitchen',
+      'Office',
+      'No room set',
+    ])
+    choose('k')
+    expect(screen.queryByRole('checkbox', { name: /Spare pot|Desk pot/ })).not.toBeInTheDocument()
+    expect(box('Long pot')).toBeChecked()
+    expect(box('Long pot')).toHaveAccessibleDescription('Ivy')
+    expect(box('Big pot')).not.toBeChecked() // Already watered today.
+    expect(box('Cutting')).toBeChecked()
+
+    fireEvent.click(box('Fertilized'))
+    fireEvent.click(box('Cutting'))
+    fireEvent.click(box('Big pot'))
+    click('Save care for 2')
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('Kitchen: 2 watered and fertilized.'),
+    )
+    expect(posts).toEqual([
+      {
+        path: '/api/care',
+        body: {
+          to: [
+            { kind: 'CONTAINER', containerId: 'a' },
+            { kind: 'CONTAINER', containerId: 'b' },
+          ],
+          kinds: ['WATER', 'FERTILIZE'],
+          on: today(),
+        },
+      },
+    ])
+    expect(screen.getByRole('button', { name: 'Log care for a room' })).toHaveFocus()
+  })
+
+  it('only leaves out what was watered that same day', async () => {
+    home()
+    await openRoom()
+    choose('k')
+    fireEvent.change(screen.getByLabelText('Day'), { target: { value: '2026-01-05' } })
+    expect(box('Big pot')).toBeChecked()
+    fireEvent.change(screen.getByLabelText('Day'), { target: { value: today() } })
+    expect(box('Big pot')).not.toBeChecked()
+    // Fertilizing is a different job.
+    fireEvent.click(box('Watered'))
+    fireEvent.click(box('Fertilized'))
+    expect(box('Big pot')).toBeChecked()
+  })
+
+  it('says what is missing, and what was refused', async () => {
+    home()
+    await openRoom()
+    choose('o')
+    fireEvent.click(box('Desk pot'))
+    click('Save care')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Tick at least one pot or plant.')
+    fireEvent.click(box('Desk pot'))
+    refuse = { error: 'Zed was in a pot that day.', field: 'on' }
+    click('Save care for 1')
+    await waitFor(() => expect(screen.getByLabelText('Day')).toBeInvalid())
+    expect(box('Desk pot')).toBeChecked()
+  })
+
+  it('needs no choice when there is only one room, and is not offered with nothing to care for', async () => {
+    data['/api/containers'] = [pot('d', 'Spare pot')]
+    const { unmount } = render(<App />)
+    await screen.findByRole('heading', { name: 'Spare pot' })
+    expect(screen.queryByRole('button', { name: 'Log care for a room' })).not.toBeInTheDocument()
+    unmount()
+    data['/api/plants'] = [plant('5', 'Stray', null)]
+    await openRoom()
+    expect(box('Stray')).toBeChecked()
   })
 })

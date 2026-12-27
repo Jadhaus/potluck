@@ -107,11 +107,29 @@ export function SelectField(all: Labelled & ComponentProps<'select'>) {
   )
 }
 
-export function Checkbox({ label, ...props }: { label: string } & ComponentProps<'input'>) {
+export function Checkbox({
+  label,
+  hint,
+  ...props
+}: { label: string; hint?: string } & ComponentProps<'input'>) {
+  const id = useId()
   return (
     <label className="flex min-h-11 items-center gap-3">
-      <input type="checkbox" className="size-5 shrink-0" {...props} />
-      {label}
+      <input
+        type="checkbox"
+        className="size-5 shrink-0"
+        aria-labelledby={id}
+        aria-describedby={hint && `${id}-hint`}
+        {...props}
+      />
+      <span className="min-w-0 wrap-anywhere">
+        <span id={id}>{label}</span>
+        {hint && (
+          <span id={`${id}-hint`} className="block text-[0.9375rem] text-muted">
+            {hint}
+          </span>
+        )}
+      </span>
     </label>
   )
 }

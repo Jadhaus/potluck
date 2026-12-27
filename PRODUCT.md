@@ -62,7 +62,7 @@ It's working when:
 ## Capabilities and Constraints
 
 - **Today:** add pots and plants, move a plant, and see where it has lived. Water
-  a pot with one tap, log other care, and see its history. No whole-room logging,
+  a pot with one tap, a whole room at once, log other care, and see its history. No
   schedules, photos or accounts yet.
 - **v1:** accounts, care logging, seasonal schedules with reasons, photos, push
   notifications and MCP (#1).

@@ -748,9 +748,10 @@ const entries = {
     ],
   },
   'clog-plant': {
-    name: 'clog plant',
+    name: 'goldfish plant',
     // Not "goldfish plant", because columnea is called that too.
     names: ['clog plant', 'nematanthus gregarius'],
+    limits: 'For Nematanthus gregarius, also called clog plant. Columnea is called goldfish plant too.',
     dryness: {
       when: 'the soil is dry on top',
       ...workedOut('From general advice for houseplants.', houseplantsRhs),

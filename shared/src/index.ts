@@ -1,0 +1,9 @@
+import { z } from 'zod'
+
+/** What GET /api/health returns. The server, client and MCP server all use it. */
+export const healthSchema = z.object({
+  status: z.enum(['ok', 'error']),
+  database: z.enum(['connected', 'unavailable']),
+})
+
+export type Health = z.infer<typeof healthSchema>

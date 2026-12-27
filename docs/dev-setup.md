@@ -1,0 +1,50 @@
+# Running Potluck on your computer
+
+You need [Node.js](https://nodejs.org/) 24.15 or newer and [Docker](https://www.docker.com/), with Docker running.
+
+```bash
+npm install
+npm run dev
+```
+
+Then open <http://localhost:5174>. The page says whether the server and database are connected.
+
+`npm run dev` creates `server/.env` if it's missing, starts the database, applies any new migrations, and starts the app. Stop the app with Ctrl+C. The database keeps running until you stop it with `npm run db:down`; your data is kept.
+
+| What | Address |
+|---|---|
+| App | `localhost:5174` |
+| Server | `localhost:3011` |
+| Database | `localhost:5433` |
+
+## Checks
+
+`npm run check` runs everything below. It needs the database running (`npm run db:up`).
+
+| Command | What it does |
+|---|---|
+| `npm run lint` | Looks for common mistakes |
+| `npm run typecheck` | Checks the types |
+| `npm test` | Runs the server, client and MCP tests |
+| `npm run test:db` | Tests against a real database, a separate one named `potluck_test` |
+
+The same checks and a full build run on every pull request.
+
+## Folders
+
+| Folder | What's in it |
+|---|---|
+| `client` | The app you see: React, Vite, Tailwind |
+| `server` | The API and database: Express, Prisma |
+| `mcp` | Lets Claude talk to Potluck |
+| `shared` | Definitions the other three share |
+
+## Changing the database
+
+Edit `server/prisma/schema.prisma`, then run `npm run db:migrate -- --name what-changed`. Commit the migration it creates.
+
+## Versions held back
+
+- **Prisma 7, not 8:** version 8 is a redesign released in December 2026.
+- **TypeScript 6, not 7:** `typescript-eslint` doesn't support 7 yet.
+- **`overrides` in `package.json`:** newer `effect` and `mysql2` than Prisma 7 asks for, because the versions it asks for have known security problems. Remove them once Prisma catches up.

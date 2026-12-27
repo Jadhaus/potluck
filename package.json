@@ -1,0 +1,50 @@
+{
+  "name": "potluck",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "server",
+    "client",
+    "mcp"
+  ],
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
+  },
+  "scripts": {
+    "predev": "node scripts/prepare-dev.mjs",
+    "dev": "concurrently -k -n shared,server,client -c yellow,blue,green \"npm run dev -w shared\" \"npm run dev -w server\" \"npm run dev -w client\"",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "db:migrate": "npm run db:migrate -w server --",
+    "db:generate": "npm run db:generate -w server",
+    "build:shared": "npm run build -w shared",
+    "build": "npm run build:shared && npm run db:generate && npm run build -w server && npm run build -w client && npm run build -w mcp",
+    "lint": "eslint .",
+    "typecheck": "npm run build:shared && npm run db:generate && npm run typecheck --workspaces",
+    "test": "npm run build:shared && npm run db:generate && npm test --workspaces --if-present",
+    "test:db": "npm run build:shared && npm run db:generate && npm run test:db -w server",
+    "check": "npm run lint && npm run typecheck && npm test && npm run test:db"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^24.19.5",
+    "concurrently": "^10.1.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.1",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "effect": "^3.22.1",
+    "mysql2": "^3.26.1"
+  },
+  "allowScripts": {
+    "prisma": true,
+    "@prisma/engines": true,
+    "esbuild": true
+  }
+}

@@ -2,7 +2,7 @@
 
 A self-hosted plant care app for a shared home: houseplants, mixed pots, moss poles and, later, the garden.
 
-**Status: planning.** There is no app here yet. The plans live in [Issues](../../issues), grouped by [milestone](../../milestones).
+**Status: just started.** The project is set up, but there are no plant features yet. The plans live in [Issues](../../issues), grouped by [milestone](../../milestones).
 
 ## What makes it different
 
@@ -19,7 +19,7 @@ A self-hosted plant care app for a shared home: houseplants, mixed pots, moss po
 4. **Propagation:** cuttings, success rates, family tree
 5. **Home Assistant:** sensors in, tasks and actions out
 
-## Planned stack
+## Stack
 
 - **Client:** React, TypeScript, Vite, Tailwind CSS, installable as a phone app (PWA)
 - **Server:** Node.js, Express, TypeScript, Zod
@@ -27,3 +27,7 @@ A self-hosted plant care app for a shared home: houseplants, mixed pots, moss po
 - **Claude access:** an MCP server
 - **Tests:** Vitest
 - **Hosting:** Docker, on your own server
+
+## Running it
+
+See [the setup guide](docs/dev-setup.md).

@@ -35,6 +35,13 @@
     color-scheme: light dark;
     accent-color: var(--color-accent);
   }
+  /* The page behind a sheet stays put. The gutter stops it shifting sideways. */
+  html {
+    scrollbar-gutter: stable;
+  }
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
   body {
     @apply bg-page leading-[1.4] text-ink;
   }
@@ -48,5 +55,34 @@
   }
   ::selection {
     @apply bg-action text-action-ink;
+  }
+}
+
+/* The pot or plant that was just added or moved. */
+.just-saved {
+  outline: 2px solid transparent;
+  outline-offset: 3px;
+  border-radius: var(--radius-control);
+  animation: just-saved 5s;
+}
+@keyframes just-saved {
+  0%,
+  70% {
+    outline-color: var(--color-accent);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+  .sheet {
+    animation: sheet-in 0.2s ease-out;
+  }
+  @keyframes sheet-in {
+    from {
+      translate: 0 2rem;
+      opacity: 0;
+    }
   }
 }

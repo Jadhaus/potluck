@@ -3,6 +3,8 @@ export class RequestError extends Error {
   constructor(
     readonly status: 400 | 404 | 409,
     message: string,
+    /** The input the message is about, so a form can point to it. */
+    readonly field?: string,
   ) {
     super(message)
   }

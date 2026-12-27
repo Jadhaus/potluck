@@ -30,7 +30,7 @@ const plant = (id: string, nickname: string, inside: Container | null): Plant =>
 
 let data: Record<string, unknown>
 let posts: { path: string; body: unknown }[]
-let refuse: string | undefined
+let refuse: { error: string; field?: string } | undefined
 
 beforeEach(() => {
   data = { '/api/locations': [], '/api/containers': [], '/api/plants': [] }
@@ -41,7 +41,7 @@ beforeEach(() => {
     vi.fn(async (path: string, init?: RequestInit) => {
       if (!init) return Response.json(data[path])
       posts.push({ path, body: JSON.parse(String(init.body)) })
-      if (refuse) return Response.json({ error: refuse }, { status: 409 })
+      if (refuse) return Response.json(refuse, { status: 409 })
       return Response.json(data['saved'], { status: 201 })
     }),
   )
@@ -90,17 +90,99 @@ describe('App', () => {
     ])
   })
 
-  it('keeps the form open and shows why a move was refused', async () => {
+  it('points to the field when a move is refused, and keeps the form open', async () => {
     sharedPot()
-    refuse = "The move can't be before the plant's last move."
+    refuse = { error: "The move can't be before the plant's last move.", field: 'on' }
     render(<App />)
     fireEvent.click(await screen.findByRole('button', { name: 'Move Ivy' }))
     fireEvent.click(screen.getByRole('button', { name: 'Move plant' }))
     expect(posts).toEqual([]) // Nowhere chosen yet.
     fireEvent.change(screen.getByLabelText('Where'), { target: { value: 'b' } })
     fireEvent.click(screen.getByRole('button', { name: 'Move plant' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(refuse)
+    const day = screen.getByLabelText('Moved on')
+    await waitFor(() => expect(day).toBeInvalid())
+    expect(day).toHaveAccessibleDescription(refuse.error)
+    expect(day).toHaveFocus()
     expect(screen.getByLabelText('Where')).toBeInTheDocument()
+  })
+
+  it('shows a problem that belongs to no field above the buttons', async () => {
+    sharedPot()
+    refuse = { error: "That plant doesn't exist." }
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Move Ivy' }))
+    fireEvent.change(screen.getByLabelText('Where'), { target: { value: 'b' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Move plant' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(refuse.error)
+  })
+
+  it('says what was saved and moves to it', async () => {
+    sharedPot()
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Move Ivy' }))
+    fireEvent.change(screen.getByLabelText('Where'), { target: { value: 'b' } })
+    const big = pot('b', 'Big pot')
+    data['saved'] = { ...plant('1', 'Ivy', big), history: [] }
+    data['/api/plants'] = [plant('1', 'Ivy', big)]
+    fireEvent.click(screen.getByRole('button', { name: 'Move plant' }))
+
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Ivy moved to Big pot.'))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByText('Ivy')).toHaveFocus()
+    expect(screen.getByText('Ivy').closest('li')).toHaveClass('just-saved')
+  })
+
+  it('still says it saved, and returns to the button, when the list cannot refresh', async () => {
+    sharedPot()
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a pot' }))
+    data['saved'] = { ...pot('new', 'Blue pot'), history: [] }
+    data['/api/plants'] = 'broken'
+    fireEvent.click(screen.getByRole('button', { name: 'Add pot' }))
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Blue pot added.'))
+    expect(screen.getByRole('alert')).toHaveTextContent("Can't refresh")
+    expect(screen.getByRole('button', { name: 'Add a pot' })).toHaveFocus()
+  })
+
+  it('goes back to the button that opened it', async () => {
+    sharedPot()
+    render(<App />)
+    const button = await screen.findByRole('button', { name: 'Move Fern' })
+    fireEvent.click(button)
+    expect(screen.getByRole('heading', { name: 'Move Fern' })).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(button).toHaveFocus()
+  })
+
+  it('asks before losing a half-filled form, and closes an untouched one', async () => {
+    render(<App />)
+    const button = await screen.findByRole('button', { name: 'Add a plant' })
+    const escape = () =>
+      fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }))
+
+    fireEvent.click(button)
+    escape()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    fireEvent.click(button)
+    fireEvent.change(screen.getByLabelText('Nickname'), { target: { value: 'Ivy' } })
+    screen.getByLabelText('Nickname').focus()
+    escape()
+    expect(screen.getByRole('button', { name: 'Keep editing' })).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }))
+    expect(screen.getByLabelText('Nickname')).toHaveValue('Ivy')
+    expect(screen.getByLabelText('Nickname')).toHaveFocus()
+
+    // A browser may close it without asking first.
+    const dialog = screen.getByRole<HTMLDialogElement>('dialog')
+    fireEvent(dialog, new Event('cancel', { cancelable: false }))
+    dialog.close()
+    fireEvent(dialog, new Event('close'))
+    expect(dialog.open).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Leave without saving' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(posts).toEqual([])
   })
 
   it('loads by itself once the server is ready', async () => {

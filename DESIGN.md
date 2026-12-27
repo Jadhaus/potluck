@@ -205,7 +205,8 @@ One column, at most 672px wide, with 16px at the sides. Designed at 390px first.
 ## Elevation & Depth
 
 Flat. White cards on a tinted page are enough, and in dark mode the card is a
-step lighter than the page. No shadows, and no card inside a card.
+step lighter than the page. No shadows, and no card inside a card. A sheet dims the
+page behind it instead.
 
 ## Shapes
 
@@ -241,6 +242,25 @@ line.
 ### Inputs / Fields
 
 44px high, 12px corners, a 1px muted outline, and the label always above.
+
+An error sits right under its field, in warning red with a thicker red outline,
+and the field gets the focus. A problem with no field goes above the buttons.
+
+### Sheets
+
+Forms and histories open over the page, which dims and stays exactly where it was.
+A sheet rises from the bottom on a phone and sits in the middle on a wider screen.
+
+- 18px corners, card colour, title first. Its buttons stay in reach at the bottom.
+- Cancel, Escape, the back gesture and a tap outside all leave it. If something was
+  entered, it asks first, right where the buttons were.
+- Closing it returns to the button that opened it. Never put one sheet over another.
+
+### Saved messages
+
+After saving, one line at the bottom says what happened, such as "Basil moved to Blue
+pot." It leaves by itself after 6 seconds, so never put anything there that has to be
+read. The new or moved item is scrolled into view with an accent outline that fades.
 
 ### Task tags (planned)
 

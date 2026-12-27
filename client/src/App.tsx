@@ -1,13 +1,15 @@
 import type { Container, Plant } from '@potluck/shared'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
+import { flushSync } from 'react-dom'
 import { api, type Everything } from './api'
-import { AddContainer, AddPlant, MovePlant } from './forms'
+import { AddContainer, AddPlant, MovePlant, type Saved } from './forms'
 import { History, type HistoryOf } from './History'
 import { Plate, Sprout } from './pictures'
 import { Button, card } from './ui'
 import { containerName, describeContainer, locationWords, placementWords, plantName } from './words'
 
 const retryDelayMs = 2000
+const savedMessageMs = 6000
 
 type Panel =
   | { show: 'add-pot' }
@@ -19,7 +21,8 @@ export function App() {
   const [everything, setEverything] = useState<Everything>()
   const [failed, setFailed] = useState(false)
   const [panel, setPanel] = useState<Panel>()
-  const panelRef = useRef<HTMLDivElement>(null)
+  const [saved, setSaved] = useState<Saved>()
+  const opener = useRef<HTMLElement>(null)
 
   const load = useCallback(async () => {
     setEverything(await api.everything())
@@ -43,38 +46,74 @@ export function App() {
     }
   }, [load])
 
-  // A panel opens at the top, which can be off screen from a pot far down.
   useEffect(() => {
-    if (panel) panelRef.current?.focus()
-  }, [panel])
+    if (!saved) return
+    const timer = setTimeout(() => setSaved(undefined), savedMessageMs)
+    return () => clearTimeout(timer)
+  }, [saved])
 
-  const close = () => setPanel(undefined)
-  async function done() {
-    close()
-    // Already saved, so a failed reload must not look like a failed save.
-    await load().catch(() => setFailed(true))
+  function open(event: MouseEvent<HTMLElement>, next: Panel) {
+    // Safari doesn't focus a button when it's tapped, so the sheet can't remember it for us.
+    opener.current = event.currentTarget
+    setSaved(undefined)
+    setPanel(next)
   }
 
+  function close() {
+    flushSync(() => setPanel(undefined))
+    opener.current?.focus({ preventScroll: true })
+  }
+
+  async function done(result: Saved) {
+    // Already saved, so a failed reload must not look like a failed save.
+    await load().catch(() => setFailed(true))
+    flushSync(() => {
+      setPanel(undefined)
+      setSaved(result)
+    })
+    // Show the new or moved item. If the list couldn't refresh, go back to the button.
+    const name = document.getElementById(result.id)
+    ;(name ?? opener.current)?.focus({ preventScroll: true })
+    name?.closest('li')?.scrollIntoView({ block: 'nearest' })
+  }
+
+  const itemClass = (id: string) =>
+    `scroll-mt-4 scroll-mb-24 ${saved?.id === id ? 'just-saved' : ''}`
+
   const plantRow = (plant: Plant) => (
-    <li key={plant.id} className="flex flex-wrap items-center gap-x-3 py-2.5">
+    <li
+      key={plant.id}
+      className={`flex flex-wrap items-center gap-x-3 py-2.5 ${itemClass(plant.id)}`}
+    >
       <Plate of="plant" id={plant.id} />
       {/* The buttons drop below when the name would get too narrow to read. */}
       <div className="min-w-0 flex-1 basis-36 wrap-anywhere">
-        <p className="font-display text-lg leading-[1.15] font-bold">{plantName(plant)}</p>
+        <p
+          id={plant.id}
+          tabIndex={-1}
+          className="font-display text-lg leading-[1.15] font-bold outline-none"
+        >
+          {plantName(plant)}
+        </p>
         {plant.nickname && plant.species && <p className="text-[0.9375rem] text-muted italic">{plant.species}</p>}
       </div>
       <div className="ml-auto flex gap-3">
         <Button
           look="quiet"
           aria-label={`Move ${plantName(plant)}`}
-          onClick={() => setPanel({ show: 'move', plant })}
+          onClick={(event) => open(event, { show: 'move', plant })}
         >
           Move
         </Button>
         <Button
           look="quiet"
           aria-label={`History of ${plantName(plant)}`}
-          onClick={() => setPanel({ show: 'history', of: { kind: 'plant', id: plant.id } })}
+          onClick={(event) =>
+            open(event, {
+              show: 'history',
+              of: { kind: 'plant', id: plant.id, name: plantName(plant) },
+            })
+          }
         >
           History
         </Button>
@@ -83,11 +122,11 @@ export function App() {
   )
 
   const potCard = (container: Container, plants: Plant[]) => (
-    <li key={container.id} className={card}>
+    <li key={container.id} className={`${card} ${itemClass(container.id)}`}>
       <div className="flex items-center gap-3">
         <Plate of="pot" id={container.id} />
         <div className="min-w-0 flex-1 wrap-anywhere">
-          <h3 className="text-xl leading-[1.15]">{containerName(container)}</h3>
+          <h3 id={container.id} tabIndex={-1} className="text-xl leading-[1.15] outline-none">{containerName(container)}</h3>
           <p className="mt-0.5 text-[0.9375rem] text-muted">
             {[
               container.name && describeContainer(container),
@@ -103,7 +142,12 @@ export function App() {
         <Button
           look="quiet"
           aria-label={`History of ${containerName(container)}`}
-          onClick={() => setPanel({ show: 'history', of: { kind: 'container', id: container.id } })}
+          onClick={(event) =>
+            open(event, {
+              show: 'history',
+              of: { kind: 'container', id: container.id, name: containerName(container) },
+            })
+          }
         >
           History
         </Button>
@@ -118,7 +162,6 @@ export function App() {
 
   const potless = everything?.plants.filter((plant) => !plant.placement?.container) ?? []
   const empty = everything?.containers.length === 0 && potless.length === 0
-  const form = everything && { everything, onDone: done, onCancel: close }
 
   return (
     <main className="mx-auto grid max-w-2xl gap-6 px-4 py-6">
@@ -128,13 +171,13 @@ export function App() {
           <>
             <Button
               look={empty ? 'primary' : 'secondary'}
-              onClick={() => setPanel({ show: 'add-pot' })}
+              onClick={(event) => open(event, { show: 'add-pot' })}
             >
               Add a pot
             </Button>
             <Button
               look={empty ? 'secondary' : 'primary'}
-              onClick={() => setPanel({ show: 'add-plant' })}
+              onClick={(event) => open(event, { show: 'add-plant' })}
             >
               Add a plant
             </Button>
@@ -149,19 +192,19 @@ export function App() {
             : "Can't load your plants. Trying again…"}
         </p>
       ) : (
-        !everything && <p role="status">Loading…</p>
+        !everything && <p>Loading…</p>
       )}
 
-      {panel && form && (
-        <div ref={panelRef} tabIndex={-1} className="scroll-mt-4 outline-none">
-          {panel.show === 'add-pot' && <AddContainer {...form} />}
-          {panel.show === 'add-plant' && <AddPlant {...form} />}
-          {panel.show === 'move' && <MovePlant key={panel.plant.id} plant={panel.plant} {...form} />}
-          {panel.show === 'history' && (
-            <History key={panel.of.id} of={panel.of} onClose={close} />
-          )}
-        </div>
+      {everything && panel?.show === 'add-pot' && (
+        <AddContainer everything={everything} onDone={done} onCancel={close} />
       )}
+      {everything && panel?.show === 'add-plant' && (
+        <AddPlant everything={everything} onDone={done} onCancel={close} />
+      )}
+      {everything && panel?.show === 'move' && (
+        <MovePlant plant={panel.plant} everything={everything} onDone={done} onCancel={close} />
+      )}
+      {panel?.show === 'history' && <History of={panel.of} onClose={close} />}
 
       {empty && (
         <div className="grid justify-items-center gap-2 px-4 py-12 text-center">
@@ -202,6 +245,18 @@ export function App() {
           </ul>
         </section>
       )}
+
+      {/* Always here, because screen readers only announce changes to something they know about. */}
+      <div
+        role="status"
+        className="pointer-events-none fixed inset-x-4 bottom-4 grid justify-items-center"
+      >
+        {saved && (
+          <p className="max-w-md rounded-control bg-ink px-4 py-3 font-semibold wrap-anywhere text-page">
+            {saved.message}
+          </p>
+        )}
+      </div>
     </main>
   )
 }

@@ -1,6 +1,6 @@
 import type { Container, Destination, Location, Plant } from '@potluck/shared'
 import { useState } from 'react'
-import { api, type Everything } from './api'
+import { api, ApiError, type Everything } from './api'
 import { Checkbox, Form, SelectField, TextField } from './ui'
 import {
   containerName,
@@ -9,13 +9,20 @@ import {
   materialWords,
   plantName,
   today,
+  towards,
   typeWords,
 } from './words'
+
+/** What to say after saving, and the pot or plant to show. */
+export interface Saved {
+  id: string
+  message: string
+}
 
 interface FormProps {
   everything: Everything
   /** Called after saving, to reload and close. */
-  onDone: () => Promise<void>
+  onDone: (saved: Saved) => Promise<void>
   onCancel: () => void
 }
 
@@ -29,7 +36,12 @@ function useLocationPicker(saved: Location[]) {
 
   const fields = (
     <>
-      <SelectField label="Location" value={value} onChange={(e) => setValue(e.target.value)}>
+      <SelectField
+        label="Location"
+        name="locationId"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+      >
         <option value="">Not set</option>
         {[...saved, ...added].map((location) => (
           <option key={location.id} value={location.id}>
@@ -49,10 +61,18 @@ function useLocationPicker(saved: Location[]) {
 
   async function resolve(data: FormData): Promise<string | null> {
     if (value !== newLocation) return value || null
-    const location = await api.addLocation({
-      name: read(data, 'locationName') ?? '',
-      environment: data.has('outdoors') ? 'OUTDOOR' : 'INDOOR',
-    })
+    const location = await api
+      .addLocation({
+        name: read(data, 'locationName') ?? '',
+        environment: data.has('outdoors') ? 'OUTDOOR' : 'INDOOR',
+      })
+      .catch((err: unknown) => {
+        // Its "name" is this form's "locationName". A pot has a name of its own.
+        if (err instanceof ApiError && err.field === 'name') {
+          throw new ApiError(err.message, 'locationName')
+        }
+        throw err
+      })
     // If the rest of the form fails, trying again uses the one just added.
     setAdded((before) => [...before, location])
     setValue(location.id)
@@ -76,7 +96,7 @@ export function AddContainer({ everything, onDone, onCancel }: FormProps) {
   async function save(data: FormData) {
     const inches = Number(read(data, 'inches'))
     const drainage = read(data, 'drainage')
-    await api.addContainer({
+    const pot = await api.addContainer({
       type: read(data, 'type') as Container['type'],
       name: read(data, 'name'),
       material: read(data, 'material') as Container['material'],
@@ -86,7 +106,7 @@ export function AddContainer({ everything, onDone, onCancel }: FormProps) {
       hasMossPole: data.has('mossPole'),
       locationId: await location.resolve(data),
     })
-    await onDone()
+    await onDone({ id: pot.id, message: `${containerName(pot)} added.` })
   }
 
   return (
@@ -131,6 +151,7 @@ function useDestinationPicker({ containers, locations }: Everything, currentId?:
     <>
       <SelectField
         label="Where"
+        name="to"
         required
         value={value}
         onChange={(e) => setValue(e.target.value)}
@@ -174,17 +195,20 @@ const DayField = ({ label }: { label: string }) => (
   <TextField label={label} name="on" type="date" required defaultValue={today()} max={today()} />
 )
 
+const arrived = (plant: Plant, how: 'added' | 'moved') =>
+  `${[plantName(plant), how, plant.placement && towards(plant.placement)].filter(Boolean).join(' ')}.`
+
 export function AddPlant({ everything, onDone, onCancel }: FormProps) {
   const destination = useDestinationPicker(everything)
 
   async function save(data: FormData) {
-    await api.addPlant({
+    const plant = await api.addPlant({
       nickname: read(data, 'nickname'),
       species: read(data, 'species'),
       to: await destination.resolve(data),
       on: read(data, 'on') ?? '',
     })
-    await onDone()
+    await onDone({ id: plant.id, message: arrived(plant, 'added') })
   }
 
   return (
@@ -202,11 +226,11 @@ export function MovePlant({ plant, everything, onDone, onCancel }: FormProps & {
   const destination = useDestinationPicker(everything, plant.placement?.container?.id)
 
   async function save(data: FormData) {
-    await api.movePlant(plant.id, {
+    const moved = await api.movePlant(plant.id, {
       to: await destination.resolve(data),
       on: read(data, 'on') ?? '',
     })
-    await onDone()
+    await onDone({ id: moved.id, message: arrived(moved, 'moved') })
   }
 
   return (

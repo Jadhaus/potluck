@@ -12,9 +12,17 @@ import {
 import { z } from 'zod'
 
 /** An error whose message can be shown as it is. */
-export class ApiError extends Error {}
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    /** The input it's about, if it's about one. */
+    readonly field?: string,
+  ) {
+    super(message)
+  }
+}
 
-const errorBody = z.object({ error: z.string() })
+const errorBody = z.object({ error: z.string(), field: z.string().optional() })
 
 async function call<T>(schema: z.ZodType<T>, path: string, body?: object): Promise<T> {
   let response: Response
@@ -30,10 +38,11 @@ async function call<T>(schema: z.ZodType<T>, path: string, body?: object): Promi
     )
     data = await response.json()
   } catch {
-    throw new ApiError("Can't reach the server.")
+    throw new ApiError("Can't reach the server. Check your connection and try again.")
   }
   if (!response.ok) {
-    throw new ApiError(errorBody.safeParse(data).data?.error ?? 'Something went wrong')
+    const problem = errorBody.safeParse(data).data
+    throw new ApiError(problem?.error ?? 'Something went wrong. Try again.', problem?.field)
   }
   return schema.parse(data)
 }

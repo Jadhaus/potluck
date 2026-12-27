@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
-import { Button, card } from './ui'
-import { containerName, dayWords, placementWords, plantName } from './words'
+import { Sheet } from './Sheet'
+import { Button, SheetActions } from './ui'
+import { dayWords, placementWords, plantName } from './words'
 
 interface Stay {
   id: string
@@ -10,25 +11,19 @@ interface Stay {
   endedOn: string | null
 }
 
-export type HistoryOf = { kind: 'plant' | 'container'; id: string }
+export type HistoryOf = { kind: 'plant' | 'container'; id: string; name: string }
 
-async function load({ kind, id }: HistoryOf): Promise<{ title: string; stays: Stay[] }> {
+async function load({ kind, id }: HistoryOf): Promise<Stay[]> {
   if (kind === 'plant') {
-    const plant = await api.plant(id)
-    return {
-      title: plantName(plant),
-      stays: plant.history.map((stay) => ({ ...stay, what: placementWords(stay) })),
-    }
+    const { history } = await api.plant(id)
+    return history.map((stay) => ({ ...stay, what: placementWords(stay) }))
   }
-  const container = await api.container(id)
-  return {
-    title: containerName(container),
-    stays: container.history.map((stay) => ({ ...stay, what: plantName(stay.plant) })),
-  }
+  const { history } = await api.container(id)
+  return history.map((stay) => ({ ...stay, what: plantName(stay.plant) }))
 }
 
 export function History({ of, onClose }: { of: HistoryOf; onClose: () => void }) {
-  const [state, setState] = useState<Awaited<ReturnType<typeof load>> | 'loading' | 'failed'>(
+  const [state, setState] = useState<Stay[] | 'loading' | 'failed'>(
     'loading',
   )
 
@@ -44,30 +39,27 @@ export function History({ of, onClose }: { of: HistoryOf; onClose: () => void })
   }, [of])
 
   return (
-    <section aria-label="History" className={`grid gap-3 ${card}`}>
-      {state === 'loading' && <p>Loading…</p>}
+    <Sheet title={`${of.name}: history`} onLeave={onClose}>
+      {state === 'loading' && <p role="status">Loading…</p>}
       {state === 'failed' && <p role="alert">Couldn't load the history. Close it and try again.</p>}
-      {typeof state === 'object' && (
-        <>
-          <h2 className="text-[1.375rem] leading-[1.15]">{state.title}: history</h2>
-          {state.stays.length === 0 && <p>No plants have been in it yet.</p>}
-          <ol className="grid gap-2">
-            {state.stays.map((stay) => (
-              <li key={stay.id}>
-                <span className="font-semibold">{stay.what}</span>
-                <span className="block text-muted">
-                  {stay.endedOn
-                    ? `${dayWords(stay.startedOn)} to ${dayWords(stay.endedOn)}`
-                    : `Since ${dayWords(stay.startedOn)}`}
-                </span>
-              </li>
-            ))}
-          </ol>
-        </>
+      {typeof state === 'object' && state.length === 0 && <p>No plants have been in it yet.</p>}
+      {typeof state === 'object' && state.length > 0 && (
+        <ol className="grid gap-2">
+          {state.map((stay) => (
+            <li key={stay.id}>
+              <span className="font-semibold">{stay.what}</span>
+              <span className="block text-muted">
+                {stay.endedOn
+                  ? `${dayWords(stay.startedOn)} to ${dayWords(stay.endedOn)}`
+                  : `Since ${dayWords(stay.startedOn)}`}
+              </span>
+            </li>
+          ))}
+        </ol>
       )}
-      <div>
+      <SheetActions>
         <Button onClick={onClose}>Close</Button>
-      </div>
-    </section>
+      </SheetActions>
+    </Sheet>
   )
 }

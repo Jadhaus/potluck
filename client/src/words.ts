@@ -49,6 +49,12 @@ export function placementWords({ kind, container, location }: Placement): string
   return location ? `${where}, ${locationWords(location)}` : where
 }
 
+/** Where a plant went, as in "Basil moved to water". */
+export function towards({ kind, container }: Placement): string {
+  if (container) return `to ${containerName(container)}`
+  return kind === 'WATER' ? 'to water' : 'to the ground'
+}
+
 /** A YYYY-MM-DD day in the reader's own style, without shifting it by time zone. */
 export const dayWords = (day: string) =>
   new Date(`${day}T00:00:00Z`).toLocaleDateString(undefined, {

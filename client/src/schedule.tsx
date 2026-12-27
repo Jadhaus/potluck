@@ -47,12 +47,15 @@ function numberWords(kind: ScheduleKind, numbers: ScheduleNumbers): string {
 }
 
 /** Why it's that day, such as "11 days after Oct 10, 2026: between 7 in the growing season and 14 in winter". */
-function reason(due: Extract<Due, { on: string }>, whose: string): string {
+function reason(due: Extract<Due, { on: string }>): string {
   const { days, winterDays, pausesInWinter } = due.numbers
   const from = dayWords(due.last)
-  const by = whose && ` This is for ${whose}, which needs it first.`
+  // It may have been due before winter started, so the days in between explain nothing.
+  if (due.paused) {
+    return `${every(days).replace('e', 'E')}, last on ${from}. It waits until winter is over.`
+  }
   if (pausesInWinter && due.season !== 'GROWING') {
-    return `${days} days after ${from}, not counting winter.${by}`
+    return `${days === 1 ? '1 day' : `${days} days`} after ${from}, not counting winter.`
   }
   const waited = Math.round((Date.parse(due.on) - Date.parse(due.last)) / (24 * 60 * 60 * 1000))
   const why = {
@@ -61,10 +64,19 @@ function reason(due: Extract<Due, { on: string }>, whose: string): string {
     WINTER: 'its winter number',
     BETWEEN: `between ${days} in the growing season and ${winterDays ?? days} in winter`,
   }[due.season]
-  return `${waited === 1 ? '1 day' : `${waited} days`} after ${from}: ${why}.${by}`
+  return `${waited === 1 ? '1 day' : `${waited} days`} after ${from}: ${why}.`
 }
 
-function DateLine({ due, job, whose }: { due: Due; job: 'WATER' | 'FERTILIZE' | 'CHANGE_WATER'; whose: string }) {
+/** Whose date it is in a shared pot, and which plants it couldn't take into account. */
+function whose(due: Extract<Due, { on: string }>, together: Plant[]): string {
+  if (together.length < 2) return ''
+  const name = (id: string) => plantName(together.find((plant) => plant.id === id) ?? together[0]!)
+  if (due.uncounted.length === 0) return ` This is for ${name(due.plantId)}, which needs it first.`
+  const others = new Intl.ListFormat('en').format(due.uncounted.map(name))
+  return ` This is for ${name(due.plantId)}. Not counted, with no date yet: ${others}.`
+}
+
+function DateLine({ due, job, together }: { due: Due; job: ScheduleKind; together: Plant[] }) {
   const [what, log] = {
     WATER: ['watering', 'watered'],
     FERTILIZE: ['fertilizer', 'fertilized'],
@@ -74,7 +86,7 @@ function DateLine({ due, job, whose }: { due: Due; job: 'WATER' | 'FERTILIZE' | 
     return (
       <p className="wrap-anywhere">
         <span className="block font-semibold">{careStatus(due, job)}</span>
-        <span className="block text-muted">{reason(due, whose)}</span>
+        <span className="block text-muted">{reason(due)}{whose(due, together)}</span>
       </p>
     )
   }
@@ -111,13 +123,12 @@ export function NextUp(props: {
     return (
       <>
         {heading}
-        <p>No dates outdoors yet, because Potluck can't see the weather. Check the soil instead.</p>
+        <p>
+          No dates outdoors yet, because Potluck can't see the weather.
+          {!together.some(inWater) && ' Check the soil instead.'}
+        </p>
       </>
     )
-  }
-  const whose = (due: Due) => {
-    const plant = due.on !== null && together.length > 1 && together.find((p) => p.id === due.plantId)
-    return plant ? plantName(plant) : ''
   }
   const clash = (['WATER', 'FERTILIZE'] as const).filter((kind) => clashes(together, kind))
   const labels = numbered(shown.map((plant) => `schedule for ${plantName(plant)}`))
@@ -128,10 +139,10 @@ export function NextUp(props: {
       <DateLine
         due={next.water}
         job={next.fertilizer ? 'WATER' : 'CHANGE_WATER'}
-        whose={whose(next.water)}
+        together={together}
       />
       {next.fertilizer && (
-        <DateLine due={next.fertilizer} job="FERTILIZE" whose={whose(next.fertilizer)} />
+        <DateLine due={next.fertilizer} job="FERTILIZE" together={together} />
       )}
       {needsSeason(together) && !season && (
         <Button className="justify-self-start" onClick={onSeason}>
@@ -272,7 +283,10 @@ export function ScheduleForm(
   return (
     <Form title={`Schedule for ${name}`} submit="Save schedule" onSubmit={save} onCancel={onCancel}>
       <p className="text-muted">
-        Potluck uses your numbers as they are. Leave one empty if you don't want a date for it.
+        Potluck uses your numbers as they are.{' '}
+        {inWater(plant)
+          ? "Leave it empty if you don't want a date."
+          : "Leave one empty if you don't want a date for it."}
       </p>
       {inWater(plant) ? (
         <DaysField

@@ -922,6 +922,7 @@ describe('due dates', () => {
     on: inDays(days),
     last: inDays(days - 7),
     plantId: '1',
+    uncounted: [],
     numbers: every(7),
     season: 'ALL_YEAR',
     paused: false,
@@ -958,7 +959,15 @@ describe('due dates', () => {
   it('explains the date, whose it is, and warns when plants need different care', async () => {
     const numbers = every(7, { winterDays: 14 })
     show(
-      { water: due(4, { last: inDays(-7), numbers, season: 'BETWEEN' }), fertilizer: due(90, { paused: true }) },
+      { water: due(4, { last: inDays(-7), numbers, season: 'BETWEEN' }), fertilizer: due(90, {
+          paused: true,
+          // As the server sends it when it was already due before winter.
+          season: 'GROWING',
+          last: inDays(-120),
+          numbers: every(28, { pausesInWinter: true }),
+          uncounted: ['2'],
+        }),
+      },
       { ...schedule, WATER: numbers },
       { ...schedule, WATER: every(21) },
     )
@@ -970,6 +979,11 @@ describe('due dates', () => {
       ),
     ).toBeInTheDocument()
     expect(sheet.getByText(/Fertilizer is paused for winter, back around/)).toBeInTheDocument()
+    expect(
+      sheet.getByText(
+        `Every 28 days, last on ${dayWords(inDays(-120))}. It waits until winter is over. This is for Ivy. Not counted, with no date yet: Fern.`,
+      ),
+    ).toBeInTheDocument()
     expect(sheet.getByText('These plants need different care')).toBeInTheDocument()
     expect(sheet.getByText('Water every 7 days, every 14 days in winter.')).toBeInTheDocument()
     expect(sheet.getByRole('button', { name: "Set when it's winter" })).toBeInTheDocument()

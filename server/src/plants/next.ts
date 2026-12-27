@@ -76,7 +76,7 @@ export async function nextCare(database: Database): Promise<Map<string, NextCare
     if (!numbers) return noDate('NO_NUMBER')
     if (!last) return noDate('NEVER_DONE')
     const next = nextDue(last, numbers, season, today)
-    return next.on === null ? next : { ...next, plantId }
+    return next.on === null ? next : { ...next, plantId, uncounted: [] }
   }
 
   const next = new Map<string, NextCare>()
@@ -111,8 +111,8 @@ export async function nextCare(database: Database): Promise<Map<string, NextCare
 
   for (const [potId, together] of inPots) {
     const first = {
-      water: earliest(together.map(({ water }) => water)),
-      fertilizer: earliest(together.map(({ fertilizer }) => fertilizer)),
+      water: earliest(together.map(({ plantId, water }) => ({ plantId, due: water }))),
+      fertilizer: earliest(together.map(({ plantId, fertilizer }) => ({ plantId, due: fertilizer }))),
     }
     next.set(potId, first)
     for (const { plantId } of together) next.set(plantId, first)

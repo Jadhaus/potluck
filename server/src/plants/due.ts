@@ -37,7 +37,7 @@ export function nextDue(
   numbers: ScheduleNumbers,
   season: Season | null,
   today: string,
-): Omit<Extract<Due, { on: string }>, 'plantId'> | Extract<Due, { on: null }> {
+): Omit<Extract<Due, { on: string }>, 'plantId' | 'uncounted'> | Extract<Due, { on: null }> {
   const { days, winterDays, pausesInWinter } = numbers
   if (!pausesInWinter && (winterDays ?? days) === days) {
     const on = format(parse(last) + days * dayMs)
@@ -80,12 +80,16 @@ export function nextDue(
 const reasons = ['OUTDOORS', 'NO_SEASON', 'NEVER_DONE', 'PAUSED', 'NO_NUMBER'] as const
 
 /** What a pot needs first. With no dates at all, the most useful reason why. */
-export function earliest(dues: Due[]): Due {
+export function earliest(plants: { plantId: string; due: Due }[]): Due {
+  const dues = plants.map(({ due }) => due)
   let first: Extract<Due, { on: string }> | undefined
   for (const due of dues) {
     if (due.on !== null && (!first || due.on < first.on)) first = due
   }
-  if (first) return first
+  if (first) {
+    const uncounted = plants.filter(({ due }) => due.on === null).map(({ plantId }) => plantId)
+    return { ...first, uncounted }
+  }
   const why = reasons.find((reason) => dues.some((due) => due.on === null && due.why === reason))
   return { on: null, why: why ?? 'NO_NUMBER' }
 }

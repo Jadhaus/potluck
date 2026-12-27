@@ -184,6 +184,8 @@ const dueSchema = z.union([
     last: day,
     /** Whose number it is. In a shared pot, the plant that needs it first. */
     plantId: id,
+    /** Others in the pot with no date for this, so any of them could need it sooner. */
+    uncounted: z.array(id),
     numbers,
     /** Which number it used. BETWEEN is part of each. */
     season: z.enum(['ALL_YEAR', 'GROWING', 'WINTER', 'BETWEEN']),

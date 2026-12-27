@@ -79,10 +79,16 @@ describe('something that pauses in winter', () => {
 })
 
 describe('a shared pot', () => {
-  const on = (day: string, plantId: string) => ({ ...next(day, every(1), null), on: day, plantId }) as Due
+  const on = (day: string, plantId: string) => ({
+    plantId,
+    due: { ...next(day, every(1), null), on: day, plantId, uncounted: [] } as Due,
+  })
   it('goes by the first date, or the most useful reason for having none', () => {
-    const noNumber: Due = { on: null, why: 'NO_NUMBER' }
-    expect(earliest([on('2026-03-09', 'a'), noNumber, on('2026-03-02', 'b')])).toMatchObject({ plantId: 'b' })
-    expect(earliest([noNumber, { on: null, why: 'NEVER_DONE' }])).toEqual({ on: null, why: 'NEVER_DONE' })
+    const noNumber = { plantId: 'c', due: { on: null, why: 'NO_NUMBER' } as Due }
+    expect(earliest([on('2026-03-09', 'a'), noNumber, on('2026-03-02', 'b')])).toMatchObject({
+      plantId: 'b',
+      uncounted: ['c'],
+    })
+    expect(earliest([noNumber, { plantId: 'd', due: { on: null, why: 'NEVER_DONE' } }])).toEqual({ on: null, why: 'NEVER_DONE' })
   })
 })

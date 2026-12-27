@@ -500,12 +500,13 @@ describe('due dates', () => {
     const [shared, old] = [await addPot({ name: 'Shared' }), await addPot({ name: 'Old' })]
     const cactus = await addPlant('Cactus', inPot(shared))
     const fern = await addPlant('Fern', inPot(old))
-    await addPlant('Mystery', inPot(shared))
+    const mystery = await addPlant('Mystery', inPot(shared))
     await set(cactus, { WATER: every(30) })
     await set(fern, { WATER: every(5) })
     await log(shared, ['WATER'], day(20))
     await log(old, ['WATER'], day(4))
-    expect(await next(shared)).toMatchObject({ water: { on: day(-10), plantId: cactus.id } })
+    expect(await next(shared)).toMatchObject({ water: { on: day(-10), plantId: cactus.id, uncounted: [mystery.id] },
+    })
     await post(`/plants/${fern.id}/moves`, { to: inPot(shared), on: day(2) })
     expect(await next(shared)).toMatchObject({
       water: { on: day(-1), last: day(4), plantId: fern.id },

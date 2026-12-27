@@ -1,4 +1,4 @@
-# Plant care (working title)
+# Potluck
 
 A self-hosted plant care app for a shared home: houseplants, mixed pots, moss poles and, later, the garden.
 

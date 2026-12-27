@@ -194,6 +194,13 @@ company.
 
 **The Whole Name Rule.** Plant names wrap; they are never cut off.
 
+**The Which Pot Rule.** No two pots, buttons or choices read the same. A pot without a
+name goes by what's in it ("Pot with Basil"), or by where it is when it's empty ("Empty
+pot (Bedroom)"). Size and material come second. If two still match, add the first thing
+that differs, then a number ("1 of 2"). A plant's history says what each pot is, its room
+and what's in it now, because its contents were different then. `nameAll` and `pastPlace`
+in `client/src/words.ts` do this.
+
 ## Layout
 
 One column, at most 672px wide, with 16px at the sides. Designed at 390px first.

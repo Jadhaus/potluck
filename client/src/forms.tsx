@@ -3,11 +3,14 @@ import { useState } from 'react'
 import { api, ApiError, type Everything } from './api'
 import { Checkbox, Form, SelectField, TextField } from './ui'
 import {
-  containerName,
+  describeContainer,
   inchesToMm,
   locationWords,
+  nameAll,
   materialWords,
   plantName,
+  plantsIn,
+  potFacts,
   today,
   towards,
   typeWords,
@@ -106,7 +109,7 @@ export function AddContainer({ everything, onDone, onCancel }: FormProps) {
       hasMossPole: data.has('mossPole'),
       locationId: await location.resolve(data),
     })
-    await onDone({ id: pot.id, message: `${containerName(pot)} added.` })
+    await onDone({ id: pot.id, message: `${pot.name ?? describeContainer(pot)} added.` })
   }
 
   return (
@@ -141,7 +144,9 @@ export function AddContainer({ everything, onDone, onCancel }: FormProps) {
 }
 
 /** Picks a pot, water or the ground. */
-function useDestinationPicker({ containers, locations }: Everything, currentId?: string) {
+function useDestinationPicker(everything: Everything, currentId?: string) {
+  const { containers, plants, locations } = everything
+  const names = nameAll(everything).pots
   const choices = containers.filter((container) => container.id !== currentId)
   const [value, setValue] = useState('')
   const location = useLocationPicker(locations)
@@ -164,9 +169,12 @@ function useDestinationPicker({ containers, locations }: Everything, currentId?:
             {choices.map((container) => (
               <option key={container.id} value={container.id}>
                 {[
-                  containerName(container),
-                  container.plants.length > 0 && `with ${container.plants.map(plantName).join(', ')}`,
-                  container.location && locationWords(container.location),
+                  // What sets it apart comes first: a phone cuts off the end.
+                  names.get(container.id),
+                  container.name &&
+                    plantsIn(container.id, plants).length > 0 &&
+                    `with ${plantsIn(container.id, plants).map(plantName).join(', ')}`,
+                  ...potFacts(container, plants).reverse(),
                 ]
                   .filter(Boolean)
                   .join(' · ')}
@@ -195,8 +203,8 @@ const DayField = ({ label }: { label: string }) => (
   <TextField label={label} name="on" type="date" required defaultValue={today()} max={today()} />
 )
 
-const arrived = (plant: Plant, how: 'added' | 'moved') =>
-  `${[plantName(plant), how, plant.placement && towards(plant.placement)].filter(Boolean).join(' ')}.`
+const arrived = (plant: Plant, how: 'added' | 'moved', before: Everything) =>
+  `${[plantName(plant), how, plant.placement && towards(plant.placement, before)].filter(Boolean).join(' ')}.`
 
 export function AddPlant({ everything, onDone, onCancel }: FormProps) {
   const destination = useDestinationPicker(everything)
@@ -208,7 +216,7 @@ export function AddPlant({ everything, onDone, onCancel }: FormProps) {
       to: await destination.resolve(data),
       on: read(data, 'on') ?? '',
     })
-    await onDone({ id: plant.id, message: arrived(plant, 'added') })
+    await onDone({ id: plant.id, message: arrived(plant, 'added', everything) })
   }
 
   return (
@@ -230,12 +238,12 @@ export function MovePlant({ plant, everything, onDone, onCancel }: FormProps & {
       to: await destination.resolve(data),
       on: read(data, 'on') ?? '',
     })
-    await onDone({ id: moved.id, message: arrived(moved, 'moved') })
+    await onDone({ id: moved.id, message: arrived(moved, 'moved', everything) })
   }
 
   return (
     <Form
-      title={`Move ${plantName(plant)}`}
+      title={`Move ${nameAll(everything).plants.get(plant.id) ?? plantName(plant)}`}
       submit="Move plant"
       onSubmit={save}
       onCancel={onCancel}

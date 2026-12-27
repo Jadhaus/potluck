@@ -185,6 +185,32 @@ describe('App', () => {
     expect(posts).toEqual([])
   })
 
+  it('gives every pot, button and choice its own name, even for identical pots', async () => {
+    const bare = (id: string) => ({ ...pot(id, ''), name: null })
+    const [a, b, c, d] = [bare('a'), bare('b'), bare('c'), bare('d')]
+    const inside = (id: string, nickname: string, container: Container) => ({
+      ...plant(id, nickname, container),
+      placement: { ...plant(id, nickname, container).placement!, container },
+    })
+    const basil = { ...pot('e', 'Basil') }
+    data['/api/containers'] = [a, b, c, d, basil]
+    data['/api/plants'] = [inside('1', 'Basil', a), inside('2', 'Fern', b), inside('3', 'Fern', b)]
+    render(<App />)
+    await screen.findByRole('heading', { name: 'Pot with Basil' })
+
+    const names = (role: string) =>
+      screen.getAllByRole(role).map((el) => el.getAttribute('aria-label') ?? el.textContent)
+    expect(new Set(names('button')).size).toBe(names('button').length)
+    expect(new Set(names('heading')).size).toBe(names('heading').length)
+    expect(names('button')).toContain('History of Basil (pot)')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Move Basil' }))
+    const options = within(screen.getByLabelText('Where')).getAllByRole('option', { hidden: true })
+    const words = options.map((option) => option.textContent)
+    expect(words).toContain('Empty pot (1 of 2)')
+    expect(new Set(words).size).toBe(words.length)
+  })
+
   it('loads by itself once the server is ready', async () => {
     vi.useFakeTimers()
     const ready = fetch

@@ -1,4 +1,12 @@
-import type { ContainerSummary, Location, Placement, PlantSummary } from '@potluck/shared'
+import type {
+  Container,
+  ContainerSummary,
+  Location,
+  Placement,
+  Plant,
+  PlantSummary,
+} from '@potluck/shared'
+import type { Everything } from './api'
 
 const mmPerInch = 25.4
 
@@ -26,17 +34,21 @@ export const materialWords = {
 
 export const inchesToMm = (inches: number) => Math.round(inches * mmPerInch)
 
-/** For example "6-inch terracotta pot". */
-export function describeContainer({ type, material, diameterMm }: ContainerSummary): string {
-  const kind = type === 'OTHER' ? 'Container' : typeWords[type]
+const lowerFirst = (words: string) => words.charAt(0).toLowerCase() + words.slice(1)
+const kindOf = ({ type }: ContainerSummary) => (type === 'OTHER' ? 'Container' : typeWords[type])
+
+/** Size and material, for example "6-inch terracotta". Empty when neither is known. */
+function build({ material, diameterMm }: ContainerSummary): string {
   const made = material && material !== 'OTHER' ? materialWords[material] : null
   const size = diameterMm ? `${Math.round((diameterMm / mmPerInch) * 10) / 10}-inch` : null
-  const words = [size, made, kind].filter((word) => word !== null)
-  return words.map((word, i) => (i === 0 ? word : word.toLowerCase())).join(' ')
+  return size && made ? `${size} ${lowerFirst(made)}` : (size ?? made ?? '')
 }
 
-export const containerName = (container: ContainerSummary) =>
-  container.name ?? describeContainer(container)
+/** For example "6-inch terracotta pot". Many pots can share it: see nameAll. */
+export function describeContainer(container: ContainerSummary): string {
+  const built = build(container)
+  return built ? `${built} ${lowerFirst(kindOf(container))}` : kindOf(container)
+}
 
 export const plantName = (plant: PlantSummary) => plant.nickname ?? plant.species ?? 'Plant'
 
@@ -44,15 +56,159 @@ export const locationWords = ({ name, environment }: Location) =>
   environment === 'OUTDOOR' ? `${name} (outdoors)` : name
 
 export function placementWords({ kind, container, location }: Placement): string {
-  if (container) return containerName(container)
+  if (container) return container.name ?? describeContainer(container)
   const where = kind === 'WATER' ? 'In water' : 'In the ground'
   return location ? `${where}, ${locationWords(location)}` : where
 }
 
-/** Where a plant went, as in "Basil moved to water". */
-export function towards({ kind, container }: Placement): string {
-  if (container) return `to ${containerName(container)}`
-  return kind === 'WATER' ? 'to water' : 'to the ground'
+/** "1 of 2", "2 of 2" for each word that appears more than once. */
+function ties(words: string[]): (string | undefined)[] {
+  const seen = new Map<string, number>()
+  return words.map((word) => {
+    const total = words.filter((other) => other === word).length
+    const nth = (seen.get(word) ?? 0) + 1
+    seen.set(word, nth)
+    return total > 1 ? `${nth} of ${total}` : undefined
+  })
+}
+
+const withExtras = (name: string, extras: (string | undefined)[]) => {
+  const known = extras.filter(Boolean)
+  return known.length > 0 ? `${name} (${known.join(', ')})` : name
+}
+
+/**
+ * Gives everything a different name. Where names match, it adds the first hints that differ,
+ * and a number when nothing does.
+ */
+function tellApart(
+  items: { id: string; name: string; extras?: string[]; hints: string[] }[],
+): Map<string, string> {
+  let named = items.map((item) => ({ ...item, extras: item.extras ?? [] }))
+  const label = (item: (typeof named)[number]) => withExtras(item.name, item.extras)
+  const steps = Math.max(0, ...items.map((item) => item.hints.length))
+  for (let step = 0; step < steps; step++) {
+    const before = named
+    named = before.map((item) => {
+      const hint = item.hints[step]
+      const alike = before.filter((other) => label(other) === label(item))
+      const helps = alike.some((other) => other.hints[step] !== hint)
+      return hint && helps ? { ...item, extras: [...item.extras, hint] } : item
+    })
+  }
+  const numbers = ties(named.map(label))
+  return new Map(
+    named.map((item, i) => [item.id, withExtras(item.name, [...item.extras, numbers[i]])]),
+  )
+}
+
+function listPlants(plants: PlantSummary[]): string {
+  const [first, second] = plants.map(plantName)
+  if (!first) return ''
+  if (!second) return first
+  return plants.length === 2 ? `${first} and ${second}` : `${first} and ${plants.length - 1} more`
+}
+
+/** Oldest first, as on the pot's card. */
+export const plantsIn = (id: string, plants: Plant[]) =>
+  plants.filter((plant) => plant.placement?.container?.id === id)
+
+/** An unnamed pot goes by what's in it, or by where it is when it's empty. */
+function potName(container: Container, plants: Plant[]): { name: string; extras?: string[] } {
+  if (container.name) return { name: container.name }
+  const inside = listPlants(plantsIn(container.id, plants))
+  if (inside) return { name: `${kindOf(container)} with ${inside}` }
+  if (container.location) {
+    return { name: `Empty ${lowerFirst(kindOf(container))}`, extras: [container.location.name] }
+  }
+  return { name: `Empty ${lowerFirst(describeContainer(container))}` }
+}
+
+/** A different name for every pot and every plant, by id. */
+export function nameAll({ containers, plants }: Everything) {
+  return {
+    pots: tellApart(
+      containers.map((container) => ({
+        id: container.id,
+        ...potName(container, plants),
+        hints: [
+          container.location?.name ?? '',
+          build(container),
+          container.name ? listPlants(plantsIn(container.id, plants)) : '',
+        ],
+      })),
+    ),
+    plants: tellApart(
+      plants.map((plant) => {
+        const { container, kind, location } = plant.placement ?? {}
+        const potless = kind === 'WATER' ? 'in water' : 'in the ground'
+        return {
+          id: plant.id,
+          name: plantName(plant),
+          hints: [
+            (plant.nickname && plant.species) || '',
+            container ? (container.name ?? '') : kind ? potless : '',
+            location?.name ?? '',
+            container ? build(container) : '',
+          ],
+        }
+      }),
+    ),
+  }
+}
+
+/** What a pot is and where, leaving out what its name in nameAll already says. */
+export function potFacts(container: Container, plants: Plant[]): string[] {
+  const byRoom = !container.name && plantsIn(container.id, plants).length === 0
+  const { location } = container
+  const plain = !build(container) && (!container.name || container.type === 'POT')
+  return [
+    !plain && !(byRoom && !location) && describeContainer(container),
+    location && !(byRoom && location.environment === 'INDOOR') && locationWords(location),
+  ].filter((fact) => typeof fact === 'string')
+}
+
+/** Where a plant went, as in "Basil moved to the pot with Fern". */
+export function towards({ kind, container }: Placement, before: Everything): string {
+  if (!container) return kind === 'WATER' ? 'to water' : 'to the ground'
+  // Its name before the move, so the plant that just moved isn't part of it.
+  const name = nameAll(before).pots.get(container.id) ?? describeContainer(container)
+  return container.name ? `to ${name}` : `to the ${lowerFirst(name)}`
+}
+
+/**
+ * A place in a plant's past. A pot's contents have changed since, so what's in it goes by
+ * "now" and isn't its name.
+ */
+export function pastPlace(stay: Placement, plantId: string, { containers, plants }: Everything) {
+  const { container, kind, location } = stay
+  const room = location && locationWords(location)
+  if (!container) {
+    return { name: kind === 'WATER' ? 'In water' : 'In the ground', facts: room ? [room] : [] }
+  }
+  const sameWords = ties(
+    containers.map((other) =>
+      JSON.stringify([
+        other.name,
+        describeContainer(other),
+        other.location?.id,
+        listPlants(plantsIn(other.id, plants)),
+      ]),
+    ),
+  )
+  const inside = plantsIn(container.id, plants)
+  const now = inside.some((plant) => plant.id === plantId)
+    ? 'Its pot now'
+    : inside.length > 0
+      ? `Now with ${listPlants(inside)}`
+      : 'Now empty'
+  const index = containers.findIndex((other) => other.id === container.id)
+  return {
+    name: withExtras(container.name ?? describeContainer(container), [sameWords[index]]),
+    facts: [container.name && describeContainer(container), room, index >= 0 && now].filter(
+      (fact) => typeof fact === 'string',
+    ),
+  }
 }
 
 /** A YYYY-MM-DD day in the reader's own style, without shifting it by time zone. */

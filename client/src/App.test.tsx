@@ -260,7 +260,10 @@ describe('adding several', () => {
     click('Add another pot')
     expect(screen.getByLabelText('Location (optional)')).toHaveValue('k')
     click('Cancel')
+    expect(screen.getByRole('heading', { name: 'Ivy added to Blue pot' })).toBeInTheDocument()
+    click('Done')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(document.getElementById('1')).toHaveFocus()
   })
 
   it('shows the new pot after Done', async () => {

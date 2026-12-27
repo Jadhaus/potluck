@@ -8,8 +8,8 @@ import { Button, SheetActions } from './ui'
 import { nameAll, plantName } from './words'
 
 export type Panel =
-  | { show: 'add-pot'; startIn?: Location | null }
-  /** Leaving goes to `back`. `run` is for adding one thing after another. */
+  /** Leaving either goes to `back`. `run` is for adding one thing after another. */
+  | { show: 'add-pot'; startIn?: Location | null; back?: Panel }
   | { show: 'add-plant'; potId?: string; back?: Panel; run?: true }
   | { show: 'next'; added: 'pot' | 'plant'; saved: Saved; potId: string | undefined }
   | { show: 'move'; plant: Plant }
@@ -45,16 +45,19 @@ export function OpenPanel(props: {
   }
 
   switch (panel.show) {
-    case 'add-pot':
+    case 'add-pot': {
+      const { startIn, back } = panel
       return (
         <PotForm
           {...adding}
-          startIn={panel.startIn}
+          startIn={startIn}
           onDone={(saved) =>
             onDone(saved, () => ({ show: 'next', added: 'pot', saved, potId: saved.id }))
           }
+          onCancel={back ? () => go(back) : onClose}
         />
       )
+    }
     case 'add-plant': {
       const { potId, back, run } = panel
       return (
@@ -91,7 +94,7 @@ export function OpenPanel(props: {
         <Button
           key="pot"
           look={added === 'pot' ? 'secondary' : 'primary'}
-          onClick={() => go({ show: 'add-pot', startIn: pot?.location })}
+          onClick={() => go({ show: 'add-pot', startIn: pot?.location, back: panel })}
         >
           Add another pot
         </Button>

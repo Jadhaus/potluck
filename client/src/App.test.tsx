@@ -991,6 +991,12 @@ describe('due dates', () => {
       { method: 'PATCH', path: '/api/plants/1/schedule', body: { WATER, FERTILIZE: null } },
     ])
 
+    // Skipping the question still says the schedule was saved.
+    click('Cancel')
+    expect(screen.getByRole('status')).toHaveTextContent('Schedule saved for Ivy.')
+    data['/api/plants'] = [{ ...plant('3', 'Cutting', null), schedule: { ...schedule, WATER } }]
+    fireEvent(document, new Event('visibilitychange'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Winter setting' }))
     fireEvent.change(screen.getByLabelText('Latitude, in whole degrees'), { target: { value: '34' } })
     fireEvent.change(screen.getByLabelText('North or south of the equator'), { target: { value: 'S' } })
     data['saved'] = { kind: 'DAY_LENGTH', latitude: -34 }

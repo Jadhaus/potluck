@@ -304,22 +304,16 @@ export function App() {
       )}
 
       {everything && hasCare(everything) && (
-        <Button
-          id="log-room"
-          className="justify-self-start"
-          onClick={(event) => open(event, { show: 'log-room' })}
-        >
-          Log care for a room
-        </Button>
-      )}
-      {everything && needsSeason(everything.plants) && (
-        <Button
-          look="quiet"
-          className="-mt-4 justify-self-start"
-          onClick={(event) => open(event, { show: 'season' })}
-        >
-          Winter setting
-        </Button>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Button id="log-room" onClick={(event) => open(event, { show: 'log-room' })}>
+            Log care for a room
+          </Button>
+          {needsSeason(everything.plants) && (
+            <Button look="quiet" onClick={(event) => open(event, { show: 'season' })}>
+              Winter setting
+            </Button>
+          )}
+        </div>
       )}
 
       {everything && everything.containers.length > 0 && (

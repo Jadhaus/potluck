@@ -34,7 +34,8 @@ export type Panel =
   | { show: 'remove-pot'; pot: Container; detail: ContainerDetail }
   | { show: 'log-room' }
   | { show: 'schedule'; plant: Plant; back: Panel }
-  | { show: 'season'; back?: Panel }
+  /** `saved` is a schedule that was just saved, and still has to be said. */
+  | { show: 'season'; back?: Panel; saved?: Saved }
   | { show: 'log-care'; of: Subject }
   | { show: 'watered' | 'correct-care' | 'remove-care'; of: Subject; entry: CareEntry }
 
@@ -197,13 +198,14 @@ export function OpenPanel(props: {
         <ScheduleForm
           {...adding}
           plant={panel.plant}
-          onNeedsSeason={(saved) => onDone(saved, () => ({ show: 'season' }))}
+          onNeedsSeason={(saved) => onDone(saved, () => ({ show: 'season', saved }))}
           onCancel={() => go(panel.back)}
         />
       )
     case 'season': {
-      const { back } = panel
-      return <SeasonForm {...adding} onCancel={back ? () => go(back) : onClose} />
+      const { back, saved } = panel
+      const leave = saved ? () => onShow(saved) : onClose
+      return <SeasonForm {...adding} onCancel={back ? () => go(back) : leave} />
     }
     case 'log-room':
       return <LogRoom {...adding} />

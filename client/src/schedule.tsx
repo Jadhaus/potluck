@@ -133,6 +133,11 @@ export function NextUp(props: {
       {next.fertilizer && (
         <DateLine due={next.fertilizer} job="FERTILIZE" whose={whose(next.fertilizer)} />
       )}
+      {needsSeason(together) && !season && (
+        <Button className="justify-self-start" onClick={onSeason}>
+          Set when it's winter
+        </Button>
+      )}
       {clash.length > 0 && (
         <p className="border-t border-line pt-3">
           <strong className="block">These plants need different care</strong>
@@ -140,11 +145,6 @@ export function NextUp(props: {
             ? 'Watering follows the one that needs it first, so the others could get too much. Check the soil before you water, or give them separate pots.'
             : 'Fertilizer follows the one that needs it first, so the others could get too much.'}
         </p>
-      )}
-      {needsSeason(together) && !season && (
-        <Button className="justify-self-start" onClick={onSeason}>
-          Set when it's winter
-        </Button>
       )}
       <ul className="grid gap-3 border-t border-line pt-3">
         {shown.map((plant, i) => (

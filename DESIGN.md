@@ -250,6 +250,10 @@ line.
 
 44px high, 12px corners, a 1px muted outline, and the label always above.
 
+Every field that can be skipped says "(optional)" after its label, which the shared
+fields add by themselves. Essentials come first; the rest folds under **More details**,
+open when editing. Sizes have a unit next to them, and the device remembers it.
+
 An error sits right under its field, in warning red with a thicker red outline,
 and the field gets the focus. A problem with no field goes above the buttons.
 
@@ -263,6 +267,8 @@ A sheet rises from the bottom on a phone and sits in the middle on a wider scree
   entered, it asks first, right where the buttons were.
 - Closing it returns to the button that opened it. Never put one sheet over another: the
   next one takes its place, and leaving that goes back.
+- After adding a pot, the sheet offers what's likely next: its plant, another pot, or
+  Done. Only do this where people add several in a row.
 - A row has room for two links, so a row's other actions live in its **Details** sheet.
 
 ### Removing

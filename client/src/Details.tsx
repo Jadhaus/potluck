@@ -81,6 +81,7 @@ export function PlantDetails(
 export function PotDetails(
   props: DetailsProps & {
     pot: Everything['containers'][number]
+    onAddPlant: () => void
     onRemove: (history: ContainerDetail['history']) => void
   },
 ) {
@@ -92,6 +93,11 @@ export function PotDetails(
     <Frame
       {...props}
       about={potDetails(pot, everything.plants)}
+      action={
+        <Button className="justify-self-start" onClick={props.onAddPlant}>
+          Add a plant to it
+        </Button>
+      }
       state={state}
       onRemove={history && (() => props.onRemove(history))}
     >
@@ -110,6 +116,7 @@ export function PotDetails(
 function Frame(props: {
   name: string
   about: string
+  action?: ReactNode
   state: { history: unknown[] } | 'loading' | 'failed'
   onEdit: () => void
   /** Missing until the history is here, because removing says what will be lost. */
@@ -121,6 +128,7 @@ function Frame(props: {
   return (
     <Sheet title={props.name} onLeave={props.onClose}>
       {props.about && <p className="-mt-3 wrap-anywhere text-muted">{props.about}</p>}
+      {props.action}
       <h3 className="text-lg leading-[1.15]">History</h3>
       {state === 'loading' && <p role="status">Loading…</p>}
       {state === 'failed' && <p role="alert">Couldn't load the history. Close this and try again.</p>}

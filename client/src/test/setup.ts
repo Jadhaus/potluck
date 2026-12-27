@@ -12,6 +12,7 @@ HTMLDialogElement.prototype.close = function () {
 Element.prototype.scrollIntoView = vi.fn()
 
 afterEach(() => {
+  localStorage.clear()
   cleanup()
   vi.unstubAllGlobals()
   vi.useRealTimers()

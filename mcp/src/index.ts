@@ -3,5 +3,5 @@
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio'
 import { createMcpServer } from './server.js'
 
-const server = createMcpServer(process.env.POTLUCK_API_URL ?? 'http://localhost:3011')
+const server = createMcpServer(process.env.POTLUCK_API_URL ?? 'http://127.0.0.1:3011')
 await server.connect(new StdioServerTransport())

@@ -2,14 +2,16 @@ import 'dotenv/config'
 import { pino } from 'pino'
 import { createApp } from './app.js'
 import { loadConfig } from './lib/config.js'
-import { createDatabase, pingDatabase } from './lib/database.js'
+import { createDatabase } from './lib/database.js'
 
 const config = loadConfig()
 const logger = pino({ level: config.LOG_LEVEL })
 const database = createDatabase(config.DATABASE_URL)
-const app = createApp({ logger, pingDatabase: () => pingDatabase(database) })
+const app = createApp({ logger, database })
 
-const server = app.listen(config.API_PORT, (err) => {
+// This computer only. There is no sign-in yet (#7), so nobody else on the
+// network may read or change anything.
+const server = app.listen(config.API_PORT, '127.0.0.1', (err) => {
   if (err) {
     logger.fatal({ err }, 'could not start')
     process.exit(1)

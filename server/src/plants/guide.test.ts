@@ -32,6 +32,11 @@ describe('the care guide', () => {
         'anthurium',
         'african-milk-tree',
         'desert-cactus',
+        'elephant-ear',
+        'fishbone-prayer-plant',
+        'woolly-senecio',
+        'clog-plant',
+        'dendrobium',
       ]),
     )
   })
@@ -90,6 +95,11 @@ describe('the care guide', () => {
     [null, 'Heart-Leaf Philodendron', 'philodendron'],
     ['Pachira aquatica', null, 'money-tree'],
     [null, 'Donkey’s tail', 'burros-tail'],
+    ['Alocasia × calidora', null, 'elephant-ear'],
+    ['Ctenanthe burle-marxii', null, 'fishbone-prayer-plant'],
+    ['Senecio haworthii', null, 'woolly-senecio'],
+    [null, 'Clog Plant', 'clog-plant'],
+    ['Dendrobium bigibbum', null, 'dendrobium'],
     // The species decides, whatever it's called.
     ['Ficus lyrata', 'Monstera', 'fiddle-leaf-fig'],
   ])('knows %s, called %s', (species, nickname, key) => {
@@ -98,6 +108,10 @@ describe('the care guide', () => {
 
   it.each([
     ['Money tree', null],
+    ['Elephant ear', null],
+    ['Goldfish plant', null],
+    ['Dendrobium nobile', null],
+    ['Dendrobium', null],
     ['Jade plant', null],
     ['Thaumatophyllum bipinnatifidum', null],
     ['Christmas cactus', null],

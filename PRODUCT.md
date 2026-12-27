@@ -64,7 +64,7 @@ It's working when:
 - **Today:** add pots and plants, move a plant, and see where it has lived. Water
   a pot with one tap, a whole room at once, log other care, and see its history. Set how
   often a plant needs water and fertilizer, with a winter number, and see when it's next due
-  and why. A care guide covers 26 common
+  and why. A care guide covers 31 common
   kinds of plant. No photos or accounts yet.
 - **v1:** accounts, care logging, seasonal schedules with reasons, photos, push
   notifications and MCP (#1).

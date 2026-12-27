@@ -1,7 +1,19 @@
-import { useId, useState, type ComponentProps, type FormEvent, type ReactNode } from 'react'
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ComponentProps,
+  type FormEvent,
+  type ReactNode,
+} from 'react'
+import { flushSync } from 'react-dom'
 import { ApiError } from './api'
+import { Sheet } from './Sheet'
 
-const field = 'min-h-11 w-full rounded-control border border-muted bg-card px-3 text-base'
+const field = 'min-h-11 w-full rounded-control border border-muted bg-card px-3 text-base aria-invalid:border-2 aria-invalid:border-warning'
 export const card = 'rounded-card bg-card p-3.5'
 
 const looks = {
@@ -24,41 +36,63 @@ export function Button({
   )
 }
 
-export function TextField({ label, ...props }: { label: string } & ComponentProps<'input'>) {
+const Problem = createContext<{ message: string; field?: string } | undefined>(undefined)
+
+/** A label, its control, and what's wrong with it if the server refused it. */
+function Field(props: {
+  label: string
+  name?: string
+  children: (control: { id: string; 'aria-invalid'?: true; 'aria-describedby'?: string }) => ReactNode
+}) {
   const id = useId()
+  const problem = useContext(Problem)
+  const wrong = props.name !== undefined && problem?.field === props.name
   return (
     <div>
       <label htmlFor={id} className="mb-1 block font-semibold">
-        {label}
+        {props.label}
       </label>
-      <input id={id} className={field} {...props} />
+      {props.children(
+        wrong ? { id, 'aria-invalid': true, 'aria-describedby': `${id}-problem` } : { id },
+      )}
+      {wrong && (
+        <p id={`${id}-problem`} className="mt-1 font-semibold text-warning">
+          {problem.message}
+        </p>
+      )}
     </div>
   )
 }
 
-export function SelectField({ label, ...props }: { label: string } & ComponentProps<'select'>) {
-  const id = useId()
+export function TextField({ label, ...props }: { label: string } & ComponentProps<'input'>) {
   return (
-    <div>
-      <label htmlFor={id} className="mb-1 block font-semibold">
-        {label}
-      </label>
-      <div className="relative">
-        <select id={id} className={`${field} appearance-none pr-10`} {...props} />
-        <svg
-          aria-hidden
-          viewBox="0 0 24 24"
-          className="pointer-events-none absolute top-1/2 right-3 size-5 -translate-y-1/2 text-muted"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="m6 9 6 6 6-6" />
-        </svg>
-      </div>
-    </div>
+    <Field label={label} name={props.name}>
+      {(control) => <input {...control} className={field} {...props} />}
+    </Field>
+  )
+}
+
+export function SelectField({ label, ...props }: { label: string } & ComponentProps<'select'>) {
+  return (
+    <Field label={label} name={props.name}>
+      {(control) => (
+        <div className="relative">
+          <select {...control} className={`${field} appearance-none pr-10`} {...props} />
+          <svg
+            aria-hidden
+            viewBox="0 0 24 24"
+            className="pointer-events-none absolute top-1/2 right-3 size-5 -translate-y-1/2 text-muted"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </div>
+      )}
+    </Field>
   )
 }
 
@@ -71,7 +105,10 @@ export function Checkbox({ label, ...props }: { label: string } & ComponentProps
   )
 }
 
-/** A form that shows its own errors and can't be sent twice. */
+const contents = (form: HTMLFormElement) =>
+  JSON.stringify([...new FormData(form)].filter(([, value]) => value !== ''))
+
+/** A form in a sheet. It shows its own errors, can't be sent twice, and asks before losing work. */
 export function Form(props: {
   title: string
   submit: string
@@ -79,45 +116,115 @@ export function Form(props: {
   onCancel: () => void
   children: ReactNode
 }) {
-  const titleId = useId()
-  const [error, setError] = useState('')
+  const ref = useRef<HTMLFormElement>(null)
+  const untouched = useRef('')
+  const wasOn = useRef<Element>(null)
+  const [problem, setProblem] = useState<{ message: string; field?: string }>()
   const [busy, setBusy] = useState(false)
+  const [asking, setAsking] = useState(false)
+
+  const changed = () => ref.current !== null && contents(ref.current) !== untouched.current
+
+  useEffect(() => {
+    if (ref.current) untouched.current = contents(ref.current)
+    // Reloading or closing the page would lose it too.
+    const warn = (event: BeforeUnloadEvent) => {
+      if (changed()) event.preventDefault()
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [])
+
+  useEffect(() => {
+    const control = problem?.field && ref.current?.elements.namedItem(problem.field)
+    if (control instanceof HTMLElement) control.focus()
+  }, [problem])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const data = new FormData(event.currentTarget)
+    const form = event.currentTarget
     setBusy(true)
-    setError('')
+    setAsking(false)
+    setProblem(undefined)
     try {
-      await props.onSubmit(data)
+      await props.onSubmit(new FormData(form))
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Something went wrong')
+      const { message, field } =
+        err instanceof ApiError ? err : new ApiError('Something went wrong. Try again.')
+      // Only point to a field this form has. Anything else goes above the buttons.
+      setProblem({ message, field: field && form.elements.namedItem(field) ? field : undefined })
     } finally {
       setBusy(false)
     }
   }
 
+  function leave() {
+    if (busy) return
+    // Escape on the question itself goes back to the form.
+    if (asking) stay()
+    else if (changed()) {
+      wasOn.current = document.activeElement
+      setAsking(true)
+    } else props.onCancel()
+  }
+
+  function stay() {
+    flushSync(() => setAsking(false))
+    const field = wasOn.current?.isConnected ? wasOn.current : null
+    const back = field ?? ref.current?.querySelector('[type=submit]')
+    if (back instanceof HTMLElement) back.focus()
+  }
+
   return (
-    <form
-      aria-labelledby={titleId}
-      onSubmit={submit}
-      className={`grid gap-4 ${card}`}
-    >
-      <h2 id={titleId} className="text-[1.375rem] leading-[1.15]">
-        {props.title}
-      </h2>
-      {props.children}
-      {error && (
-        <p role="alert" className="font-semibold text-warning">
-          {error}
-        </p>
-      )}
-      <div className="flex gap-3">
-        <Button look="primary" type="submit" disabled={busy}>
-          {props.submit}
-        </Button>
-        <Button onClick={props.onCancel}>Cancel</Button>
-      </div>
-    </form>
+    <Sheet title={props.title} onLeave={leave}>
+      <form
+        ref={ref}
+        onSubmit={submit}
+        onChange={() => {
+          setProblem(undefined)
+          setAsking(false)
+        }}
+        className="grid gap-4"
+      >
+        <Problem value={problem}>{props.children}</Problem>
+        <SheetActions>
+          {problem && !problem.field && (
+            <p role="alert" className="w-full font-semibold text-warning">
+              {problem.message}
+            </p>
+          )}
+          {asking ? (
+            <div role="group" aria-labelledby="leaving" className="flex w-full flex-wrap gap-3">
+              <p id="leaving" className="w-full">
+                <strong>Leave without saving?</strong> What you entered will be lost.
+              </p>
+              {/* React would reuse the submit button, so these need keys of their own. */}
+              <Button key="stay" look="primary" autoFocus onClick={stay}>
+                Keep editing
+              </Button>
+              <Button key="leave" onClick={props.onCancel}>
+                Leave without saving
+              </Button>
+            </div>
+          ) : (
+            <>
+              <Button key="submit" look="primary" type="submit" disabled={busy}>
+                {props.submit}
+              </Button>
+              <Button key="cancel" disabled={busy} onClick={leave}>
+                Cancel
+              </Button>
+            </>
+          )}
+        </SheetActions>
+      </form>
+    </Sheet>
   )
 }
+
+/** Stays in reach at the bottom of a sheet, however long it is. */
+export const SheetActions = ({ children }: { children: ReactNode }) => (
+  <div className="sticky bottom-0 -mx-4 flex flex-wrap gap-3 border-t border-line bg-card px-4 py-3">
+    {children}
+  </div>
+)

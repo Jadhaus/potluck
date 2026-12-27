@@ -12,10 +12,11 @@ const api = request(app)
 beforeEach(() => database.$executeRaw`TRUNCATE "Location", "Container", "Plant" CASCADE`)
 afterAll(() => database.$disconnect())
 
-async function post<T>(path: string, body: object, status = 201): Promise<T> {
+async function post<T>(path: string, body: object, status = 201, field?: string): Promise<T> {
   const res = await api.post(`/api${path}`).send(body)
   expect(res.body.error ?? '', path).toEqual(status < 400 ? '' : expect.any(String))
   expect(res.status).toBe(status)
+  if (field) expect(res.body.field, path).toBe(field)
   return res.body
 }
 const get = async <T>(path: string): Promise<T> => (await api.get(`/api${path}`).expect(200)).body
@@ -106,10 +107,10 @@ describe('refuses', () => {
     const ivy = await addPlant('Ivy', inPot(pot), '2026-02-01')
     const moves = `/plants/${ivy.id}/moves`
 
-    await post(moves, { to: inPot(pot), on: '2026-03-01' }, 409)
-    await post(moves, { to: inPot(other), on: '2026-01-01' }, 409)
-    await post(moves, { to: inPot(other), on: '2999-01-01' }, 400)
-    await post(moves, { to: inPot({ id: 'nope' }), on: '2026-03-01' }, 400)
+    await post(moves, { to: inPot(pot), on: '2026-03-01' }, 409, 'to')
+    await post(moves, { to: inPot(other), on: '2026-01-01' }, 409, 'on')
+    await post(moves, { to: inPot(other), on: '2999-01-01' }, 400, 'on')
+    await post(moves, { to: inPot({ id: 'nope' }), on: '2026-03-01' }, 400, 'to')
     await post('/plants/nope/moves', { to: inPot(other), on: '2026-03-01' }, 404)
 
     expect(await get(`/plants/${ivy.id}`)).toEqual(ivy)
@@ -117,7 +118,7 @@ describe('refuses', () => {
 
   it('a plant with no name, and leaves nothing behind', async () => {
     const to = inPot(await addPot())
-    await post('/plants', { to, on: '2026-01-01' }, 400)
+    await post('/plants', { to, on: '2026-01-01' }, 400, 'nickname')
     await post('/plants', { nickname: '  ', to, on: '2026-01-01' }, 400)
     await post('/plants', { nickname: 'Lost', to: inPot({ id: 'nope' }), on: '2026-01-01' }, 400)
     expect(await get('/plants')).toEqual([])
@@ -134,7 +135,7 @@ describe('refuses', () => {
 
   it('a second location with the same name, and fields it does not know', async () => {
     await post('/locations', { name: 'Shelf', environment: 'INDOOR' })
-    await post('/locations', { name: 'Shelf', environment: 'INDOOR' }, 409)
+    await post('/locations', { name: 'Shelf', environment: 'INDOOR' }, 409, 'name')
     await post('/containers', { type: 'POT', colour: 'blue' }, 400)
     await api.get('/api/containers/nope').expect(404)
   })

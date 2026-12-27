@@ -37,14 +37,15 @@ export function createApp({ database, logger = pino({ level: 'silent' }) }: AppO
   const handleError: ErrorRequestHandler = (err, req, res, next) => {
     if (res.headersSent) return next(err)
     if (err instanceof RequestError) {
-      return void res.status(err.status).json({ error: err.message })
+      return void res.status(err.status).json({ error: err.message, field: err.field })
     }
     if (err instanceof ZodError) {
       const [issue] = err.issues
       const field = issue?.path.join('.')
-      return void res
-        .status(400)
-        .json({ error: `${field ? `${field}: ` : ''}${issue?.message ?? 'Invalid request'}` })
+      const message = issue?.message ?? 'Invalid request'
+      // Our own messages are full sentences; Zod's need the field's name to make sense.
+      const error = field && issue?.code !== 'custom' ? `${field}: ${message}` : message
+      return void res.status(400).json({ error, field: field || undefined })
     }
     // body-parser marks a bad request with its own 4xx status.
     const status = err?.status >= 400 && err?.status < 500 ? err.status : 500

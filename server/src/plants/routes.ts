@@ -53,7 +53,7 @@ export function plantRoutes(database: Database) {
       data: [{ id: shortId(), ...input }],
       skipDuplicates: true,
     })
-    if (!location) throw new RequestError(409, 'There is already a location with that name.')
+    if (!location) throw new RequestError(409, 'There is already a location with that name.', 'name')
     res.status(201).json(toLocation(location))
   })
 
@@ -107,7 +107,7 @@ export function plantRoutes(database: Database) {
     const data = plantPatch.parse(req.body)
     const { nickname, species } = { ...(await plantDetail(id)), ...data }
     if (!nickname && !species) {
-      throw new RequestError(400, 'Give the plant a nickname or a species.')
+      throw new RequestError(400, 'Give the plant a nickname or a species.', 'nickname')
     }
     await database.plant.update({ where: { id }, data })
     res.json(await plantDetail(id))

@@ -10,13 +10,13 @@ const dayMs = 24 * 60 * 60 * 1000
 function checkNotFuture(day: string) {
   // The person can be a day ahead of UTC, so allow one day.
   if (fromDay(day).getTime() > Date.now() + dayMs) {
-    throw new RequestError(400, "The date can't be in the future.")
+    throw new RequestError(400, "The date can't be in the future.", 'on')
   }
 }
 
 export async function checkLocation(tx: Prisma.TransactionClient, id: string | null | undefined) {
   if (id && !(await tx.location.findUnique({ where: { id } }))) {
-    throw new RequestError(400, "That location doesn't exist.")
+    throw new RequestError(400, "That location doesn't exist.", 'locationId')
   }
 }
 
@@ -24,7 +24,7 @@ async function place(tx: Prisma.TransactionClient, plantId: string, to: Destinat
   const containerId = to.kind === 'CONTAINER' ? to.containerId : null
   const locationId = to.kind === 'CONTAINER' ? null : to.locationId
   if (containerId && !(await tx.container.findUnique({ where: { id: containerId } }))) {
-    throw new RequestError(400, "That pot doesn't exist.")
+    throw new RequestError(400, "That pot doesn't exist.", 'to')
   }
   await checkLocation(tx, locationId)
   await tx.placement.create({
@@ -58,9 +58,9 @@ export function movePlant(database: Database, plantId: string, { to, on }: MoveI
         (to.kind === 'CONTAINER'
           ? current.containerId === to.containerId
           : current.locationId === to.locationId)
-      if (same) throw new RequestError(409, 'The plant is already there.')
+      if (same) throw new RequestError(409, 'The plant is already there.', 'to')
       if (fromDay(on) < current.startedOn) {
-        throw new RequestError(409, "The move can't be before the plant's last move.")
+        throw new RequestError(409, "The move can't be before the plant's last move.", 'on')
       }
       await tx.placement.update({ where: { id: current.id }, data: { endedOn: fromDay(on) } })
     }

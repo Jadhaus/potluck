@@ -67,7 +67,10 @@ export const plantInput = z
     to: destination,
     on: day,
   })
-  .refine((plant) => plant.nickname || plant.species, 'Give the plant a nickname or a species.')
+  .refine((plant) => plant.nickname || plant.species, {
+    message: 'Give the plant a nickname or a species.',
+    path: ['nickname'],
+  })
 
 // What the API returns.
 

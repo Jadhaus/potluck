@@ -30,6 +30,13 @@ Then open <http://localhost:5174>. The page says whether the server and database
 
 The same checks and a full build run on every pull request.
 
+## Merging
+
+[Mergify](https://mergify.com/) merges pull requests, following the rules in `.mergify.yml`.
+
+- **Your own pull requests** merge by themselves once the checks pass. Open one as a draft to hold it back.
+- **Anyone else's** waits until someone with write access comments `@mergifyio queue`. Read the changes first.
+
 ## Folders
 
 | Folder | What's in it |

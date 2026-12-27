@@ -1,0 +1,27 @@
+# Mergify's merge queue. It brings each pull request up to date with main,
+# runs the checks again, and merges it if they pass.
+#
+# This repo is public, so only pull requests from the people listed here queue
+# themselves. Anyone else's waits until someone with write access comments
+# `@mergifyio queue`, which is Mergify's default rule for that command.
+#
+# Keep a pull request as a draft to hold it back.
+
+# Needs Merge Protections switched on for this repo in the Mergify dashboard.
+merge_protections_settings:
+  auto_merge_conditions:
+    - "-draft"
+    - author = KaitlinMS
+
+# One at a time, tested on the pull request itself.
+merge_queue:
+  max_parallel_checks: 1
+
+queue_rules:
+  - name: default
+    batch_size: 1
+    merge_method: merge
+    queue_conditions:
+      - "-draft"
+      # The job's name in .github/workflows/ci.yml. Change both together.
+      - "check-success = Lint, types, tests and build"

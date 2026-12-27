@@ -3,10 +3,12 @@ import type {
   CareKind,
   Container,
   ContainerSummary,
+  Due,
   Location,
   Placement,
   Plant,
   PlantSummary,
+  ScheduleKind,
 } from '@potluck/shared'
 import type { Everything } from './api'
 
@@ -277,6 +279,23 @@ export function agoWords(day: string): string {
   if (days <= 0) return 'today'
   if (days === 1) return 'yesterday'
   return days < 14 ? `${days} days ago` : `on ${dayWords(day)}`
+}
+
+const jobWords = {
+  WATER: ['Water', 'Ready for water'],
+  FERTILIZE: ['Fertilize', 'Ready for fertilizer'],
+  CHANGE_WATER: ['Change the water', 'Ready for fresh water'],
+} satisfies Record<ScheduleKind, [string, string]>
+
+/** "Water in about 3 days", then "Ready for water". Never that it's late. */
+export function careStatus({ on, paused }: Extract<Due, { on: string }>, job: ScheduleKind) {
+  const days = Math.round((Date.parse(on) - Date.parse(today())) / (24 * 60 * 60 * 1000))
+  const [verb, ready] = jobWords[job]
+  if (paused && days > 0) return `Fertilizer is paused for winter, back around ${dayWords(on)}`
+  if (days < 0) return ready
+  if (days === 0) return `${verb} today`
+  if (days === 1) return `${verb} tomorrow`
+  return days < 14 ? `${verb} in about ${days} days` : `${verb} around ${dayWords(on)}`
 }
 
 /** The latest of each kind, newest first, as in "Watered 3 days ago". Custom care is only in the list. */

@@ -215,6 +215,9 @@ export function WateredToday(props: EntryProps & { onAgain: () => void }) {
       onSubmit={undo}
       onCancel={onCancel}
     >
+      {entry.kind === 'FLUSH' && (
+        <p>It was logged as flushing the soil, which counts as watering. Undoing removes that entry.</p>
+      )}
       <p>Tapped it by mistake? Undo it. If you've watered again, you can log that too.</p>
       <Button className="justify-self-start" onClick={onAgain}>
         Log another watering

@@ -8,12 +8,16 @@ import {
   moveInput,
   plantInput,
   plantPatch,
+  schedulePatch,
+  seasonSchema,
 } from '@potluck/shared'
 import { Router } from 'express'
 import type { Database } from '../lib/database.js'
 import { RequestError } from '../lib/errors.js'
 import { shortId } from '../lib/shortId.js'
 import { careOfPlant, containerCare, correctCare, lastWateringOf, logCare, removeCare, wateredOn } from './care.js'
+import { nextCare } from './next.js'
+import { readSeason, setSchedule, setSeason } from './schedule.js'
 import {
   addPlant,
   checkLocation,
@@ -41,7 +45,11 @@ export function plantRoutes(database: Database) {
   async function plantDetail(id: string) {
     const plant = await database.plant.findUnique({ where: { id }, include: plantInclude })
     if (!plant) throw new RequestError(404, "That plant doesn't exist.")
-    return toPlantDetail(plant, await careOfPlant(database, id, plant.placements))
+    const [care, next] = await Promise.all([
+      careOfPlant(database, id, plant.placements),
+      nextCare(database),
+    ])
+    return toPlantDetail(plant, care, next.get(id))
   }
 
   async function containerDetail(id: string) {
@@ -50,7 +58,8 @@ export function plantRoutes(database: Database) {
       include: containerDetailInclude,
     })
     if (!container) throw new RequestError(404, "That pot doesn't exist.")
-    return toContainerDetail(container, await containerCare(database, id))
+    const [care, next] = await Promise.all([containerCare(database, id), nextCare(database)])
+    return toContainerDetail(container, care, next.get(id))
   }
 
   router.get('/locations', async (_req, res) => {
@@ -70,11 +79,11 @@ export function plantRoutes(database: Database) {
   })
 
   router.get('/containers', async (_req, res) => {
-    const containers = await database.container.findMany({
-      orderBy: { createdAt: 'asc' },
-      include: containerInclude,
-    })
-    res.json(containers.map(toContainer))
+    const [containers, next] = await Promise.all([
+      database.container.findMany({ orderBy: { createdAt: 'asc' }, include: containerInclude }),
+      nextCare(database),
+    ])
+    res.json(containers.map((container) => toContainer(container, next.get(container.id))))
   })
 
   router.post('/containers', async (req, res) => {
@@ -103,17 +112,17 @@ export function plantRoutes(database: Database) {
   })
 
   router.get('/plants', async (_req, res) => {
-    const plants = await database.plant.findMany({
-      orderBy: { createdAt: 'asc' },
-      include: plantInclude,
-    })
+    const [plants, next] = await Promise.all([
+      database.plant.findMany({ orderBy: { createdAt: 'asc' }, include: plantInclude }),
+      nextCare(database),
+    ])
     // Few plants have no pot, so one small query each is fine.
     res.json(
       await Promise.all(
         plants.map(async (plant) => {
           const inPot = plant.placements.some((stay) => !stay.endedOn && stay.containerId)
           const care = inPot ? [] : await lastWateringOf(database, plant.id, plant.placements)
-          return toPlant(plant, care)
+          return toPlant(plant, care, next.get(plant.id))
         }),
       ),
     )
@@ -139,6 +148,12 @@ export function plantRoutes(database: Database) {
     res.json(await plantDetail(id))
   })
 
+  router.patch('/plants/:id/schedule', async (req, res) => {
+    const { id } = req.params
+    await setSchedule(database, id, schedulePatch.parse(req.body))
+    res.json(await plantDetail(id))
+  })
+
   router.post('/plants/:id/moves', async (req, res) => {
     const { id } = req.params
     await movePlant(database, id, moveInput.parse(req.body))
@@ -160,6 +175,14 @@ export function plantRoutes(database: Database) {
   router.delete('/plants/:id', async (req, res) => {
     await removePlant(database, req.params.id)
     res.json({ id: req.params.id })
+  })
+
+  router.get('/season', async (_req, res) => {
+    res.json(await readSeason(database))
+  })
+
+  router.put('/season', async (req, res) => {
+    res.json(await setSeason(database, seasonSchema.parse(req.body)))
   })
 
   router.get('/care/watered', async (req, res) => {

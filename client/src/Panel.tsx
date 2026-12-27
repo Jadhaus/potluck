@@ -12,6 +12,7 @@ import { CorrectCare, LogCare, RemoveCare, WateredToday, type Subject } from './
 import { PlantDetails, PotDetails } from './Details'
 import { AddPlant, CorrectStay, EditPlant, MovePlant, PotForm, type Saved } from './forms'
 import { LogRoom } from './LogRoom'
+import { ScheduleForm, SeasonForm } from './schedule'
 import { RemovePlant, RemovePot, RemoveStay } from './remove'
 import { Sheet } from './Sheet'
 import { Button, SheetActions } from './ui'
@@ -32,6 +33,8 @@ export type Panel =
   | { show: 'edit-pot'; pot: Container }
   | { show: 'remove-pot'; pot: Container; detail: ContainerDetail }
   | { show: 'log-room' }
+  | { show: 'schedule'; plant: Plant; back: Panel }
+  | { show: 'season'; back?: Panel }
   | { show: 'log-care'; of: Subject }
   | { show: 'watered' | 'correct-care' | 'remove-care'; of: Subject; entry: CareEntry }
 
@@ -132,6 +135,8 @@ export function OpenPanel(props: {
           name={names.plants.get(plant.id) ?? plantName(plant)}
           plant={plant}
           everything={everything}
+          onSchedule={(plant) => go({ show: 'schedule', plant, back: panel })}
+          onSeason={() => go({ show: 'season', back: panel })}
           onMove={() => go({ show: 'move', plant })}
           onLogCare={() => go({ show: 'log-care', of: { plant } })}
           onCorrectCare={(entry) => go({ show: 'correct-care', of: { plant }, entry })}
@@ -172,6 +177,8 @@ export function OpenPanel(props: {
           name={names.pots.get(pot.id) ?? 'Pot'}
           pot={pot}
           everything={everything}
+          onSchedule={(plant) => go({ show: 'schedule', plant, back: panel })}
+          onSeason={() => go({ show: 'season', back: panel })}
           onAddPlant={() => go({ show: 'add-plant', potId: pot.id, back: panel })}
           onLogCare={() => go({ show: 'log-care', of: { pot } })}
           onCorrectCare={(entry) => go({ show: 'correct-care', of: { pot }, entry })}
@@ -185,6 +192,19 @@ export function OpenPanel(props: {
       return <PotForm {...changing} pot={panel.pot} />
     case 'remove-pot':
       return <RemovePot {...changing} pot={panel.pot} detail={panel.detail} />
+    case 'schedule':
+      return (
+        <ScheduleForm
+          {...adding}
+          plant={panel.plant}
+          onNeedsSeason={(saved) => onDone(saved, () => ({ show: 'season' }))}
+          onCancel={() => go(panel.back)}
+        />
+      )
+    case 'season': {
+      const { back } = panel
+      return <SeasonForm {...adding} onCancel={back ? () => go(back) : onClose} />
+    }
     case 'log-room':
       return <LogRoom {...adding} />
     case 'log-care': {

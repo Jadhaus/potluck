@@ -1,8 +1,8 @@
-import type { CareEntry, Container, Plant } from '@potluck/shared'
+import type { CareEntry, Container, Due, NextCare, Plant, ScheduleNumbers } from '@potluck/shared'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
-import { today } from './words'
+import { dayWords, today } from './words'
 
 const summary = { type: 'POT', material: null, diameterMm: null, location: null } as const
 const pot = (id: string, name: string, plants: Container['plants'] = []): Container => ({
@@ -15,6 +15,7 @@ const pot = (id: string, name: string, plants: Container['plants'] = []): Contai
   hasMossPole: false,
   plants,
   lastWatering: null,
+  next: null,
 })
 const plant = (id: string, nickname: string, inside: Container | null): Plant => ({
   id,
@@ -29,6 +30,8 @@ const plant = (id: string, nickname: string, inside: Container | null): Plant =>
     endedOn: null,
   },
   lastWatering: null,
+  schedule: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
+  next: null,
 })
 
 let data: Record<string, unknown>
@@ -36,7 +39,7 @@ let posts: { path: string; body: unknown; method?: string }[]
 let refuse: { error: string; field?: string } | undefined
 
 beforeEach(() => {
-  data = { '/api/locations': [], '/api/containers': [], '/api/plants': [] }
+  data = { '/api/locations': [], '/api/containers': [], '/api/plants': [], '/api/season': null }
   posts = []
   refuse = undefined
   vi.stubGlobal(
@@ -899,5 +902,104 @@ describe('a whole room', () => {
     data['/api/plants'] = [plant('5', 'Stray', null)]
     await openRoom()
     expect(box('Stray')).toBeChecked()
+  })
+})
+
+describe('due dates', () => {
+  const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
+  const inDays = (days: number) => {
+    const date = new Date(`${today()}T00:00:00Z`)
+    date.setUTCDate(date.getUTCDate() + days)
+    return date.toISOString().slice(0, 10)
+  }
+  const every = (days: number, more: Partial<ScheduleNumbers> = {}): ScheduleNumbers => ({
+    days,
+    winterDays: null,
+    pausesInWinter: false,
+    ...more,
+  })
+  const due = (days: number, more: Partial<Extract<Due, { on: string }>> = {}): Due => ({
+    on: inDays(days),
+    last: inDays(days - 7),
+    plantId: '1',
+    numbers: every(7),
+    season: 'ALL_YEAR',
+    paused: false,
+    ...more,
+  })
+  const none: Due = { on: null, why: 'NO_NUMBER' }
+  const schedule = { WATER: null, FERTILIZE: null, CHANGE_WATER: null }
+
+  /** Ivy and Fern share a pot. The cutting is in water. */
+  function show(next: NextCare, ivy = schedule as Plant['schedule'], fern = schedule as Plant['schedule']) {
+    const long = { ...pot('a', 'Long pot'), next }
+    data['/api/containers'] = [long]
+    data['/api/containers/a'] = { ...long, history: [], care: [] }
+    data['/api/plants'] = [
+      { ...plant('1', 'Ivy', long), schedule: ivy, next },
+      { ...plant('2', 'Fern', long), schedule: fern, next },
+      { ...plant('3', 'Cutting', null), next: { water: due(-2), fertilizer: null } },
+    ]
+    data['saved'] = { ...plant('1', 'Ivy', long), schedule: ivy, history: [], care: [] }
+    render(<App />)
+  }
+  const details = async (name = 'Long pot') => {
+    fireEvent.click(await screen.findByRole('button', { name: `Details of ${name}` }))
+    return within(await screen.findByRole('dialog'))
+  }
+
+  it('says when each pot is next due, without calling it late', async () => {
+    show({ water: due(3), fertilizer: none })
+    expect(await screen.findByText('Water in about 3 days')).toBeInTheDocument()
+    expect(screen.getByText('Ready for fresh water')).toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent(/late|overdue/i)
+  })
+
+  it('explains the date, whose it is, and warns when plants need different care', async () => {
+    const numbers = every(7, { winterDays: 14 })
+    show(
+      { water: due(4, { last: inDays(-7), numbers, season: 'BETWEEN' }), fertilizer: due(90, { paused: true }) },
+      { ...schedule, WATER: numbers },
+      { ...schedule, WATER: every(21) },
+    )
+    expect(await screen.findByText(/need different watering/)).toBeInTheDocument()
+    const sheet = await details()
+    expect(
+      await sheet.findByText(
+        `11 days after ${dayWords(inDays(-7))}: between 7 in the growing season and 14 in winter. This is for Ivy, which needs it first.`,
+      ),
+    ).toBeInTheDocument()
+    expect(sheet.getByText(/Fertilizer is paused for winter, back around/)).toBeInTheDocument()
+    expect(sheet.getByText('These plants need different care')).toBeInTheDocument()
+    expect(sheet.getByText('Water every 7 days, every 14 days in winter.')).toBeInTheDocument()
+    expect(sheet.getByRole('button', { name: "Set when it's winter" })).toBeInTheDocument()
+  })
+
+  it('saves a schedule, then asks about winter once it matters', async () => {
+    show({ water: none, fertilizer: none })
+    expect(await screen.findByText('No date yet')).toBeInTheDocument()
+    await details()
+    fireEvent.click(await screen.findByRole('button', { name: 'Set schedule for Ivy' }))
+    fireEvent.change(screen.getByLabelText(/^Days between waterings/), { target: { value: '7' } })
+    fireEvent.change(screen.getByLabelText('Watering in winter'), { target: { value: 'DIFFERENT' } })
+    fireEvent.change(screen.getByLabelText('Days between waterings in winter'), { target: { value: '14' } })
+    const WATER = every(7, { winterDays: 14 })
+    data['saved'] = { ...(data['saved'] as object), schedule: { ...schedule, WATER } }
+    click('Save schedule')
+    await screen.findByRole('heading', { name: 'When is it winter?' })
+    expect(posts).toEqual([
+      { method: 'PATCH', path: '/api/plants/1/schedule', body: { WATER, FERTILIZE: null } },
+    ])
+
+    fireEvent.change(screen.getByLabelText('Latitude, in whole degrees'), { target: { value: '34' } })
+    fireEvent.change(screen.getByLabelText('North or south of the equator'), { target: { value: 'S' } })
+    data['saved'] = { kind: 'DAY_LENGTH', latitude: -34 }
+    click('Save setting')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(posts[1]).toEqual({
+      method: 'PUT',
+      path: '/api/season',
+      body: { kind: 'DAY_LENGTH', latitude: -34 },
+    })
   })
 })

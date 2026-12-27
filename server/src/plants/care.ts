@@ -4,7 +4,7 @@ import type { Database } from '../lib/database.js'
 import { RequestError } from '../lib/errors.js'
 import { shortId } from '../lib/shortId.js'
 import { checkNotFuture } from './moves.js'
-import { careInclude, careNewestFirst, fromDay } from './serialize.js'
+import { careInclude, careNewestFirst, fromDay, isWatering } from './serialize.js'
 
 const isPotCare = (kind: CareKind) => (potCare as readonly CareKind[]).includes(kind)
 
@@ -36,7 +36,7 @@ export const careOfPlant = (database: Database, plantId: string, stays: Placemen
 
 export const lastWateringOf = (database: Database, plantId: string, stays: Placement[]) =>
   database.careEntry.findMany({
-    where: { kind: 'WATER', ...caredFor(plantId, stays) },
+    where: { ...isWatering, ...caredFor(plantId, stays) },
     orderBy: careNewestFirst,
     take: 1,
     include: careInclude,
@@ -73,7 +73,7 @@ function checkDetails(
 /** The ids of the pots and plants watered on a day. */
 export async function wateredOn(database: Database, on: string): Promise<string[]> {
   const entries = await database.careEntry.findMany({
-    where: { kind: 'WATER', doneOn: fromDay(on) },
+    where: { ...isWatering, doneOn: fromDay(on) },
     select: { containerId: true, plantId: true },
   })
   return [...new Set(entries.flatMap((entry) => entry.containerId ?? entry.plantId ?? []))]

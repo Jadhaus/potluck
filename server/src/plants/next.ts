@@ -1,0 +1,121 @@
+import { wateringKinds, type Due, type NextCare, type ScheduleNumbers } from '@potluck/shared'
+import type { Database } from '../lib/database.js'
+import { earliest, nextDue } from './due.js'
+import { readSeason } from './schedule.js'
+import { toDay, toSchedule } from './serialize.js'
+
+type Job = 'water' | 'fertilizer'
+/** The latest day each job was done, by pot or plant id. */
+type Latest = Map<string, Partial<Record<Job, string>>>
+
+const later = (a: string | undefined, b: string | undefined) => (a && b ? (a > b ? a : b) : (a ?? b))
+
+function collect(rows: { id: string; kind: string; last: string }[]): Latest {
+  const latest: Latest = new Map()
+  for (const { id, kind, last } of rows) {
+    const job = wateringKinds.some((watering) => watering === kind) ? 'water' : 'fertilizer'
+    const known = latest.get(id) ?? {}
+    latest.set(id, { ...known, [job]: later(known[job], last) })
+  }
+  return latest
+}
+
+const latestOfPots = async (database: Database) =>
+  collect(
+    await database.$queryRaw`
+      SELECT "containerId" AS "id", "kind"::text, max("doneOn")::text AS "last"
+      FROM "CareEntry"
+      WHERE "containerId" IS NOT NULL AND "kind" IN ('WATER', 'FLUSH', 'FERTILIZE')
+      GROUP BY 1, 2`,
+  )
+
+/** A plant's own care, and its pots' while it was in them, as in careOfPlant. */
+const latestOfPlants = async (database: Database) =>
+  collect(
+    await database.$queryRaw`
+      SELECT "id", "kind"::text, max("doneOn")::text AS "last"
+      FROM (
+        SELECT "plantId" AS "id", "kind", "doneOn" FROM "CareEntry" WHERE "plantId" IS NOT NULL
+        UNION ALL
+        SELECT stay."plantId", care."kind", care."doneOn"
+        FROM "Placement" stay
+        JOIN "CareEntry" care ON care."containerId" = stay."containerId"
+          AND care."doneOn" >= stay."startedOn"
+          AND (stay."endedOn" IS NULL OR care."doneOn" <= stay."endedOn")
+      ) AS "done"
+      WHERE "kind" IN ('WATER', 'FLUSH', 'FERTILIZE')
+      GROUP BY 1, 2`,
+  )
+
+const noDate = (why: 'OUTDOORS' | 'NO_NUMBER' | 'NEVER_DONE'): Due => ({ on: null, why })
+const outdoors: NextCare = { water: noDate('OUTDOORS'), fertilizer: noDate('OUTDOORS') }
+
+/**
+ * What every pot with a plant in it, and every plant, needs next, by id. A potted plant gets its
+ * pot's. Worked out each time and never saved, so correcting the past corrects the dates.
+ */
+export async function nextCare(database: Database): Promise<Map<string, NextCare>> {
+  const [season, plants, ofPots, ofPlants] = await Promise.all([
+    readSeason(database),
+    database.plant.findMany({
+      orderBy: { createdAt: 'asc' },
+      include: {
+        schedules: true,
+        placements: {
+          where: { endedOn: null },
+          include: { location: true, container: { include: { location: true } } },
+        },
+      },
+    }),
+    latestOfPots(database),
+    latestOfPlants(database),
+  ])
+  const today = toDay(new Date())
+
+  function due(plantId: string, numbers: ScheduleNumbers | null, last: string | undefined): Due {
+    if (!numbers) return noDate('NO_NUMBER')
+    if (!last) return noDate('NEVER_DONE')
+    const next = nextDue(last, numbers, season, today)
+    return next.on === null ? next : { ...next, plantId }
+  }
+
+  const next = new Map<string, NextCare>()
+  const inPots = new Map<string, { plantId: string; water: Due; fertilizer: Due }[]>()
+  for (const { id, schedules, placements } of plants) {
+    const [stay] = placements
+    if (!stay) continue
+    const numbers = toSchedule(schedules)
+    const own = ofPlants.get(id)
+    const { container } = stay
+
+    // Rain, sun and wind matter more than any number, and Potluck can't see them yet (#34).
+    if (stay.kind === 'GROUND' || (container ?? stay).location?.environment === 'OUTDOOR') {
+      next.set(id, outdoors)
+      if (container) next.set(container.id, outdoors)
+    } else if (container) {
+      // A plant that just moved in brings its own last watering with it.
+      const pot = ofPots.get(container.id)
+      const together = inPots.get(container.id) ?? []
+      together.push({
+        plantId: id,
+        water: due(id, numbers.WATER, later(own?.water, pot?.water)),
+        fertilizer: due(id, numbers.FERTILIZE, later(own?.fertilizer, pot?.fertilizer)),
+      })
+      inPots.set(container.id, together)
+    } else {
+      // It went into fresh water on its first day there.
+      const last = later(own?.water, toDay(stay.startedOn))
+      next.set(id, { water: due(id, numbers.CHANGE_WATER, last), fertilizer: null })
+    }
+  }
+
+  for (const [potId, together] of inPots) {
+    const first = {
+      water: earliest(together.map(({ water }) => water)),
+      fertilizer: earliest(together.map(({ fertilizer }) => fertilizer)),
+    }
+    next.set(potId, first)
+    for (const { plantId } of together) next.set(plantId, first)
+  }
+  return next
+}

@@ -278,7 +278,12 @@ describe('care', () => {
   const onPot = (pot: { id: string }) => ({ kind: 'CONTAINER', containerId: pot.id })
   const onPlant = (plant: { id: string }) => ({ kind: 'PLANT', plantId: plant.id })
   const log = (to: object, kinds: string[], on: string, more = {}, status = 201, field?: string) =>
-    post<CareEntry[]>('/care', { to, kinds, on, ...more }, status, field)
+    post<CareEntry[]>(
+      '/care',
+      { to: Array.isArray(to) ? to : [to], kinds, on, ...more },
+      status,
+      field,
+    )
   const careOf = async (path: string) =>
     (await get<PlantDetail>(path)).care.map((entry) => [entry.kind, entry.on])
 
@@ -378,6 +383,42 @@ describe('care', () => {
     await patch(custom.id, { amountMl: 5 }).expect(400)
     await patch(custom.id, { on: '2999-01-01' }).expect(400)
     await patch('nope', { on: '2026-02-01' }).expect(404)
+  })
+
+  it('knows what was watered on an earlier day', async () => {
+    const [a, b] = [await addPot({ name: 'A' }), await addPot({ name: 'B' })]
+    const cutting = await addPlant('Cutting', water)
+    await log([onPot(a), onPlant(cutting)], ['WATER'], '2026-02-01')
+    await log(onPot(a), ['WATER'], '2026-02-01')
+    await log(onPot(b), ['FERTILIZE'], '2026-02-01')
+    await log([onPot(a), onPot(b)], ['WATER'], '2026-02-10')
+    const on = (day: string) => get<string[]>(`/care/watered?on=${day}`)
+    expect((await on('2026-02-01')).sort()).toEqual([a.id, cutting.id].sort())
+    expect(await on('2026-02-02')).toEqual([])
+    await api.get('/api/care/watered?on=soon').expect(400)
+  })
+
+  it('logs a whole room at once, or none of it', async () => {
+    const [a, b] = [await addPot({ name: 'A' }), await addPot({ name: 'B' })]
+    const cutting = await addPlant('Cutting', water)
+    const ivy = await addPlant('Ivy', inPot(a))
+    const room = [onPot(a), onPot(b), onPlant(cutting)]
+    const saved = await log(room, ['WATER', 'FERTILIZE'], '2026-02-01')
+    expect(saved).toHaveLength(6)
+    expect(await careOf(`/containers/${b.id}`)).toHaveLength(2)
+    expect(await careOf(`/plants/${cutting.id}`)).toHaveLength(2)
+
+    // One that doesn't fit stops all of it, and is named.
+    const all = [...room, onPlant(ivy)]
+    const res = await api
+      .post('/api/care')
+      .send({ to: all, kinds: ['WATER'], on: '2026-02-02' })
+      .expect(409)
+    expect(res.body.error).toContain('Ivy was in a pot')
+    await log([...room, onPot({ id: 'nope' })], ['WATER'], '2026-02-02', {}, 404)
+    await log([onPot(a), onPot(a)], ['WATER'], '2026-02-02', {}, 400)
+    await log([], ['WATER'], '2026-02-02', {}, 400)
+    expect(await database.careEntry.count()).toBe(6)
   })
 
   it('puts care where it belongs', async () => {

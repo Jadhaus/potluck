@@ -278,6 +278,9 @@ A sheet rises from the bottom on a phone and sits in the middle on a wider scree
   If it didn't save, that's said right under the link.
 - **Everything else** is **Log care** in Details: tick what was done, then save. The day
   starts as today; the amount and notes fold under More details.
+- **A whole room** starts with everything ticked, so people untick what they skipped.
+  Anything already watered that day starts unticked, and the form says why. The button
+  counts what will be saved. It saves all of it or none.
 - Offer only what fits. Water, fertilizer and soil belong to the pot, so a potted plant's
   form links to its pot's.
 - Say when it was last done, never that it's late.

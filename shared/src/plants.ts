@@ -86,13 +86,22 @@ const careFields = {
   customName: text(100).nullable(),
   notes: text(1000).nullable(),
 }
+export const careDay = z.object({ on: day })
 export const carePatch = z.strictObject(careFields).partial()
-/** Saves one entry for each kind. */
+const careTarget = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('CONTAINER'), containerId: id }),
+  z.strictObject({ kind: z.literal('PLANT'), plantId: id }),
+])
+/** Saves one entry for each kind on each pot or plant, or nothing at all. */
 export const careInput = carePatch.required({ on: true }).extend({
-  to: z.discriminatedUnion('kind', [
-    z.strictObject({ kind: z.literal('CONTAINER'), containerId: id }),
-    z.strictObject({ kind: z.literal('PLANT'), plantId: id }),
-  ]),
+  to: z
+    .array(careTarget)
+    .min(1)
+    .max(500)
+    .refine(
+      (to) => new Set(to.map((t) => ('plantId' in t ? t.plantId : t.containerId))).size === to.length,
+      'Pick each pot or plant once.',
+    ),
   kinds: z
     .array(z.enum(careKinds))
     .min(1)

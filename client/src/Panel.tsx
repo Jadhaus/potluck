@@ -11,6 +11,7 @@ import type { Everything } from './api'
 import { CorrectCare, LogCare, RemoveCare, WateredToday, type Subject } from './care'
 import { PlantDetails, PotDetails } from './Details'
 import { AddPlant, CorrectStay, EditPlant, MovePlant, PotForm, type Saved } from './forms'
+import { LogRoom } from './LogRoom'
 import { RemovePlant, RemovePot, RemoveStay } from './remove'
 import { Sheet } from './Sheet'
 import { Button, SheetActions } from './ui'
@@ -30,6 +31,7 @@ export type Panel =
   | { show: 'pot'; pot: Container }
   | { show: 'edit-pot'; pot: Container }
   | { show: 'remove-pot'; pot: Container; detail: ContainerDetail }
+  | { show: 'log-room' }
   | { show: 'log-care'; of: Subject }
   | { show: 'watered' | 'correct-care' | 'remove-care'; of: Subject; entry: CareEntry }
 
@@ -183,6 +185,8 @@ export function OpenPanel(props: {
       return <PotForm {...changing} pot={panel.pot} />
     case 'remove-pot':
       return <RemovePot {...changing} pot={panel.pot} detail={panel.detail} />
+    case 'log-room':
+      return <LogRoom {...adding} />
     case 'log-care': {
       const { of } = panel
       const potId = 'plant' in of && of.plant.placement?.container?.id

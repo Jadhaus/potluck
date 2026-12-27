@@ -1,5 +1,5 @@
 import { potCare, type CareInput, type CareKind, type CarePatch } from '@potluck/shared'
-import type { Placement, Prisma } from '../generated/prisma/client.js'
+import type { Placement, Plant, Prisma } from '../generated/prisma/client.js'
 import type { Database } from '../lib/database.js'
 import { RequestError } from '../lib/errors.js'
 import { shortId } from '../lib/shortId.js'
@@ -43,16 +43,18 @@ export const lastWateringOf = (database: Database, plantId: string, stays: Place
   })
 
 /** Refuses watering one plant that shares, or has, a pot: that belongs on the pot. */
-async function checkPotless(tx: Prisma.TransactionClient, plantId: string, on: Date) {
+async function checkPotless(tx: Prisma.TransactionClient, plant: Plant, on: Date) {
   const stays = await tx.placement.findMany({
-    where: { plantId },
+    where: { plantId: plant.id },
     orderBy: [{ startedOn: 'asc' }, { createdAt: 'asc' }],
   })
   const then = stays.filter((stay) => stay.startedOn <= on && (!stay.endedOn || stay.endedOn >= on))
   // Before it was added, the best guess is where it started.
   const places = then.length > 0 ? then : stays.slice(0, 1)
   if (places.every((stay) => stay.containerId)) {
-    throw new RequestError(409, 'The plant was in a pot that day. Log this on the pot instead.', 'on')
+    // Named, because it may be one of a whole room.
+    const name = plant.nickname ?? plant.species ?? 'That plant'
+    throw new RequestError(409, `${name} was in a pot that day. Log this on the pot instead.`, 'on')
   }
 }
 
@@ -68,47 +70,69 @@ function checkDetails(
   }
 }
 
-/** Saves one entry for each kind, and returns them. */
+/** The ids of the pots and plants watered on a day. */
+export async function wateredOn(database: Database, on: string): Promise<string[]> {
+  const entries = await database.careEntry.findMany({
+    where: { kind: 'WATER', doneOn: fromDay(on) },
+    select: { containerId: true, plantId: true },
+  })
+  return [...new Set(entries.flatMap((entry) => entry.containerId ?? entry.plantId ?? []))]
+}
+
+/** Finds what was cared for, and refuses care that doesn't belong on it. */
+async function checkTarget(
+  tx: Prisma.TransactionClient,
+  to: CareInput['to'][number],
+  kinds: CareKind[],
+  doneOn: Date,
+) {
+  if (to.kind === 'CONTAINER') {
+    if (!(await tx.container.findUnique({ where: { id: to.containerId } }))) {
+      throw new RequestError(404, "That pot doesn't exist.")
+    }
+    if (!kinds.every((kind) => kind === 'CUSTOM' || isPotCare(kind))) {
+      throw new RequestError(400, 'That care is for one plant, not a whole pot.', 'kinds')
+    }
+    return { containerId: to.containerId }
+  }
+  const plant = await tx.plant.findUnique({ where: { id: to.plantId } })
+  if (!plant) throw new RequestError(404, "That plant doesn't exist.")
+  if (kinds.some(isPotCare)) await checkPotless(tx, plant, doneOn)
+  return { plantId: plant.id }
+}
+
+/** Saves one entry for each kind on each target, and returns them. Saves all or nothing. */
 export function logCare(database: Database, input: CareInput) {
   const { to, kinds, on, amountMl, customName, notes } = input
   checkNotFuture(on)
   checkDetails(kinds, input)
   const doneOn = fromDay(on)
   return database.$transaction(async (tx) => {
-    if (to.kind === 'CONTAINER') {
-      if (!(await tx.container.findUnique({ where: { id: to.containerId } }))) {
-        throw new RequestError(404, "That pot doesn't exist.")
+    const data: Prisma.CareEntryCreateManyInput[] = []
+    for (const one of to) {
+      const target = await checkTarget(tx, one, kinds, doneOn)
+      for (const kind of kinds) {
+        data.push({
+          id: shortId(),
+          kind,
+          ...target,
+          doneOn,
+          amountMl: kind === 'WATER' ? amountMl : null,
+          customName: kind === 'CUSTOM' ? customName : null,
+          notes,
+        })
       }
-      if (!kinds.every((kind) => kind === 'CUSTOM' || isPotCare(kind))) {
-        throw new RequestError(400, 'That care is for one plant, not a whole pot.', 'kinds')
-      }
-    } else {
-      if (!(await tx.plant.findUnique({ where: { id: to.plantId } }))) {
-        throw new RequestError(404, "That plant doesn't exist.")
-      }
-      if (kinds.some(isPotCare)) await checkPotless(tx, to.plantId, doneOn)
     }
-    const saved = await tx.careEntry.createManyAndReturn({
-      data: kinds.map((kind) => ({
-        id: shortId(),
-        kind,
-        containerId: to.kind === 'CONTAINER' ? to.containerId : null,
-        plantId: to.kind === 'PLANT' ? to.plantId : null,
-        doneOn,
-        amountMl: kind === 'WATER' ? amountMl : null,
-        customName: kind === 'CUSTOM' ? customName : null,
-        notes,
-      })),
-    })
+    await tx.careEntry.createMany({ data })
     return tx.careEntry.findMany({
-      where: { id: { in: saved.map(({ id }) => id) } },
+      where: { id: { in: data.map(({ id }) => id) } },
       include: careInclude,
     })
   })
 }
 
 async function findEntry(tx: Prisma.TransactionClient, id: string) {
-  const entry = await tx.careEntry.findUnique({ where: { id } })
+  const entry = await tx.careEntry.findUnique({ where: { id }, include: { plant: true } })
   if (!entry) throw new RequestError(404, "That care entry doesn't exist.")
   return entry
 }
@@ -120,8 +144,8 @@ export function correctCare(database: Database, id: string, { on, ...patch }: Ca
     checkDetails([entry.kind], { ...entry, ...patch })
     // Only a new day: correcting a move may have put it in a pot on the old one.
     const newDay = on && fromDay(on).getTime() !== entry.doneOn.getTime()
-    if (newDay && entry.plantId && isPotCare(entry.kind)) {
-      await checkPotless(tx, entry.plantId, fromDay(on))
+    if (newDay && entry.plant && isPotCare(entry.kind)) {
+      await checkPotless(tx, entry.plant, fromDay(on))
     }
     return tx.careEntry.update({
       where: { id },

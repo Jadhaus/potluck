@@ -1,5 +1,5 @@
 import type { Container, Destination, Location, Placement, Plant } from '@potluck/shared'
-import { useState } from 'react'
+import { useState, type ComponentProps } from 'react'
 import { api, ApiError, type Everything } from './api'
 import { Button, Checkbox, Form, MoreDetails, SelectField, TextField } from './ui'
 import {
@@ -267,7 +267,13 @@ function useDestinationPicker(
   return { fields, resolve }
 }
 
-export const DayField = (props: { label: string; start?: string; min?: string; max?: string | null }) => (
+export const DayField = (props: {
+  label: string
+  start?: string
+  min?: string
+  max?: string | null
+  onChange?: ComponentProps<'input'>['onChange']
+}) => (
   <TextField
     label={props.label}
     name="on"
@@ -276,6 +282,7 @@ export const DayField = (props: { label: string; start?: string; min?: string; m
     defaultValue={props.start ?? today()}
     min={props.min}
     max={props.max ?? today()}
+    onChange={props.onChange}
   />
 )
 

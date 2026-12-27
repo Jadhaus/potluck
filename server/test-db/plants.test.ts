@@ -539,6 +539,55 @@ describe('due dates', () => {
     expect(ground).toMatchObject({ water: { why: 'OUTDOORS' } })
   })
 
+  it('follows the care guide until someone sets their own number or wants no date', async () => {
+    const pot = await addPot()
+    const ivy = await post<PlantDetail>('/plants', {
+      species: 'Epipremnum aureum',
+      guide: 'golden-pothos',
+      to: inPot(pot),
+      on: day(30),
+    })
+    await api.put('/api/season').send({ kind: 'WINTER' }).expect(200)
+    const detail = () => get<PlantDetail>(`/plants/${ivy.id}`)
+    expect(ivy).toMatchObject({
+      guide: 'golden-pothos',
+      schedule: { WATER: every(10, { winterDays: 14 }), FERTILIZE: every(60, { pausesInWinter: true }) },
+      follows: { WATER: 'GUIDE', FERTILIZE: 'GUIDE', CHANGE_WATER: null },
+      next: { water: { why: 'NEVER_DONE' } },
+    })
+    await log(pot, ['WATER'], day(4))
+    expect(await next(pot)).toMatchObject({ water: { on: day(-10), winterNow: true } })
+    // The guide's numbers aren't saved on the plant, so a better guide reaches it.
+    expect(await database.schedule.count()).toBe(0)
+
+    await set(ivy, { WATER: every(5), FERTILIZE: 'OFF' })
+    expect(await detail()).toMatchObject({
+      schedule: { WATER: every(5), FERTILIZE: null },
+      follows: { WATER: 'OWN', FERTILIZE: 'OFF' },
+      next: { water: { on: day(-1) }, fertilizer: { why: 'NOT_WANTED' } },
+    })
+    // Someone who wants no date isn't listed as missing one.
+    const fern = await addPlant('Fern', inPot(pot))
+    await set(fern, { WATER: 'OFF' })
+    expect(await next(pot)).toMatchObject({ water: { uncounted: [] } })
+
+    await set(ivy, { WATER: null })
+    expect((await detail()).follows).toMatchObject({ WATER: 'GUIDE', FERTILIZE: 'OFF' })
+    await api.patch(`/api/plants/${ivy.id}`).send({ guide: null }).expect(200)
+    expect(await detail()).toMatchObject({ guide: null, schedule: { WATER: null } })
+    await api.patch(`/api/plants/${ivy.id}`).send({ guide: 'nope' }).expect(400)
+    await set(ivy, { CHANGE_WATER: 'OFF' }, 400)
+  })
+
+  it('treats a guide entry it does not know as none', async () => {
+    const ivy = await addPlant('Ivy', inPot(await addPot()))
+    await database.plant.update({ where: { id: ivy.id }, data: { guide: 'from-the-future' } })
+    expect(await get<PlantDetail>(`/plants/${ivy.id}`)).toMatchObject({
+      guide: null,
+      schedule: { WATER: null },
+    })
+  })
+
   it('asks about winter only when it matters, and changes only what was sent', async () => {
     const pot = await addPot()
     const ivy = await addPlant('Ivy', inPot(pot))
@@ -612,6 +661,10 @@ describe('the database itself refuses', () => {
     await expect(add({ winterDays: 400 })).rejects.toThrow()
     await expect(add({ pausesInWinter: true })).rejects.toThrow()
     await expect(add({ kind: 'CHANGE_WATER', winterDays: 9 })).rejects.toThrow()
+    await expect(add({ kind: 'CHANGE_WATER', days: null })).rejects.toThrow()
+    await expect(add({ days: null, winterDays: 9 })).rejects.toThrow()
+    await expect(add({ kind: 'FERTILIZE', days: null, pausesInWinter: true })).rejects.toThrow()
+    await expect(add({ kind: 'FERTILIZE', days: null })).resolves.toBeTruthy()
     await expect(add({})).resolves.toBeTruthy()
     const home = (data: object) => database.home.create({ data: { season: 'WINTER', ...data } })
     await expect(home({ id: 2 })).rejects.toThrow()

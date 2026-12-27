@@ -1,6 +1,7 @@
 import type { Container, Destination, Location, Placement, Plant } from '@potluck/shared'
 import { useState, type ComponentProps } from 'react'
 import { api, ApiError, type Everything } from './api'
+import { GuidePicker, NameFields, readGuide } from './guide'
 import { Button, Checkbox, Form, MoreDetails, SelectField, TextField } from './ui'
 import {
   describeContainer,
@@ -29,6 +30,9 @@ export interface Saved {
   message: string
   removed?: boolean
 }
+
+/** After giving a plant a guide, there may still be things to ask before it has a date. */
+type OnGuided = (saved: Saved) => Promise<void>
 
 export interface FormProps {
   everything: Everything
@@ -286,26 +290,6 @@ export const DayField = (props: {
   />
 )
 
-const NameFields = ({ plant }: { plant?: Plant }) => (
-  <>
-    <p>Fill in a nickname, a species or both.</p>
-    <TextField
-      label="Nickname"
-      name="nickname"
-      optional={false}
-      maxLength={100}
-      defaultValue={plant?.nickname ?? ''}
-    />
-    <TextField
-      label="Species"
-      name="species"
-      optional={false}
-      maxLength={200}
-      defaultValue={plant?.species ?? ''}
-    />
-  </>
-)
-
 const arrived = (plant: Plant, how: 'added' | 'moved', before: Everything) =>
   `${[plantName(plant), how, plant.placement && towards(plant.placement, before)].filter(Boolean).join(' ')}.`
 
@@ -316,6 +300,7 @@ export function AddPlant({ potId, everything, onDone, onCancel }: FormProps & { 
     const plant = await api.addPlant({
       nickname: read(data, 'nickname'),
       species: read(data, 'species'),
+      guide: readGuide(data),
       to: await destination.resolve(data),
       on: read(data, 'on') ?? '',
     })
@@ -357,13 +342,18 @@ export function MovePlant({ plant, everything, onDone, onCancel }: FormProps & {
   )
 }
 
-export function EditPlant({ plant, everything, onDone, onCancel }: FormProps & { plant: Plant }) {
+export function EditPlant(props: FormProps & { plant: Plant; onGuided: OnGuided }) {
+  const { plant, everything, onDone, onCancel, onGuided } = props
+
   async function save(data: FormData) {
+    const guide = readGuide(data)
     const saved = await api.editPlant(plant.id, {
       nickname: read(data, 'nickname'),
       species: read(data, 'species'),
+      ...(guide !== plant.guide && { guide }),
     })
-    await onDone({ id: saved.id, message: `${plantName(saved)} updated.` })
+    const result = { id: saved.id, message: `${plantName(saved)} updated.` }
+    await (guide && guide !== plant.guide ? onGuided(result) : onDone(result))
   }
 
   return (
@@ -374,6 +364,55 @@ export function EditPlant({ plant, everything, onDone, onCancel }: FormProps & {
       onCancel={onCancel}
     >
       <NameFields plant={plant} />
+    </Form>
+  )
+}
+
+/** Gives a plant the numbers it's missing. */
+export function UseGuide(props: FormProps & { plant: Plant; onGuided: OnGuided }) {
+  const { plant, everything, onCancel, onGuided } = props
+  const name = nameAll(everything).plants.get(plant.id) ?? plantName(plant)
+
+  async function save(data: FormData) {
+    await api.editPlant(plant.id, { guide: readGuide(data) })
+    await onGuided({ id: plant.id, message: `${name} now follows the care guide.` })
+  }
+
+  return (
+    <Form title={`Care guide for ${name}`} submit="Use this guide" onSubmit={save} onCancel={onCancel}>
+      <GuidePicker plant={plant} />
+    </Form>
+  )
+}
+
+/** Without this there's nothing to count from, so a new plant would have no date. */
+export function LastWatered(props: FormProps & { plant: Plant; saved: Saved }) {
+  const { plant, everything, onDone, onCancel, saved } = props
+  const potId = plant.placement?.container?.id
+  async function save(data: FormData) {
+    await api.logCare({
+      to: [potId ? { kind: 'CONTAINER', containerId: potId } : { kind: 'PLANT', plantId: plant.id }],
+      kinds: ['WATER'],
+      on: read(data, 'on') ?? '',
+    })
+    await onDone(saved)
+  }
+
+  return (
+    <Form
+      title="When was it last watered?"
+      submit="Save day"
+      cancel="Skip"
+      onSubmit={save}
+      onCancel={onCancel}
+    >
+      <p className="wrap-anywhere">{saved.message}</p>
+      <p className="text-muted">
+        Potluck counts from this day. A rough one is fine.
+        {potId && plantsIn(potId, everything.plants).length > 1 && ' It counts for the whole pot.'}
+      </p>
+      {/* Empty, because saving today by habit would record a watering that never happened. */}
+      <DayField label="Last watered" start="" />
     </Form>
   )
 }

@@ -54,6 +54,22 @@ export function saveUnit(unit: Unit) {
     // It still works, but isn't remembered.
   }
 }
+const winterKey = 'potluck-winter-skipped'
+/** Whether someone skipped the winter question here, so it isn't asked for every new plant. */
+export function winterSkipped(): boolean {
+  try {
+    return localStorage.getItem(winterKey) !== null
+  } catch {
+    return false
+  }
+}
+export function skipWinter() {
+  try {
+    localStorage.setItem(winterKey, 'yes')
+  } catch {
+    // It'll be asked again.
+  }
+}
 export const toMm = (size: number, unit: Unit) => Math.round(size * mmPer[unit])
 export const fromMm = (mm: number, unit: Unit) => Math.round((mm / mmPer[unit]) * 10) / 10
 const sizeWords = (mm: number) =>
@@ -287,13 +303,23 @@ const jobWords = {
   CHANGE_WATER: ['Change the water', 'Ready for fresh water'],
 } satisfies Record<ScheduleKind, [string, string]>
 
-/** "Water in about 3 days", then "Ready for water". Never that it's late. */
-export function careStatus({ on, paused }: Extract<Due, { on: string }>, job: ScheduleKind) {
+export const every = (days: number) => (days === 1 ? 'every day' : `every ${days} days`)
+export const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1)
+
+/**
+ * "Water in about 3 days", then "Ready for water". Never that it's late. `more` is what to check
+ * or use on the day, such as " if the surface is dry".
+ */
+export function careStatus(
+  { on, paused }: Extract<Due, { on: string }>,
+  job: ScheduleKind,
+  more = '',
+) {
   const days = Math.round((Date.parse(on) - Date.parse(today())) / (24 * 60 * 60 * 1000))
   const [verb, ready] = jobWords[job]
   if (paused && days > 0) return `Fertilizer is paused for winter, back around ${dayWords(on)}`
-  if (days < 0) return ready
-  if (days === 0) return `${verb} today`
+  if (days < 0) return `${ready}${more}`
+  if (days === 0) return `${verb} today${more}`
   if (days === 1) return `${verb} tomorrow`
   return days < 14 ? `${verb} in about ${days} days` : `${verb} around ${dayWords(on)}`
 }

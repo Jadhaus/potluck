@@ -39,9 +39,10 @@ export function nextDue(
   today: string,
 ): Omit<Extract<Due, { on: string }>, 'plantId' | 'uncounted'> | Extract<Due, { on: null }> {
   const { days, winterDays, pausesInWinter } = numbers
+  const winterNow = season !== null && winterShare(today, season) >= mostlyWinter
   if (!pausesInWinter && (winterDays ?? days) === days) {
     const on = format(parse(last) + days * dayMs)
-    return { on, last, numbers, season: 'ALL_YEAR', paused: false }
+    return { on, last, numbers, season: 'ALL_YEAR', paused: false, winterNow }
   }
   if (!season) return { on: null, why: 'NO_SEASON' }
 
@@ -74,10 +75,11 @@ export function nextDue(
     numbers,
     season: winter === 0 ? 'GROWING' : winter === waited ? 'WINTER' : 'BETWEEN',
     paused,
+    winterNow,
   }
 }
 
-const reasons = ['OUTDOORS', 'NO_SEASON', 'NEVER_DONE', 'PAUSED', 'NO_NUMBER'] as const
+const reasons = ['OUTDOORS', 'NO_SEASON', 'NEVER_DONE', 'PAUSED', 'NO_NUMBER', 'NOT_WANTED'] as const
 
 /** What a pot needs first. With no dates at all, the most useful reason why. */
 export function earliest(plants: { plantId: string; due: Due }[]): Due {
@@ -87,7 +89,9 @@ export function earliest(plants: { plantId: string; due: Due }[]): Due {
     if (due.on !== null && (!first || due.on < first.on)) first = due
   }
   if (first) {
-    const uncounted = plants.filter(({ due }) => due.on === null).map(({ plantId }) => plantId)
+    const uncounted = plants
+      .filter(({ due }) => due.on === null && due.why !== 'NOT_WANTED')
+      .map(({ plantId }) => plantId)
     return { ...first, uncounted }
   }
   const why = reasons.find((reason) => dues.some((due) => due.on === null && due.why === reason))

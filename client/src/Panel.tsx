@@ -10,13 +10,23 @@ import type {
 import type { Everything } from './api'
 import { CorrectCare, LogCare, RemoveCare, WateredToday, type Subject } from './care'
 import { PlantDetails, PotDetails } from './Details'
-import { AddPlant, CorrectStay, EditPlant, MovePlant, PotForm, type Saved } from './forms'
+import {
+  AddPlant,
+  CorrectStay,
+  EditPlant,
+  LastWatered,
+  MovePlant,
+  PotForm,
+  UseGuide,
+  type Saved,
+} from './forms'
+import { GuideSheet } from './guide'
 import { LogRoom } from './LogRoom'
-import { ScheduleForm, SeasonForm } from './schedule'
+import { needsSeason, ScheduleForm, SeasonForm } from './schedule'
 import { RemovePlant, RemovePot, RemoveStay } from './remove'
 import { Sheet } from './Sheet'
 import { Button, SheetActions } from './ui'
-import { nameAll, plantName } from './words'
+import { nameAll, plantName, skipWinter, winterSkipped } from './words'
 
 export type Panel =
   /** Leaving either goes to `back`. `run` is for adding one thing after another. */
@@ -34,10 +44,28 @@ export type Panel =
   | { show: 'remove-pot'; pot: Container; detail: ContainerDetail }
   | { show: 'log-room' }
   | { show: 'schedule'; plant: Plant; back: Panel }
-  /** `saved` is a schedule that was just saved, and still has to be said. */
-  | { show: 'season'; back?: Panel; saved?: Saved }
+  /** `saved` was just saved, and still has to be said. `then` comes after it. */
+  | { show: 'season'; back?: Panel; saved?: Saved; then?: Panel }
+  | { show: 'last-watered'; plant: Plant; saved: Saved; then?: Panel }
+  | { show: 'guide'; plant: Plant; back: Panel }
   | { show: 'log-care'; of: Subject }
   | { show: 'watered' | 'correct-care' | 'remove-care'; of: Subject; entry: CareEntry }
+
+/** What a plant with a guide still needs before it has a date, one question at a time. */
+function firstDate(now: Everything, saved: Saved, then?: Panel, asked = false): Panel | undefined {
+  const plant = now.plants.find(({ id }) => id === saved.id)
+  if (!plant?.guide || plant.next?.water.on === undefined) return then
+  const { water } = plant.next
+  if (water.on === null && water.why === 'OUTDOORS') return then
+  if (!asked && water.on === null && water.why === 'NEVER_DONE') {
+    return { show: 'last-watered', plant, saved, then }
+  }
+  // A plant in water has one number all year.
+  if (!now.season && !winterSkipped() && plant.next.fertilizer && needsSeason([plant])) {
+    return { show: 'season', saved, then }
+  }
+  return then
+}
 
 /** The one open sheet. Leaving a form that was opened from the details goes back to them. */
 export function OpenPanel(props: {
@@ -45,7 +73,7 @@ export function OpenPanel(props: {
   everything: Everything
   go: (next: Panel) => void
   /** Reloads, then opens `next` or shows what was saved. */
-  onDone: (saved: Saved, next?: (now: Everything) => Panel) => Promise<void>
+  onDone: (saved: Saved, next?: (now: Everything) => Panel | undefined) => Promise<void>
   onShow: (saved: Saved) => void
   onWater: (of: Subject) => void
   onClose: () => void
@@ -62,6 +90,8 @@ export function OpenPanel(props: {
       if ('pot' in of) go({ show: 'pot', pot: of.pot })
     },
   }
+
+  const onGuided = (saved: Saved) => onDone(saved, (now) => firstDate(now, saved))
 
   switch (panel.show) {
     case 'add-pot': {
@@ -84,14 +114,11 @@ export function OpenPanel(props: {
           {...adding}
           potId={potId}
           onDone={(saved) =>
-            onDone(
-              saved,
-              run &&
-                ((now) => {
-                  const plant = now.plants.find(({ id }) => id === saved.id)
-                  return { show: 'next', added: 'plant', saved, potId: plant?.placement?.container?.id }
-                }),
-            )
+            onDone(saved, (now) => {
+              const plant = now.plants.find(({ id }) => id === saved.id)
+              const potId = plant?.placement?.container?.id
+              return firstDate(now, saved, run && { show: 'next', added: 'plant', saved, potId })
+            })
           }
           onCancel={back ? () => go(back) : onClose}
         />
@@ -138,6 +165,7 @@ export function OpenPanel(props: {
           everything={everything}
           onSchedule={(plant) => go({ show: 'schedule', plant, back: panel })}
           onSeason={() => go({ show: 'season', back: panel })}
+          onGuide={(plant) => go({ show: 'guide', plant, back: panel })}
           onMove={() => go({ show: 'move', plant })}
           onLogCare={() => go({ show: 'log-care', of: { plant } })}
           onCorrectCare={(entry) => go({ show: 'correct-care', of: { plant }, entry })}
@@ -149,7 +177,7 @@ export function OpenPanel(props: {
       )
     }
     case 'edit-plant':
-      return <EditPlant {...changing} plant={panel.plant} />
+      return <EditPlant {...changing} plant={panel.plant} onGuided={onGuided} />
     case 'remove-plant':
       return <RemovePlant {...changing} plant={panel.plant} detail={panel.detail} />
     case 'correct-stay':
@@ -180,6 +208,7 @@ export function OpenPanel(props: {
           everything={everything}
           onSchedule={(plant) => go({ show: 'schedule', plant, back: panel })}
           onSeason={() => go({ show: 'season', back: panel })}
+          onGuide={(plant) => go({ show: 'guide', plant, back: panel })}
           onAddPlant={() => go({ show: 'add-plant', potId: pot.id, back: panel })}
           onLogCare={() => go({ show: 'log-care', of: { pot } })}
           onCorrectCare={(entry) => go({ show: 'correct-care', of: { pot }, entry })}
@@ -203,9 +232,52 @@ export function OpenPanel(props: {
         />
       )
     case 'season': {
-      const { back, saved } = panel
-      const leave = saved ? () => onShow(saved) : onClose
-      return <SeasonForm {...adding} onCancel={back ? () => go(back) : leave} />
+      const { back, saved, then } = panel
+      const skip =
+        saved &&
+        (() => {
+          skipWinter()
+          if (then) go(then)
+          else onShow(saved)
+        })
+      return (
+        <SeasonForm
+          {...adding}
+          cancel={skip && 'Skip'}
+          saved={saved?.message}
+          onDone={(set) => {
+            const both = saved && { ...saved, message: `${saved.message} ${set.message}` }
+            return onDone(both ?? set, then && (() => then))
+          }}
+          onCancel={back ? () => go(back) : (skip ?? onClose)}
+        />
+      )
+    }
+    case 'last-watered': {
+      const { plant, saved, then } = panel
+      const after = (now: Everything) => firstDate(now, saved, then, true)
+      return (
+        <LastWatered
+          {...adding}
+          plant={plant}
+          saved={saved}
+          onDone={(done) => onDone(done, after)}
+          onCancel={() => {
+            const following = after(everything)
+            if (following) go(following)
+            else onShow(saved)
+          }}
+        />
+      )
+    }
+    case 'guide': {
+      const { plant, back } = panel
+      const { guide } = plant
+      return guide ? (
+        <GuideSheet plant={{ ...plant, guide }} onBack={() => go(back)} />
+      ) : (
+        <UseGuide {...adding} plant={plant} onGuided={onGuided} onCancel={() => go(back)} />
+      )
     }
     case 'log-room':
       return <LogRoom {...adding} />

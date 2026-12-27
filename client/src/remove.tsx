@@ -43,7 +43,8 @@ export function RemovePlant(props: FormProps & { plant: Plant; detail: PlantDeta
     >
       <p>
         This deletes {plantName(plant)}
-        {Object.values(plant.schedule).some(Boolean) && ', its schedule'}
+        {Object.values(plant.follows).some((whose) => whose === 'OWN' || whose === 'OFF') &&
+          ', its schedule'}
         {first &&
           ` and its history: ${history.length === 1 ? '1 stay' : `${history.length} stays`} since ${dayWords(first.startedOn)}`}
         {own.length > 0 && `, and ${entries(own)} of its own`}. It can't be undone.

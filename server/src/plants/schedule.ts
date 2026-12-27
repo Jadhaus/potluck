@@ -30,10 +30,12 @@ export function setSchedule(database: Database, plantId: string, patch: Schedule
       if (numbers === undefined) continue
       if (numbers === null) await tx.schedule.deleteMany({ where: { plantId, kind } })
       else {
+        const row =
+          numbers === 'OFF' ? { days: null, winterDays: null, pausesInWinter: false } : numbers
         await tx.schedule.upsert({
           where: { plantId_kind: { plantId, kind } },
-          create: { plantId, kind, ...numbers },
-          update: numbers,
+          create: { plantId, kind, ...row },
+          update: row,
         })
       }
     }

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { guideKeys } from './guide.js'
 
 export const environments = ['INDOOR', 'OUTDOOR'] as const
 export const containerTypes = [
@@ -56,14 +57,22 @@ export const destination = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('GROUND'), locationId: id.nullable() }),
 ])
 
+/** An entry in the care guide. */
+const guideKey = z.enum(guideKeys)
+
 export const plantPatch = z
-  .strictObject({ nickname: text(100).nullable(), species: text(200).nullable() })
+  .strictObject({
+    nickname: text(100).nullable(),
+    species: text(200).nullable(),
+    guide: guideKey.nullable(),
+  })
   .partial()
 export const moveInput = z.strictObject({ to: destination, on: day })
 export const plantInput = z
   .strictObject({
     nickname: text(100).nullish(),
     species: text(200).nullish(),
+    guide: guideKey.nullish(),
     to: destination,
     on: day,
   })
@@ -87,12 +96,15 @@ const numbers = z.strictObject({
 const allYear = numbers.refine((n) => n.winterDays === null && !n.pausesInWinter, {
   message: 'Changing the water has one number all year.',
 })
-/** Null clears one. Leaving one out keeps it. */
+/** No date wanted, even if the care guide has a number. */
+const off = z.literal('OFF')
+/** Null clears one, so it follows the care guide if there is one. Leaving one out keeps it. */
 export const schedulePatch = z
   .strictObject({
-    WATER: numbers.refine((n) => !n.pausesInWinter, "Watering can't pause.").nullable(),
+    WATER: numbers.refine((n) => !n.pausesInWinter, "Watering can't pause.").or(off).nullable(),
     FERTILIZE: numbers
       .refine((n) => !(n.pausesInWinter && n.winterDays), "It can't pause and have a winter number.")
+      .or(off)
       .nullable(),
     CHANGE_WATER: allYear.nullable(),
   })
@@ -191,10 +203,12 @@ const dueSchema = z.union([
     season: z.enum(['ALL_YEAR', 'GROWING', 'WINTER', 'BETWEEN']),
     /** It's winter now, and this waits until it's over. */
     paused: z.boolean(),
+    /** Whether it's mostly winter today. */
+    winterNow: z.boolean(),
   }),
   z.object({
     on: z.null(),
-    why: z.enum(['OUTDOORS', 'NO_NUMBER', 'NEVER_DONE', 'NO_SEASON', 'PAUSED']),
+    why: z.enum(['OUTDOORS', 'NO_NUMBER', 'NEVER_DONE', 'NO_SEASON', 'PAUSED', 'NOT_WANTED']),
   }),
 ])
 export const nextCareSchema = z.object({
@@ -203,7 +217,10 @@ export const nextCareSchema = z.object({
   /** Null for a plant in water. */
   fertilizer: dueSchema.nullable(),
 })
+/** The numbers in use, wherever they came from. */
 const scheduleSchema = z.record(z.enum(scheduleKinds), numbers.nullable())
+/** Whose numbers those are. OFF means no date is wanted, and null that there's no number. */
+const followsSchema = z.record(z.enum(scheduleKinds), z.enum(['OWN', 'GUIDE', 'OFF']).nullable())
 
 const stay = { startedOn: day, endedOn: day.nullable() }
 
@@ -219,7 +236,9 @@ export const plantSchema = plantSummary.extend({
   placement: placementSchema.nullable(),
   /** For a plant with no pot: its own, or its last pot's. In a pot, see the container's. */
   lastWatering: careEntrySchema.nullable(),
+  guide: guideKey.nullable(),
   schedule: scheduleSchema,
+  follows: followsSchema,
   /** Its pot's, or its own if it has none. */
   next: nextCareSchema.nullable(),
 })
@@ -264,6 +283,7 @@ export type PlantPatch = z.infer<typeof plantPatch>
 export type ScheduleKind = (typeof scheduleKinds)[number]
 export type ScheduleNumbers = z.infer<typeof numbers>
 export type Schedule = z.infer<typeof scheduleSchema>
+export type Follows = z.infer<typeof followsSchema>
 export type SchedulePatch = z.infer<typeof schedulePatch>
 export type Season = z.infer<typeof seasonSchema>
 export type Due = z.infer<typeof dueSchema>

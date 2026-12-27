@@ -123,6 +123,15 @@ const satinUconn = from(
 const satinRhs = rhs('119870/scindapsus-pictus-argyraeus/details')
 const adansoniiRhs = rhs('11191/monstera-adansonii/details')
 const anthuriumRhs = rhs('anthuriums/how-to-grow-anthuriums')
+const alocasiaRhs = rhs('alocasia/growing-guide')
+const portodoraRhs = {
+  ...rhs('193061/alocasia-portodora/details'),
+  name: "Royal Horticultural Society ('Portodora')",
+}
+const ctenantheRhs = rhs('5026/ctenanthe-burle-marxii/details')
+const senecioRhs = rhs('353579/caputia-tomentosa/details')
+const houseplantsRhs = rhs('types/houseplants/growing-guide')
+const dendrobiumRhs = rhs('dendrobium/how-to-grow-dendrobium')
 
 const stated = (...sources: GuideSource[]) => ({ basis: 'SOURCE' as const, sources })
 const workedOut = (note: string, ...sources: GuideSource[]) => ({
@@ -649,6 +658,172 @@ const entries = {
     winterFertilizer: { days: null, ...stated(nybg('Africanmilktree')) },
     strength: { amount: 'half', ...stated(nybg('Africanmilktree')) },
     differs: [],
+  },
+  'elephant-ear': {
+    name: 'elephant ear',
+    // Not "elephant ear", because colocasia is called that too.
+    names: ['alocasia'],
+    genera: ['alocasia'],
+    limits: 'For alocasia. Colocasia is called elephant ear too.',
+    dryness: { when: 'the top 2 inches are dry', ...stated(alocasiaRhs) },
+    winterDryness: {
+      when: 'the soil is nearly dry',
+      ...estimate(
+        'The source says to water as little as you can in winter, but not how dry to let it get.',
+        alocasiaRhs,
+      ),
+    },
+    water: { days: 10, ...fromDryness(alocasiaRhs) },
+    winterWater: { days: 21, ...lessInWinter(alocasiaRhs) },
+    fertilizer: {
+      days: 21,
+      ...workedOut(
+        "From every 2 to 3 weeks, for the variety 'Portodora'.",
+        portodoraRhs,
+      ),
+    },
+    winterFertilizer: { days: null, ...stated(alocasiaRhs) },
+    differs: [
+      { ...illinois('plants/alocasia'), says: 'Fertilize every 2 weeks.' },
+      { ...alocasiaRhs, says: "Fertilize as often as the label says, April to October." },
+    ],
+  },
+  'fishbone-prayer-plant': {
+    name: 'fishbone prayer plant',
+    names: ['fishbone prayer plant', 'ctenanthe burle-marxii'],
+    dryness: {
+      when: 'the soil is starting to dry on top',
+      ...workedOut('From watering freely in spring and summer.', ctenantheRhs),
+    },
+    water: { days: 5, ...fromDryness(ctenantheRhs) },
+    winterWater: {
+      days: 8,
+      ...estimate(
+        'The source says to keep the soil moist in winter too. This expects it to dry more slowly.',
+        ctenantheRhs,
+      ),
+    },
+    fertilizer: { days: 30, ...stated(ctenantheRhs) },
+    winterFertilizer: { days: null, ...stated(ctenantheRhs) },
+    differs: [],
+  },
+  'woolly-senecio': {
+    name: 'woolly senecio',
+    names: [
+      'woolly senecio',
+      'cocoon plant',
+      'matted caputia',
+      'caputia tomentosa',
+      'senecio haworthii',
+    ],
+    dryness: {
+      when: 'the soil is completely dry',
+      ...workedOut('From general advice for succulents.', succulentIowa, succulentIllinois),
+    },
+    water: { days: 21, ...everyTwoOrThreeWeeks },
+    winterWater: {
+      days: 28,
+      ...workedOut(
+        'From general advice for succulents: once every few weeks.',
+        succulentIllinois,
+      ),
+    },
+    fertilizer: {
+      days: 84,
+      ...workedOut('From every third or fourth watering, for succulents.', succulentIowa),
+    },
+    winterFertilizer: {
+      days: null,
+      ...workedOut('From general advice for succulents.', succulentIowa, succulentIllinois),
+    },
+    strength: {
+      amount: 'half',
+      ...workedOut('From general advice for succulents.', succulentIowa, succulentIllinois),
+    },
+    differs: [
+      {
+        ...senecioRhs,
+        says: 'Water moderately while it grows. In winter, water less but keep the soil barely moist.',
+      },
+    ],
+  },
+  'clog-plant': {
+    name: 'goldfish plant',
+    // Not "goldfish plant", because columnea is called that too.
+    names: ['clog plant', 'nematanthus gregarius'],
+    limits: 'For Nematanthus gregarius, also called clog plant. Columnea is called goldfish plant too.',
+    dryness: {
+      when: 'the soil is dry on top',
+      ...workedOut('From general advice for houseplants.', houseplantsRhs),
+    },
+    water: { days: 10, ...fromDryness(houseplantsRhs) },
+    winterWater: {
+      days: 14,
+      ...estimate(
+        'This expects the soil to dry more slowly. The source says it can also dry faster in heated rooms, so check it first.',
+        houseplantsRhs,
+      ),
+    },
+    fertilizer: {
+      days: 30,
+      ...workedOut(
+        'From once or twice a month while it grows, for houseplants in general.',
+        houseplantsRhs,
+      ),
+    },
+    winterFertilizer: {
+      days: null,
+      ...estimate(
+        'The source says once a month at most in winter, for houseplants in general. None is gentler.',
+        houseplantsRhs,
+      ),
+    },
+    differs: [
+      {
+        ...houseplantsRhs,
+        says: 'For houseplants in general, you can fertilize at a quarter strength every time you water instead.',
+      },
+    ],
+  },
+  dendrobium: {
+    name: 'evergreen dendrobium',
+    // Not "dendrobium", because the kinds that drop their leaves need a dry winter.
+    names: [
+      'evergreen dendrobium',
+      'hard cane dendrobium',
+      'dendrobium phalaenopsis',
+      'dendrobium bigibbum',
+    ],
+    limits:
+      'For the kinds that keep their leaves in winter, potted in bark. Not for Dendrobium nobile or others that drop theirs.',
+    dryness: { when: 'the bark has dried out a little', ...stated(dendrobiumRhs) },
+    water: {
+      days: 5,
+      ...estimate(
+        'Sources say to water when it needs it, up to several times a week in the hottest months.',
+        nybg('Dendrobium'),
+        dendrobiumRhs,
+      ),
+    },
+    winterWater: { days: 11, ...stated(dendrobiumRhs) },
+    fertilizer: {
+      days: 10,
+      ...workedOut('From every other watering.', nybg('Dendrobium')),
+    },
+    winterFertilizer: {
+      days: 22,
+      ...workedOut(
+        'From every other watering. The source says to do it less often in winter.',
+        nybg('Dendrobium'),
+      ),
+    },
+    strength: { amount: 'half', ...stated(nybg('Dendrobium')) },
+    differs: [
+      {
+        ...dendrobiumRhs,
+        says: "Fertilize three out of every four times you water. In winter, only while it's growing or flowering.",
+      },
+    ],
   },
   'desert-cactus': {
     name: 'desert cactus',

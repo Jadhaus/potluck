@@ -3,7 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, type Everything } from './api'
 import { AddContainer, AddPlant, MovePlant } from './forms'
 import { History, type HistoryOf } from './History'
-import { Button } from './ui'
+import { Plate, Sprout } from './pictures'
+import { Button, card } from './ui'
 import { containerName, describeContainer, locationWords, placementWords, plantName } from './words'
 
 const retryDelayMs = 2000
@@ -55,32 +56,39 @@ export function App() {
   }
 
   const plantRow = (plant: Plant) => (
-    <li key={plant.id} className="flex items-center gap-2 py-2">
-      <div className="min-w-0 flex-1">
-        <p className="font-medium">{plantName(plant)}</p>
-        {plant.nickname && plant.species && <p className="text-muted italic">{plant.species}</p>}
+    <li key={plant.id} className="flex flex-wrap items-center gap-x-3 py-2.5">
+      <Plate of="plant" id={plant.id} />
+      {/* The buttons drop below when the name would get too narrow to read. */}
+      <div className="min-w-0 flex-1 basis-36 wrap-anywhere">
+        <p className="font-display text-lg leading-[1.15] font-bold">{plantName(plant)}</p>
+        {plant.nickname && plant.species && <p className="text-[0.9375rem] text-muted italic">{plant.species}</p>}
       </div>
-      <Button
-        aria-label={`Move ${plantName(plant)}`}
-        onClick={() => setPanel({ show: 'move', plant })}
-      >
-        Move
-      </Button>
-      <Button
-        aria-label={`History of ${plantName(plant)}`}
-        onClick={() => setPanel({ show: 'history', of: { kind: 'plant', id: plant.id } })}
-      >
-        History
-      </Button>
+      <div className="ml-auto flex gap-3">
+        <Button
+          look="quiet"
+          aria-label={`Move ${plantName(plant)}`}
+          onClick={() => setPanel({ show: 'move', plant })}
+        >
+          Move
+        </Button>
+        <Button
+          look="quiet"
+          aria-label={`History of ${plantName(plant)}`}
+          onClick={() => setPanel({ show: 'history', of: { kind: 'plant', id: plant.id } })}
+        >
+          History
+        </Button>
+      </div>
     </li>
   )
 
   const potCard = (container: Container, plants: Plant[]) => (
-    <li key={container.id} className="rounded-lg border border-line bg-white p-4">
-      <div className="flex items-start gap-2">
-        <div className="flex-1">
-          <h3 className="text-lg font-semibold">{containerName(container)}</h3>
-          <p className="text-muted">
+    <li key={container.id} className={card}>
+      <div className="flex items-center gap-3">
+        <Plate of="pot" id={container.id} />
+        <div className="min-w-0 flex-1 wrap-anywhere">
+          <h3 className="text-xl leading-[1.15]">{containerName(container)}</h3>
+          <p className="mt-0.5 text-[0.9375rem] text-muted">
             {[
               container.name && describeContainer(container),
               container.location && locationWords(container.location),
@@ -89,10 +97,11 @@ export function App() {
               container.hasDrainage === false && 'No drainage',
             ]
               .filter(Boolean)
-              .join(' · ')}
+              .join('\u00a0· ')}
           </p>
         </div>
         <Button
+          look="quiet"
           aria-label={`History of ${containerName(container)}`}
           onClick={() => setPanel({ show: 'history', of: { kind: 'container', id: container.id } })}
         >
@@ -100,24 +109,33 @@ export function App() {
         </Button>
       </div>
       {plants.length > 0 ? (
-        <ul className="mt-2 divide-y divide-line">{plants.map(plantRow)}</ul>
+        <ul className="mt-3 -mb-2.5 divide-y divide-line border-t border-line">{plants.map(plantRow)}</ul>
       ) : (
-        <p className="mt-2">Empty</p>
+        <p className="mt-3 border-t border-line pt-3 text-muted">Empty</p>
       )}
     </li>
   )
 
   const potless = everything?.plants.filter((plant) => !plant.placement?.container) ?? []
+  const empty = everything?.containers.length === 0 && potless.length === 0
   const form = everything && { everything, onDone: done, onCancel: close }
 
   return (
-    <main className="mx-auto grid max-w-2xl gap-6 px-4 py-8">
+    <main className="mx-auto grid max-w-2xl gap-6 px-4 py-6">
       <header className="flex flex-wrap items-center gap-3">
-        <h1 className="flex-1 text-3xl font-semibold tracking-tight">Potluck</h1>
+        <h1 className="flex-1 text-[2rem] leading-[1.1]">Potluck</h1>
         {everything && (
           <>
-            <Button onClick={() => setPanel({ show: 'add-pot' })}>Add a pot</Button>
-            <Button primary onClick={() => setPanel({ show: 'add-plant' })}>
+            <Button
+              look={empty ? 'primary' : 'secondary'}
+              onClick={() => setPanel({ show: 'add-pot' })}
+            >
+              Add a pot
+            </Button>
+            <Button
+              look={empty ? 'secondary' : 'primary'}
+              onClick={() => setPanel({ show: 'add-plant' })}
+            >
               Add a plant
             </Button>
           </>
@@ -145,13 +163,17 @@ export function App() {
         </div>
       )}
 
-      {everything && everything.containers.length + potless.length === 0 && (
-        <p>Nothing here yet. Add a pot first, then the plants that live in it.</p>
+      {empty && (
+        <div className="grid justify-items-center gap-2 px-4 py-12 text-center">
+          <Sprout />
+          <h2 className="mt-4 text-[1.375rem] leading-[1.15]">Nothing here yet</h2>
+          <p className="text-muted">Add a pot first, then the plants that live in it.</p>
+        </div>
       )}
 
       {everything && everything.containers.length > 0 && (
         <section aria-labelledby="pots" className="grid gap-3">
-          <h2 id="pots" className="text-xl font-semibold">
+          <h2 id="pots" className="text-[1.375rem] leading-[1.15]">
             Pots
           </h2>
           <ul className="grid gap-3">
@@ -167,13 +189,13 @@ export function App() {
 
       {potless.length > 0 && (
         <section aria-labelledby="potless" className="grid gap-3">
-          <h2 id="potless" className="text-xl font-semibold">
+          <h2 id="potless" className="text-[1.375rem] leading-[1.15]">
             Not in a pot
           </h2>
           <ul className="grid gap-3">
             {potless.map((plant) => (
-              <li key={plant.id} className="rounded-lg border border-line bg-white px-4 py-2">
-                {plant.placement && <p className="text-muted">{placementWords(plant.placement)}</p>}
+              <li key={plant.id} className={card}>
+                {plant.placement && <p className="text-[0.9375rem] text-muted">{placementWords(plant.placement)}</p>}
                 <ul>{plantRow(plant)}</ul>
               </li>
             ))}

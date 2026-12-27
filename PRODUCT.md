@@ -3,9 +3,7 @@
 <!-- impeccable:product-schema 1 -->
 
 Design work reads this first. It records who Potluck is for and what it must
-do. It says nothing about how the app should look; that will live in
-`DESIGN.md` once a direction is chosen (#47). Confirmed
-2026-12-27.
+do. How the app looks is in `DESIGN.md`. Confirmed 2026-12-27.
 
 ## Platform
 

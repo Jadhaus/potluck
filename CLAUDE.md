@@ -6,7 +6,7 @@ This repo is public. Keep names, addresses, home details, keys and real plant da
 
 ## Changing a screen
 
-Read `PRODUCT.md` first. Once `DESIGN.md` exists, follow it for how things look.
+Read `PRODUCT.md` first, then follow `DESIGN.md` for how things look. Check both light and dark.
 
 - **New or changed flow:** plan it with Intent before building. Use `intent:journey` for steps, `intent:articulate` for wording.
 - **New or changed look:** build it with Impeccable (`impeccable:impeccable`).

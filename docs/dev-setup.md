@@ -48,7 +48,7 @@ The same checks and a full build run on every pull request.
 
 ## Who can reach it
 
-The app only accepts connections from your own computer, because it has no sign-in yet.
+On your own computer there's no sign-in, so the app only accepts connections from that computer. It won't start on any other address (`API_HOST`) until [sign-in](sign-in.md) is set up.
 
 ## Changing the database
 

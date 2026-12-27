@@ -70,7 +70,7 @@ function Care(props: {
             <div className="min-w-0 flex-1">
               <span className="font-semibold">{careName(entry)}</span>
               <span className="block text-muted">
-                {[dayWords(entry.on), entry.amountMl && `${entry.amountMl} ml`, where?.(entry)]
+                {[dayWords(entry.on), entry.by && `by ${entry.by.name}`, entry.amountMl && `${entry.amountMl} ml`, where?.(entry)]
                   .filter(Boolean)
                   .join('\u00a0· ')}
               </span>

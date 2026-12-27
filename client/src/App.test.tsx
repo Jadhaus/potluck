@@ -48,9 +48,9 @@ beforeEach(() => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (path: string, init?: RequestInit) => {
-      if (!init) return Response.json(data[path])
-      const body: unknown = init.body ? JSON.parse(String(init.body)) : undefined
-      posts.push({ path, body, ...(init.method !== 'POST' && { method: init.method }) })
+      if (init?.method === 'GET') return Response.json(data[path])
+      const body: unknown = init?.body ? JSON.parse(String(init.body)) : undefined
+      posts.push({ path, body, ...(init?.method !== 'POST' && { method: init?.method }) })
       if (refuse) return Response.json(refuse, { status: 409 })
       return Response.json(data['saved'], { status: 201 })
     }),
@@ -516,6 +516,7 @@ describe('care', () => {
     amountMl: null,
     customName: null,
     notes: null,
+    by: null,
     ...more,
   })
   const inLongPot = { container: { ...summary, id: 'a', name: 'Long pot' } }
@@ -790,6 +791,7 @@ describe('a whole room', () => {
       amountMl: null,
       customName: null,
       notes: null,
+      by: null,
     }
     const inside = (id: string, name: string) => [{ id, nickname: name, species: null }]
     const [a, b, c] = [

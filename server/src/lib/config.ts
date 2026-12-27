@@ -1,10 +1,28 @@
 import { z } from 'zod'
 
+const accessSettings = ['ACCESS_TEAM_DOMAIN', 'ACCESS_AUD', 'OWNER_EMAIL'] as const
+// Docker passes a setting that was left blank as an empty string.
+const optional = <T extends z.ZodType>(schema: T) =>
+  z.preprocess((value) => (value === '' ? undefined : value), schema.optional())
+
 const configSchema = z.object({
   DATABASE_URL: z.string().min(1),
   // Not PORT: tools that launch the client set that to the client's own port.
   API_PORT: z.coerce.number().int().positive().default(3011),
+  // This computer only, unless sign-in is on.
+  API_HOST: z.string().min(1).default('127.0.0.1'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  // Sign-in through Cloudflare Access: all three, or none for no sign-in.
+  ACCESS_TEAM_DOMAIN: optional(z.string().regex(/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/)),
+  ACCESS_AUD: optional(z.string().min(1)),
+  OWNER_EMAIL: optional(z.string().trim().toLowerCase().pipe(z.email())),
+}).superRefine((config, ctx) => {
+  const missing = accessSettings.filter((name) => !config[name])
+  const nobodySignsIn = missing.length === accessSettings.length
+  // Without sign-in, anyone who can reach it can read and change everything.
+  if (nobodySignsIn && ['127.0.0.1', '::1', 'localhost'].includes(config.API_HOST)) return
+  // Half set up must stop the app, or it would quietly run with no sign-in.
+  for (const name of missing) ctx.addIssue({ code: 'custom', path: [name], message: 'Missing' })
 })
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env) {

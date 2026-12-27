@@ -102,7 +102,7 @@ async function checkTarget(
 }
 
 /** Saves one entry for each kind on each target, and returns them. Saves all or nothing. */
-export function logCare(database: Database, input: CareInput) {
+export function logCare(database: Database, input: CareInput, doneById?: string) {
   const { to, kinds, on, amountMl, customName, notes } = input
   checkNotFuture(on)
   checkDetails(kinds, input)
@@ -120,6 +120,7 @@ export function logCare(database: Database, input: CareInput) {
           amountMl: kind === 'WATER' ? amountMl : null,
           customName: kind === 'CUSTOM' ? customName : null,
           notes,
+          doneById,
         })
       }
     }

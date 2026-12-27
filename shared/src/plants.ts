@@ -184,6 +184,8 @@ export const careEntrySchema = z.object({
   amountMl: z.number().nullable(),
   customName: z.string().nullable(),
   notes: z.string().nullable(),
+  /** Who logged it, or null when nobody was signed in. */
+  by: z.object({ id, name: z.string() }).nullable(),
 })
 /** Flushing soaks the soil, so it counts as a watering. */
 export const wateringKinds = ['WATER', 'FLUSH'] as const satisfies readonly (typeof careKinds)[number][]

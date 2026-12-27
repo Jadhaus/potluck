@@ -70,6 +70,15 @@ function checkDetails(
   }
 }
 
+/** The ids of the pots and plants watered on a day. */
+export async function wateredOn(database: Database, on: string): Promise<string[]> {
+  const entries = await database.careEntry.findMany({
+    where: { kind: 'WATER', doneOn: fromDay(on) },
+    select: { containerId: true, plantId: true },
+  })
+  return [...new Set(entries.flatMap((entry) => entry.containerId ?? entry.plantId ?? []))]
+}
+
 /** Finds what was cared for, and refuses care that doesn't belong on it. */
 async function checkTarget(
   tx: Prisma.TransactionClient,

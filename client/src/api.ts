@@ -84,6 +84,8 @@ export const api = {
     call(plantDetailSchema, `/plants/${id}/stays/${stayId}`, input, 'PATCH'),
   removeStay: (id: string, stayId: string) =>
     call(plantDetailSchema, `/plants/${id}/stays/${stayId}`, undefined, 'DELETE'),
+  /** The ids of the pots and plants watered on a day. */
+  wateredOn: (day: string) => call(z.array(z.string()), `/care/watered?on=${day}`),
   logCare: (input: CareInput) => call(z.array(careEntrySchema), '/care', input),
   correctCare: (id: string, input: CarePatch) =>
     call(careEntrySchema, `/care/${id}`, input, 'PATCH'),

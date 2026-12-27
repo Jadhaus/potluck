@@ -1,5 +1,5 @@
 import type { CareEntry, Location } from '@potluck/shared'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api, ApiError, type Everything } from './api'
 import { target, type Subject } from './care'
 import { DayField, read, type FormProps } from './forms'
@@ -71,14 +71,35 @@ export function LogRoom({ everything, onDone, onCancel }: FormProps) {
   /** Only what someone ticked or unticked themselves. */
   const [picked, setPicked] = useState<Record<string, boolean>>({})
 
+  // The list only knows the latest watering, so an earlier day has to be looked up.
+  const [found, setFound] = useState<{ day: string; ids: string[] | 'failed' }>()
+  const earlier = day !== '' && day !== today()
+  useEffect(() => {
+    if (!earlier) return
+    let stopped = false
+    const show = (ids: string[] | 'failed') => {
+      if (!stopped) setFound({ day, ids })
+    }
+    api.wateredOn(day).then(show, () => show('failed'))
+    return () => {
+      stopped = true
+    }
+  }, [day, earlier])
+  const lookup = earlier && kinds.includes('WATER') ? (found?.day === day ? found.ids : 'busy') : []
+
   const room = rooms.find(({ id }) => id === roomId)
-  const already = (item: Item) => kinds.includes('WATER') && item.lastWatering?.on === day
+  const already = (item: Item) =>
+    kinds.includes('WATER') &&
+    (item.lastWatering?.on === day || (Array.isArray(lookup) && lookup.includes(item.id)))
   const isTicked = (item: Item) => picked[item.id] ?? !already(item)
   const ticked = room?.items.filter(isTicked) ?? []
 
   async function save(data: FormData) {
     if (kinds.length === 0) throw new ApiError('Tick at least one thing you did.')
     if (!room || ticked.length === 0) throw new ApiError('Tick at least one pot or plant.')
+    if (lookup === 'busy') {
+      throw new ApiError('Still checking what was already watered that day. Try again in a moment.')
+    }
     await api.logCare({
       to: ticked.map((item) => target(item.of)),
       kinds,
@@ -130,6 +151,11 @@ export function LogRoom({ everything, onDone, onCancel }: FormProps) {
           <legend className="font-semibold">Untick anything you skipped</legend>
           {room.items.some(already) && (
             <p className="text-muted">Anything already watered that day starts unticked.</p>
+          )}
+          {lookup === 'failed' && (
+            <p role="alert" className="font-semibold text-warning">
+              Couldn't check what was already watered that day, so look before you save.
+            </p>
           )}
           <div className="mt-1 grid gap-1">
             {room.items.map((item) => (

@@ -86,6 +86,7 @@ const careFields = {
   customName: text(100).nullable(),
   notes: text(1000).nullable(),
 }
+export const careDay = z.object({ on: day })
 export const carePatch = z.strictObject(careFields).partial()
 const careTarget = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('CONTAINER'), containerId: id }),

@@ -1,4 +1,5 @@
 import {
+  careDay,
   careInput,
   carePatch,
   containerInput,
@@ -12,7 +13,7 @@ import { Router } from 'express'
 import type { Database } from '../lib/database.js'
 import { RequestError } from '../lib/errors.js'
 import { shortId } from '../lib/shortId.js'
-import { careOfPlant, containerCare, correctCare, lastWateringOf, logCare, removeCare } from './care.js'
+import { careOfPlant, containerCare, correctCare, lastWateringOf, logCare, removeCare, wateredOn } from './care.js'
 import {
   addPlant,
   checkLocation,
@@ -159,6 +160,10 @@ export function plantRoutes(database: Database) {
   router.delete('/plants/:id', async (req, res) => {
     await removePlant(database, req.params.id)
     res.json({ id: req.params.id })
+  })
+
+  router.get('/care/watered', async (req, res) => {
+    res.json(await wateredOn(database, careDay.parse(req.query).on))
   })
 
   router.post('/care', async (req, res) => {

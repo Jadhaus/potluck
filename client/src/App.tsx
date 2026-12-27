@@ -82,6 +82,7 @@ export function App() {
   }
 
   async function done(result: Saved, next?: (now: Everything) => Panel) {
+    waterings.current++
     // Already saved, so a failed reload must not look like a failed save.
     const now = await load().catch(() => setFailed(true))
     // The next step needs the new list.

@@ -846,16 +846,34 @@ describe('a whole room', () => {
 
   it('only leaves out what was watered that same day', async () => {
     home()
+    data['/api/care/watered?on=2026-01-05'] = ['a']
     await openRoom()
     choose('k')
     fireEvent.change(screen.getByLabelText('Day'), { target: { value: '2026-01-05' } })
     expect(box('Big pot')).toBeChecked()
+    // Looked up, because the list only knows the latest watering.
+    click('Save care for 3')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Still checking')
+    await waitFor(() => expect(box('Long pot')).not.toBeChecked())
+    expect(posts).toEqual([])
     fireEvent.change(screen.getByLabelText('Day'), { target: { value: today() } })
+    expect(box('Long pot')).toBeChecked()
     expect(box('Big pot')).not.toBeChecked()
     // Fertilizing is a different job.
     fireEvent.click(box('Watered'))
     fireEvent.click(box('Fertilized'))
     expect(box('Big pot')).toBeChecked()
+  })
+
+  it('says when it could not check an earlier day', async () => {
+    home()
+    data['/api/care/watered?on=2026-01-05'] = 'broken'
+    await openRoom()
+    choose('k')
+    fireEvent.change(screen.getByLabelText('Day'), { target: { value: '2026-01-05' } })
+    expect(await screen.findByText(/Couldn't check/)).toBeInTheDocument()
+    click('Save care for 3')
+    await waitFor(() => expect(posts).toHaveLength(1))
   })
 
   it('says what is missing, and what was refused', async () => {

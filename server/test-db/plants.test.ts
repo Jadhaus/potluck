@@ -385,6 +385,19 @@ describe('care', () => {
     await patch('nope', { on: '2026-02-01' }).expect(404)
   })
 
+  it('knows what was watered on an earlier day', async () => {
+    const [a, b] = [await addPot({ name: 'A' }), await addPot({ name: 'B' })]
+    const cutting = await addPlant('Cutting', water)
+    await log([onPot(a), onPlant(cutting)], ['WATER'], '2026-02-01')
+    await log(onPot(a), ['WATER'], '2026-02-01')
+    await log(onPot(b), ['FERTILIZE'], '2026-02-01')
+    await log([onPot(a), onPot(b)], ['WATER'], '2026-02-10')
+    const on = (day: string) => get<string[]>(`/care/watered?on=${day}`)
+    expect((await on('2026-02-01')).sort()).toEqual([a.id, cutting.id].sort())
+    expect(await on('2026-02-02')).toEqual([])
+    await api.get('/api/care/watered?on=soon').expect(400)
+  })
+
   it('logs a whole room at once, or none of it', async () => {
     const [a, b] = [await addPot({ name: 'A' }), await addPot({ name: 'B' })]
     const cutting = await addPlant('Cutting', water)

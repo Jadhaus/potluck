@@ -19,6 +19,7 @@ export const card = 'rounded-card bg-card p-3.5'
 const looks = {
   primary: 'rounded-control bg-action px-4 text-action-ink hover:bg-action-hover',
   secondary: 'rounded-control border border-muted bg-card px-4 hover:bg-soft',
+  danger: 'rounded-control border-2 border-warning bg-card px-4 text-warning hover:bg-soft',
   quiet: 'min-w-11 text-[0.9375rem] text-muted underline underline-offset-4 hover:text-ink',
 }
 
@@ -112,6 +113,9 @@ const contents = (form: HTMLFormElement) =>
 export function Form(props: {
   title: string
   submit: string
+  /** For deleting: marks the button, and names the way out. */
+  danger?: boolean
+  cancel?: string
   onSubmit: (data: FormData) => Promise<void>
   onCancel: () => void
   children: ReactNode
@@ -208,11 +212,16 @@ export function Form(props: {
             </div>
           ) : (
             <>
-              <Button key="submit" look="primary" type="submit" disabled={busy}>
+              <Button
+                key="submit"
+                look={props.danger ? 'danger' : 'primary'}
+                type="submit"
+                disabled={busy}
+              >
                 {props.submit}
               </Button>
               <Button key="cancel" disabled={busy} onClick={leave}>
-                Cancel
+                {props.cancel ?? 'Cancel'}
               </Button>
             </>
           )}

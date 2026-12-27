@@ -29,7 +29,7 @@ const plant = (id: string, nickname: string, inside: Container | null): Plant =>
 })
 
 let data: Record<string, unknown>
-let posts: { path: string; body: unknown }[]
+let posts: { path: string; body: unknown; method?: string }[]
 let refuse: { error: string; field?: string } | undefined
 
 beforeEach(() => {
@@ -40,7 +40,8 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (path: string, init?: RequestInit) => {
       if (!init) return Response.json(data[path])
-      posts.push({ path, body: JSON.parse(String(init.body)) })
+      const body: unknown = init.body ? JSON.parse(String(init.body)) : undefined
+      posts.push({ path, body, ...(init.method !== 'POST' && { method: init.method }) })
       if (refuse) return Response.json(refuse, { status: 409 })
       return Response.json(data['saved'], { status: 201 })
     }),
@@ -202,7 +203,7 @@ describe('App', () => {
       screen.getAllByRole(role).map((el) => el.getAttribute('aria-label') ?? el.textContent)
     expect(new Set(names('button')).size).toBe(names('button').length)
     expect(new Set(names('heading')).size).toBe(names('heading').length)
-    expect(names('button')).toContain('History of Basil (pot)')
+    expect(names('button')).toContain('Details of Basil (pot)')
 
     fireEvent.click(screen.getByRole('button', { name: 'Move Basil' }))
     const options = within(screen.getByLabelText('Where')).getAllByRole('option', { hidden: true })
@@ -222,5 +223,164 @@ describe('App', () => {
     vi.stubGlobal('fetch', ready)
     await act(() => vi.advanceTimersByTimeAsync(2000))
     expect(screen.getByText(/Add a pot first/)).toBeInTheDocument()
+  })
+})
+
+describe('fixing mistakes', () => {
+  const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
+  const said = (words: string) =>
+    waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(words))
+
+  async function details(name: string) {
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: `Details of ${name}` }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Remove' })).toBeEnabled())
+  }
+
+  function movedOnce() {
+    sharedPot()
+    const ivy = plant('1', 'Ivy', pot('a', 'Long pot'))
+    const history = [
+      { ...ivy.placement!, id: 's2', startedOn: '2026-03-01' },
+      { ...plant('1', 'Ivy', pot('b', 'Big pot')).placement!, id: 's1', endedOn: '2026-03-01' },
+    ]
+    data['/api/plants/1'] = data['saved'] = { ...ivy, history }
+  }
+
+  it('edits a pot without changing what was not touched', async () => {
+    const long = { ...pot('a', 'Long pot'), diameterMm: 131, hasDrainage: false, soil: 'Mix' }
+    data['/api/containers'] = [long]
+    data['/api/containers/a'] = { ...long, history: [] }
+    data['saved'] = { ...long, name: 'Tall pot', history: [] }
+    await details('Long pot')
+    click('Edit')
+    expect(screen.getByLabelText(/Width/)).toHaveValue(5.2)
+    fireEvent.change(screen.getByLabelText('Name (optional)'), { target: { value: 'Tall pot' } })
+    click('Save changes')
+    await said('Tall pot updated.')
+    expect(posts).toEqual([
+      {
+        method: 'PATCH',
+        path: '/api/containers/a',
+        body: {
+          type: 'POT',
+          name: 'Tall pot',
+          material: null,
+          diameterMm: 131,
+          hasDrainage: false,
+          soil: 'Mix',
+          hasMossPole: false,
+          locationId: null,
+        },
+      },
+    ])
+  })
+
+  it('edits a plant, and goes back to its details on Cancel', async () => {
+    movedOnce()
+    await details('Ivy')
+    click('Edit')
+    click('Cancel')
+    expect(await screen.findByRole('heading', { name: 'History' })).toBeInTheDocument()
+    click('Edit')
+    fireEvent.change(screen.getByLabelText('Species'), { target: { value: 'Hedera helix' } })
+    click('Save changes')
+    await said('Ivy updated.')
+    expect(posts).toEqual([
+      {
+        method: 'PATCH',
+        path: '/api/plants/1',
+        body: { nickname: 'Ivy', species: 'Hedera helix' },
+      },
+    ])
+  })
+
+  it('corrects the day and place of a move', async () => {
+    movedOnce()
+    await details('Ivy')
+    click(/^Correct Long pot/)
+    expect(screen.getByLabelText('Where')).toHaveValue('a')
+    expect(screen.getByLabelText('Moved on')).toHaveValue('2026-03-01')
+    fireEvent.change(screen.getByLabelText('Where'), { target: { value: 'WATER' } })
+    fireEvent.change(screen.getByLabelText('Moved on'), { target: { value: '2026-02-01' } })
+    click('Save changes')
+    await said("Ivy's history corrected.")
+    expect(posts).toEqual([
+      {
+        method: 'PATCH',
+        path: '/api/plants/1/stays/s2',
+        body: { to: { kind: 'WATER', locationId: null }, on: '2026-02-01' },
+      },
+    ])
+  })
+
+  it('says what happens before removing a move', async () => {
+    movedOnce()
+    await details('Ivy')
+    click(/^Correct Long pot/)
+    click('This move never happened')
+    expect(screen.getByText(/staying where it was before: Big pot/)).toBeInTheDocument()
+    expect(posts).toEqual([])
+    click('Remove move')
+    await said("Ivy's history corrected.")
+    expect(posts).toEqual([
+      { method: 'DELETE', path: '/api/plants/1/stays/s2', body: undefined },
+    ])
+  })
+
+  it('says what will be lost before removing a plant, then goes to its pot', async () => {
+    movedOnce()
+    await details('Ivy')
+    click('Remove')
+    expect(screen.getByRole('dialog')).toHaveTextContent(/its history: 2 stays since .*2026/)
+    click('Keep it')
+    expect(posts).toEqual([])
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Remove' })).toBeEnabled())
+    click('Remove')
+    data['saved'] = { id: '1' }
+    data['/api/plants'] = [plant('2', 'Fern', pot('a', 'Long pot'))]
+    click('Remove plant')
+    await said('Ivy removed.')
+    expect(posts).toEqual([{ method: 'DELETE', path: '/api/plants/1', body: undefined }])
+    expect(screen.getByRole('heading', { name: 'Long pot' })).toHaveFocus()
+  })
+
+  it('removes an unused pot, and explains when a used one has to stay', async () => {
+    sharedPot()
+    data['/api/containers/a'] = {
+      ...pot('a', 'Long pot'),
+      history: [
+        { id: 's', plant: plant('1', 'Ivy', null), startedOn: '2026-01-01', endedOn: null },
+      ],
+    }
+    data['/api/containers/b'] = { ...pot('b', 'Big pot'), history: [] }
+    await details('Long pot')
+    click('Remove')
+    expect(screen.getByRole('dialog')).toHaveTextContent('Ivy has lived in it')
+    expect(screen.queryByRole('button', { name: 'Remove pot' })).not.toBeInTheDocument()
+    click('Back')
+    click('Close')
+
+    click('Details of Big pot')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Remove' })).toBeEnabled())
+    click('Remove')
+    data['saved'] = { id: 'b' }
+    data['/api/containers'] = [pot('a', 'Long pot')]
+    click('Remove pot')
+    await said('Big pot removed.')
+    expect(posts).toEqual([{ method: 'DELETE', path: '/api/containers/b', body: undefined }])
+    expect(screen.getByRole('heading', { name: 'Long pot' })).toHaveFocus()
+  })
+
+  it('goes to the top after removing the last pot', async () => {
+    data['/api/containers'] = [pot('b', 'Big pot')]
+    data['/api/containers/b'] = { ...pot('b', 'Big pot'), history: [] }
+    await details('Big pot')
+    click('Remove')
+    data['saved'] = { id: 'b' }
+    data['/api/containers'] = []
+    click('Remove pot')
+    await said('Big pot removed.')
+    expect(screen.getByRole('heading', { name: 'Potluck' })).toHaveFocus()
   })
 })

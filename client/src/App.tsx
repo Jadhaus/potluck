@@ -2,20 +2,14 @@ import type { Container, Plant } from '@potluck/shared'
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { api, type Everything } from './api'
-import { AddContainer, AddPlant, MovePlant, type Saved } from './forms'
-import { History, type HistoryOf } from './History'
+import type { Saved } from './forms'
+import { OpenPanel, type Panel } from './Panel'
 import { Plate, Sprout } from './pictures'
 import { Button, card } from './ui'
-import { nameAll, placementWords, plantName, potFacts } from './words'
+import { nameAll, placementWords, plantName, potDetails } from './words'
 
 const retryDelayMs = 2000
 const savedMessageMs = 6000
-
-type Panel =
-  | { show: 'add-pot' }
-  | { show: 'add-plant' }
-  | { show: 'move'; plant: Plant }
-  | { show: 'history'; of: HistoryOf }
 
 export function App() {
   const [everything, setEverything] = useState<Everything>()
@@ -71,14 +65,14 @@ export function App() {
       setPanel(undefined)
       setSaved(result)
     })
-    // Show the new or moved item. If the list couldn't refresh, go back to the button.
-    const name = document.getElementById(result.id)
+    // Show the new or changed item, or what's next to a removed one. If the list couldn't refresh, go back to the button.
+    const name = document.getElementById(result.id ?? 'title')
     ;(name ?? opener.current)?.focus({ preventScroll: true })
     name?.closest('li')?.scrollIntoView({ block: 'nearest' })
   }
 
   const itemClass = (id: string) =>
-    `scroll-mt-4 scroll-mb-24 ${saved?.id === id ? 'just-saved' : ''}`
+    `scroll-mt-4 scroll-mb-24 ${saved?.id === id && !saved.removed ? 'just-saved' : ''}`
 
   const names = everything && nameAll(everything)
   const plantLabel = (plant: Plant) => names?.plants.get(plant.id) ?? plantName(plant)
@@ -111,15 +105,10 @@ export function App() {
         </Button>
         <Button
           look="quiet"
-          aria-label={`History of ${plantLabel(plant)}`}
-          onClick={(event) =>
-            open(event, {
-              show: 'history',
-              of: { kind: 'plant', id: plant.id, name: plantLabel(plant) },
-            })
-          }
+          aria-label={`Details of ${plantLabel(plant)}`}
+          onClick={(event) => open(event, { show: 'plant', plant })}
         >
-          History
+          Details
         </Button>
       </div>
     </li>
@@ -136,27 +125,15 @@ export function App() {
           <div className="min-w-0 flex-1 wrap-anywhere">
             <h3 id={container.id} tabIndex={-1} className="text-xl leading-[1.15] outline-none">{name}</h3>
             <p className="mt-0.5 text-[0.9375rem] text-muted">
-              {[
-                ...potFacts(container, plants),
-                container.soil,
-                container.hasMossPole && 'Moss pole',
-                container.hasDrainage === false && 'No drainage',
-              ]
-                .filter(Boolean)
-                .join('\u00a0· ')}
+              {potDetails(container, plants)}
             </p>
           </div>
           <Button
             look="quiet"
-            aria-label={`History of ${label}`}
-            onClick={(event) =>
-              open(event, {
-                show: 'history',
-                of: { kind: 'container', id: container.id, name: label },
-              })
-            }
+            aria-label={`Details of ${label}`}
+            onClick={(event) => open(event, { show: 'pot', pot: container })}
           >
-            History
+            Details
           </Button>
         </div>
         {plants.length > 0 ? (
@@ -175,7 +152,7 @@ export function App() {
   return (
     <main className="mx-auto grid max-w-2xl gap-6 px-4 py-6">
       <header className="flex flex-wrap items-center gap-3">
-        <h1 className="flex-1 text-[2rem] leading-[1.1]">Potluck</h1>
+        <h1 id="title" tabIndex={-1} className="flex-1 text-[2rem] leading-[1.1] outline-none">Potluck</h1>
         {everything && (
           <>
             <Button
@@ -204,17 +181,14 @@ export function App() {
         !everything && <p>Loading…</p>
       )}
 
-      {everything && panel?.show === 'add-pot' && (
-        <AddContainer everything={everything} onDone={done} onCancel={close} />
-      )}
-      {everything && panel?.show === 'add-plant' && (
-        <AddPlant everything={everything} onDone={done} onCancel={close} />
-      )}
-      {everything && panel?.show === 'move' && (
-        <MovePlant plant={panel.plant} everything={everything} onDone={done} onCancel={close} />
-      )}
-      {everything && panel?.show === 'history' && (
-        <History of={panel.of} everything={everything} onClose={close} />
+      {everything && panel && (
+        <OpenPanel
+          panel={panel}
+          everything={everything}
+          go={setPanel}
+          onDone={done}
+          onClose={close}
+        />
       )}
 
       {empty && (

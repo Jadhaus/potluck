@@ -82,7 +82,6 @@
   @keyframes sheet-in {
     from {
       translate: 0 2rem;
-      opacity: 0;
     }
   }
 }

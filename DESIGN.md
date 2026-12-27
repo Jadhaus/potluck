@@ -255,13 +255,21 @@ and the field gets the focus. A problem with no field goes above the buttons.
 
 ### Sheets
 
-Forms and histories open over the page, which dims and stays exactly where it was.
+Forms and details open over the page, which dims and stays exactly where it was.
 A sheet rises from the bottom on a phone and sits in the middle on a wider screen.
 
 - 18px corners, card colour, title first. Its buttons stay in reach at the bottom.
 - Cancel, Escape, the back gesture and a tap outside all leave it. If something was
   entered, it asks first, right where the buttons were.
-- Closing it returns to the button that opened it. Never put one sheet over another.
+- Closing it returns to the button that opened it. Never put one sheet over another: the
+  next one takes its place, and leaving that goes back.
+- A row has room for two links, so a row's other actions live in its **Details** sheet.
+
+### Removing
+
+The question names the thing, says exactly what will be deleted and that it can't be
+undone. "Remove" has a warning-red outline and sits next to "Keep it". When something
+can't be removed, say why and what to do instead, rather than fading the button.
 
 ### Saved messages
 

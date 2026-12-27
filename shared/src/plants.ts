@@ -132,4 +132,6 @@ export type Plant = z.infer<typeof plantSchema>
 export type PlantSummary = z.infer<typeof plantSummary>
 export type PlantDetail = z.infer<typeof plantDetailSchema>
 export type PlantInput = z.infer<typeof plantInput>
+export type ContainerPatch = z.infer<typeof containerPatch>
+export type PlantPatch = z.infer<typeof plantPatch>
 export type MoveInput = z.infer<typeof moveInput>

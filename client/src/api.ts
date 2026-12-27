@@ -5,9 +5,11 @@ import {
   plantDetailSchema,
   plantSchema,
   type ContainerInput,
+  type ContainerPatch,
   type LocationInput,
   type MoveInput,
   type PlantInput,
+  type PlantPatch,
 } from '@potluck/shared'
 import { z } from 'zod'
 
@@ -22,19 +24,27 @@ export class ApiError extends Error {
   }
 }
 
+const removed = z.object({ id: z.string() })
 const errorBody = z.object({ error: z.string(), field: z.string().optional() })
 
-async function call<T>(schema: z.ZodType<T>, path: string, body?: object): Promise<T> {
+async function call<T>(
+  schema: z.ZodType<T>,
+  path: string,
+  body?: object,
+  method = body ? 'POST' : 'GET',
+): Promise<T> {
   let response: Response
   let data: unknown
   try {
     response = await fetch(
       `/api${path}`,
-      body && {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      },
+      method === 'GET'
+        ? undefined
+        : {
+            method,
+            headers: body && { 'Content-Type': 'application/json' },
+            body: body && JSON.stringify(body),
+          },
     )
     data = await response.json()
   } catch {
@@ -63,6 +73,16 @@ export const api = {
   addPlant: (input: PlantInput) => call(plantDetailSchema, '/plants', input),
   movePlant: (id: string, input: MoveInput) =>
     call(plantDetailSchema, `/plants/${id}/moves`, input),
+  editContainer: (id: string, input: ContainerPatch) =>
+    call(containerDetailSchema, `/containers/${id}`, input, 'PATCH'),
+  editPlant: (id: string, input: PlantPatch) =>
+    call(plantDetailSchema, `/plants/${id}`, input, 'PATCH'),
+  correctStay: (id: string, stayId: string, input: MoveInput) =>
+    call(plantDetailSchema, `/plants/${id}/stays/${stayId}`, input, 'PATCH'),
+  removeStay: (id: string, stayId: string) =>
+    call(plantDetailSchema, `/plants/${id}/stays/${stayId}`, undefined, 'DELETE'),
+  removeContainer: (id: string) => call(removed, `/containers/${id}`, undefined, 'DELETE'),
+  removePlant: (id: string) => call(removed, `/plants/${id}`, undefined, 'DELETE'),
 }
 
 export type Everything = Awaited<ReturnType<typeof api.everything>>

@@ -152,6 +152,127 @@ describe('refuses', () => {
   })
 })
 
+describe('fixes mistakes', () => {
+  const water = { kind: 'WATER', locationId: null }
+  const correct = (plant: string, stay: string, body: object) =>
+    api.patch(`/api/plants/${plant}/stays/${stay}`).send(body)
+  const historyOf = async (id: string) => (await get<PlantDetail>(`/plants/${id}`)).history
+  const days = (history: PlantDetail['history']) =>
+    history.map((stay) => [stay.container?.name ?? stay.kind, stay.startedOn, stay.endedOn])
+
+  /** In A from January, B from March and C from May. */
+  async function moved(
+    third = 'C',
+    dates: [string, string, string] = ['2026-01-01', '2026-03-01', '2026-05-01'],
+  ) {
+    const pots: Record<string, ContainerDetail> = {}
+    for (const name of ['A', 'B', 'C', 'D']) pots[name] = await addPot({ name })
+    const ivy = await addPlant('Ivy', inPot(pots['A']!), dates[0])
+    await post(`/plants/${ivy.id}/moves`, { to: inPot(pots['B']!), on: dates[1] })
+    await post(`/plants/${ivy.id}/moves`, { to: inPot(pots[third]!), on: dates[2] })
+    const [c, b, a] = await historyOf(ivy.id)
+    return { ivy, pots, a: a!, b: b!, c: c! }
+  }
+
+  it('corrects the first, a middle and the current stay without leaving gaps', async () => {
+    const { ivy, pots, a, b, c } = await moved()
+    await correct(ivy.id, b.id, { to: inPot(pots['D']!), on: '2026-02-01' }).expect(200)
+    await correct(ivy.id, a.id, { to: water, on: '2025-12-01' }).expect(200)
+    await correct(ivy.id, c.id, { to: inPot(pots['B']!), on: '2026-06-01' }).expect(200)
+    expect(days(await historyOf(ivy.id))).toEqual([
+      ['B', '2026-06-01', null],
+      ['D', '2026-02-01', '2026-06-01'],
+      ['WATER', '2025-12-01', '2026-02-01'],
+    ])
+  })
+
+  it('corrects one of two moves on the same day', async () => {
+    const { ivy, pots, b } = await moved('C', ['2026-01-01', '2026-03-01', '2026-03-01'])
+    await correct(ivy.id, b.id, { to: inPot(pots['D']!), on: '2026-03-01' }).expect(200)
+    expect(days(await historyOf(ivy.id))).toEqual([
+      ['C', '2026-03-01', null],
+      ['D', '2026-03-01', '2026-03-01'],
+      ['A', '2026-01-01', '2026-03-01'],
+    ])
+  })
+
+  it('refuses a correction that makes no sense, and changes nothing', async () => {
+    const { ivy, pots, a, b } = await moved()
+    const before = await historyOf(ivy.id)
+    const D = inPot(pots['D']!)
+    for (const [stay, body, status, field] of [
+      [b.id, { to: inPot(pots['A']!), on: '2026-03-01' }, 409, 'to'],
+      [b.id, { to: inPot(pots['C']!), on: '2026-03-01' }, 409, 'to'],
+      [b.id, { to: D, on: '2025-12-31' }, 409, 'on'],
+      [b.id, { to: D, on: '2026-05-02' }, 409, 'on'],
+      [a.id, { to: D, on: '2999-01-01' }, 400, 'on'],
+      [b.id, { to: inPot({ id: 'nope' }), on: '2026-03-01' }, 400, 'to'],
+      ['nope', { to: D, on: '2026-03-01' }, 404, undefined],
+    ] as const) {
+      const res = await correct(ivy.id, stay, body)
+      expect([res.status, res.body.field]).toEqual([status, field])
+    }
+    // Another plant's stay is not this plant's to change.
+    const fern = await addPlant('Fern', water)
+    await correct(fern.id, b.id, { to: D, on: '2026-03-01' }).expect(404)
+    await api.delete(`/api/plants/${fern.id}/stays/${b.id}`).expect(404)
+    expect(await historyOf(ivy.id)).toEqual(before)
+  })
+
+  it('removes a move that never happened', async () => {
+    const remove = (plant: string, stay: string) =>
+      api.delete(`/api/plants/${plant}/stays/${stay}`)
+    const { ivy, a, b, c } = await moved()
+    await remove(ivy.id, c.id).expect(200)
+    expect(days(await historyOf(ivy.id))).toEqual([
+      ['B', '2026-03-01', null],
+      ['A', '2026-01-01', '2026-03-01'],
+    ])
+    await remove(ivy.id, a.id).expect(200)
+    expect(days(await historyOf(ivy.id))).toEqual([['B', '2026-03-01', null]])
+    await remove(ivy.id, b.id).expect(409)
+    expect(await historyOf(ivy.id)).toHaveLength(1)
+  })
+
+  it('joins the two halves when a move away and back never happened', async () => {
+    const { ivy, b } = await moved('A')
+    await api.delete(`/api/plants/${ivy.id}/stays/${b.id}`).expect(200)
+    expect(days(await historyOf(ivy.id))).toEqual([['A', '2026-01-01', null]])
+  })
+
+  it('removes a plant and its history, and leaves its potmates alone', async () => {
+    const { ivy, pots } = await moved()
+    const fern = await addPlant('Fern', inPot(pots['C']!))
+    await api.delete(`/api/plants/${ivy.id}`).expect(200)
+    await api.get(`/api/plants/${ivy.id}`).expect(404)
+    expect((await get<ContainerDetail>(`/containers/${pots['A']!.id}`)).history).toEqual([])
+    expect(await historyOf(fern.id)).toHaveLength(1)
+    await api.delete(`/api/plants/${ivy.id}`).expect(404)
+  })
+
+  it('keeps a plant that others were grown from', async () => {
+    const [parent, child] = [await addPlant('Ivy', water), await addPlant('Baby', water)]
+    await database.plantParent.create({ data: { parentId: parent.id, childId: child.id } })
+    await api.delete(`/api/plants/${parent.id}`).expect(409)
+    expect(await historyOf(parent.id)).toHaveLength(1)
+    await api.delete(`/api/plants/${child.id}`).expect(200)
+    await api.delete(`/api/plants/${parent.id}`).expect(200)
+  })
+
+  it('removes a pot only when no plant has lived in it', async () => {
+    const { pots } = await moved()
+    await api.delete(`/api/containers/${pots['A']!.id}`).expect(409)
+    await api.delete(`/api/containers/${pots['C']!.id}`).expect(409)
+    await api.delete(`/api/containers/${pots['D']!.id}`).expect(200)
+    await api.delete(`/api/containers/${pots['D']!.id}`).expect(404)
+    expect((await get<ContainerDetail[]>('/containers')).map((pot) => pot.name)).toEqual([
+      'A',
+      'B',
+      'C',
+    ])
+  })
+})
+
 describe('the database itself refuses', () => {
   const day = new Date('2026-01-01')
 

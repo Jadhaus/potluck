@@ -1,21 +1,25 @@
 import type { Container, Destination, Location, Placement, Plant } from '@potluck/shared'
 import { useState } from 'react'
 import { api, ApiError, type Everything } from './api'
-import { Button, Checkbox, Form, SelectField, TextField } from './ui'
+import { Button, Checkbox, Form, MoreDetails, SelectField, TextField } from './ui'
 import {
   describeContainer,
-  inchesToMm,
+  fromMm,
   locationWords,
   nameAll,
   materialWords,
-  mmToInches,
   pastPlace,
   plantName,
   plantsIn,
   potFacts,
+  savedUnit,
+  saveUnit,
+  toMm,
   today,
   towards,
   typeWords,
+  unitWords,
+  type Unit,
 } from './words'
 
 /** What to say after saving, and the pot or plant to show. */
@@ -97,29 +101,77 @@ function options(words: Record<string, string>) {
   ))
 }
 
+/** A pot's width, in the unit this device used last. */
+function useWidth(mm: number | null) {
+  const [unit, setUnit] = useState(savedUnit)
+  const shown = (unit: Unit) => (mm ? String(fromMm(mm, unit)) : '')
+  const [value, setValue] = useState(shown(unit))
+
+  function change(next: Unit) {
+    // Converts a saved size. A typed one stays: picking the unit says what was meant.
+    if (value === shown(unit)) setValue(shown(next))
+    setUnit(next)
+  }
+
+  const fields = (
+    // Lined up at the bottom, because the longer label can wrap.
+    <div className="flex items-end gap-3">
+      <div className="min-w-0 flex-1">
+        <TextField
+          label="Width across the top"
+          name="diameterMm"
+          type="number"
+          inputMode="decimal"
+          min="0.5"
+          max={unit === 'cm' ? 990 : 390}
+          step="any"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+        />
+      </div>
+      <div className="w-28">
+        <SelectField
+          label="Unit"
+          name="unit"
+          required
+          value={unit}
+          onChange={(e) => change(e.target.value as Unit)}
+        >
+          {options(unitWords)}
+        </SelectField>
+      </div>
+    </div>
+  )
+
+  return {
+    fields,
+    unit,
+    // Shown rounded, so an untouched size goes back exactly as it was.
+    mm: () => (value === shown(unit) ? mm : value ? toMm(Number(value), unit) : null),
+  }
+}
+
 /** Adds a pot, or edits one. */
-export function PotForm(props: FormProps & { pot?: Container }) {
-  const { everything, pot, onDone, onCancel } = props
-  const location = useLocationPicker(everything.locations, pot?.location)
-  const inches = pot?.diameterMm ? String(mmToInches(pot.diameterMm)) : ''
+export function PotForm(props: FormProps & { pot?: Container; startIn?: Location | null }) {
+  const { everything, pot, startIn, onDone, onCancel } = props
+  const location = useLocationPicker(everything.locations, pot ? pot.location : startIn)
+  const width = useWidth(pot?.diameterMm ?? null)
   const drainage = { true: 'yes', false: 'no', null: '' }[String(pot?.hasDrainage ?? null)]
 
   async function save(data: FormData) {
-    const width = read(data, 'inches')
     const holes = read(data, 'drainage')
     const input = {
       type: read(data, 'type') as Container['type'],
       name: read(data, 'name'),
       material: read(data, 'material') as Container['material'],
-      // Shown rounded, so an untouched size goes back exactly as it was.
-      diameterMm:
-        pot && (width ?? '') === inches ? pot.diameterMm : width ? inchesToMm(Number(width)) : null,
+      diameterMm: width.mm(),
       hasDrainage: holes === null ? null : holes === 'yes',
       soil: read(data, 'soil'),
       hasMossPole: data.has('mossPole'),
       locationId: await location.resolve(data),
     }
     const saved = await (pot ? api.editContainer(pot.id, input) : api.addContainer(input))
+    saveUnit(width.unit)
     await onDone({
       id: saved.id,
       message: `${saved.name ?? describeContainer(saved)} ${pot ? 'updated' : 'added'}.`,
@@ -133,37 +185,25 @@ export function PotForm(props: FormProps & { pot?: Container }) {
       onSubmit={save}
       onCancel={onCancel}
     >
-      <SelectField label="Type" name="type" defaultValue={pot?.type}>
+      <SelectField label="Type" name="type" required defaultValue={pot?.type}>
         {options(typeWords)}
       </SelectField>
-      <TextField
-        label="Name (optional)"
-        name="name"
-        maxLength={100}
-        defaultValue={pot?.name ?? ''}
-      />
+      {location.fields}
+      {width.fields}
       <SelectField label="Material" name="material" defaultValue={pot?.material ?? ''}>
         <option value="">Not sure</option>
         {options(materialWords)}
       </SelectField>
-      <TextField
-        label="Width across the top, in inches"
-        name="inches"
-        type="number"
-        inputMode="decimal"
-        min="0.5"
-        max="390"
-        step="any"
-        defaultValue={inches}
-      />
-      <SelectField label="Drainage holes" name="drainage" defaultValue={drainage}>
-        <option value="">Not sure</option>
-        <option value="yes">Yes</option>
-        <option value="no">No</option>
-      </SelectField>
-      <TextField label="Soil" name="soil" maxLength={500} defaultValue={pot?.soil ?? ''} />
-      <Checkbox label="Has a moss pole" name="mossPole" defaultChecked={pot?.hasMossPole} />
-      {location.fields}
+      <MoreDetails open={pot !== undefined}>
+        <TextField label="Name" name="name" maxLength={100} defaultValue={pot?.name ?? ''} />
+        <SelectField label="Drainage holes" name="drainage" defaultValue={drainage}>
+          <option value="">Not sure</option>
+          <option value="yes">Yes</option>
+          <option value="no">No</option>
+        </SelectField>
+        <TextField label="Soil" name="soil" maxLength={500} defaultValue={pot?.soil ?? ''} />
+        <Checkbox label="Has a moss pole" name="mossPole" defaultChecked={pot?.hasMossPole} />
+      </MoreDetails>
     </Form>
   )
 }
@@ -171,12 +211,12 @@ export function PotForm(props: FormProps & { pot?: Container }) {
 /** Picks a pot, water or the ground. */
 function useDestinationPicker(
   everything: Everything,
-  { without, start }: { without?: string; start?: Placement } = {},
+  { without, start, potId = '' }: { without?: string; start?: Placement; potId?: string } = {},
 ) {
   const { containers, plants, locations } = everything
   const names = nameAll(everything).pots
   const choices = containers.filter((container) => container.id !== without)
-  const [value, setValue] = useState(start ? (start.container?.id ?? start.kind) : '')
+  const [value, setValue] = useState(start ? (start.container?.id ?? start.kind) : potId)
   const location = useLocationPicker(locations, start?.container ? null : start?.location)
   const potless = value === 'WATER' || value === 'GROUND'
 
@@ -245,18 +285,25 @@ const NameFields = ({ plant }: { plant?: Plant }) => (
     <TextField
       label="Nickname"
       name="nickname"
+      optional={false}
       maxLength={100}
       defaultValue={plant?.nickname ?? ''}
     />
-    <TextField label="Species" name="species" maxLength={200} defaultValue={plant?.species ?? ''} />
+    <TextField
+      label="Species"
+      name="species"
+      optional={false}
+      maxLength={200}
+      defaultValue={plant?.species ?? ''}
+    />
   </>
 )
 
 const arrived = (plant: Plant, how: 'added' | 'moved', before: Everything) =>
   `${[plantName(plant), how, plant.placement && towards(plant.placement, before)].filter(Boolean).join(' ')}.`
 
-export function AddPlant({ everything, onDone, onCancel }: FormProps) {
-  const destination = useDestinationPicker(everything)
+export function AddPlant({ potId, everything, onDone, onCancel }: FormProps & { potId?: string }) {
+  const destination = useDestinationPicker(everything, { potId })
 
   async function save(data: FormData) {
     const plant = await api.addPlant({

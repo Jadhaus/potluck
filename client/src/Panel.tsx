@@ -1,13 +1,17 @@
-import type { Container, ContainerDetail, Placement, Plant } from '@potluck/shared'
+import type { Container, ContainerDetail, Location, Placement, Plant } from '@potluck/shared'
 import type { Everything } from './api'
 import { PlantDetails, PotDetails } from './Details'
 import { AddPlant, CorrectStay, EditPlant, MovePlant, PotForm, type Saved } from './forms'
 import { RemovePlant, RemovePot, RemoveStay } from './remove'
+import { Sheet } from './Sheet'
+import { Button, SheetActions } from './ui'
 import { nameAll, plantName } from './words'
 
 export type Panel =
-  | { show: 'add-pot' }
-  | { show: 'add-plant' }
+  | { show: 'add-pot'; startIn?: Location | null }
+  /** Leaving goes to `back`. `run` is for adding one thing after another. */
+  | { show: 'add-plant'; potId?: string; back?: Panel; run?: true }
+  | { show: 'next'; added: 'pot' | 'plant'; saved: Saved; potId: string | undefined }
   | { show: 'move'; plant: Plant }
   | { show: 'plant'; plant: Plant }
   | { show: 'edit-plant'; plant: Plant }
@@ -23,10 +27,12 @@ export function OpenPanel(props: {
   panel: Panel
   everything: Everything
   go: (next: Panel) => void
-  onDone: (saved: Saved) => Promise<void>
+  /** Reloads, then opens `next` or shows what was saved. */
+  onDone: (saved: Saved, next?: (now: Everything) => Panel) => Promise<void>
+  onShow: (saved: Saved) => void
   onClose: () => void
 }) {
-  const { panel, everything, go, onDone, onClose } = props
+  const { panel, everything, go, onDone, onShow, onClose } = props
   const names = nameAll(everything)
   const adding = { everything, onDone, onCancel: onClose }
   const changing = {
@@ -40,9 +46,65 @@ export function OpenPanel(props: {
 
   switch (panel.show) {
     case 'add-pot':
-      return <PotForm {...adding} />
-    case 'add-plant':
-      return <AddPlant {...adding} />
+      return (
+        <PotForm
+          {...adding}
+          startIn={panel.startIn}
+          onDone={(saved) =>
+            onDone(saved, () => ({ show: 'next', added: 'pot', saved, potId: saved.id }))
+          }
+        />
+      )
+    case 'add-plant': {
+      const { potId, back, run } = panel
+      return (
+        <AddPlant
+          {...adding}
+          potId={potId}
+          onDone={(saved) =>
+            onDone(
+              saved,
+              run &&
+                ((now) => {
+                  const plant = now.plants.find(({ id }) => id === saved.id)
+                  return { show: 'next', added: 'plant', saved, potId: plant?.placement?.container?.id }
+                }),
+            )
+          }
+          onCancel={back ? () => go(back) : onClose}
+        />
+      )
+    }
+    case 'next': {
+      const { added, saved, potId } = panel
+      const pot = everything.containers.find(({ id }) => id === potId)
+      const addPlant = pot && (
+        <Button
+          key="plant"
+          look={added === 'pot' ? 'primary' : 'secondary'}
+          onClick={() => go({ show: 'add-plant', potId, back: panel, run: true })}
+        >
+          {added === 'pot' ? 'Add a plant to it' : 'Add another plant to this pot'}
+        </Button>
+      )
+      const addPot = (
+        <Button
+          key="pot"
+          look={added === 'pot' ? 'secondary' : 'primary'}
+          onClick={() => go({ show: 'add-pot', startIn: pot?.location })}
+        >
+          Add another pot
+        </Button>
+      )
+      return (
+        <Sheet title={saved.message.replace(/\.$/, '')} onLeave={() => onShow(saved)}>
+          <SheetActions>
+            {added === 'pot' ? [addPlant, addPot] : [addPot, addPlant]}
+            <Button onClick={() => onShow(saved)}>Done</Button>
+          </SheetActions>
+        </Sheet>
+      )
+    }
     case 'move':
       return <MovePlant {...adding} plant={panel.plant} />
     case 'plant': {
@@ -89,6 +151,7 @@ export function OpenPanel(props: {
           name={names.pots.get(pot.id) ?? 'Pot'}
           pot={pot}
           everything={everything}
+          onAddPlant={() => go({ show: 'add-plant', potId: pot.id, back: panel })}
           onEdit={() => go({ show: 'edit-pot', pot })}
           onRemove={(history) => go({ show: 'remove-pot', pot, history })}
           onClose={onClose}

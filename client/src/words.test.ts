@@ -3,10 +3,11 @@ import { describe, expect, it } from 'vitest'
 import {
   dayWords,
   describeContainer,
-  inchesToMm,
   nameAll,
   pastPlace,
   potFacts,
+  saveUnit,
+  toMm,
   towards,
 } from './words'
 
@@ -15,7 +16,7 @@ const pot = {
   name: null,
   type: 'POT',
   material: 'TERRACOTTA',
-  diameterMm: inchesToMm(6),
+  diameterMm: toMm(6, 'in'),
   location: null,
 } as const
 
@@ -23,6 +24,8 @@ describe('words', () => {
   it('describes a pot with no name', () => {
     expect(describeContainer(pot)).toBe('6-inch terracotta pot')
     expect(describeContainer({ ...pot, material: null, diameterMm: null })).toBe('Pot')
+    saveUnit('cm')
+    expect(describeContainer(pot)).toBe('15.2 cm terracotta pot')
   })
 
   it('never shifts a day by time zone', () => {

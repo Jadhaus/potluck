@@ -42,6 +42,7 @@ const Problem = createContext<{ message: string; field?: string } | undefined>(u
 /** A label, its control, and what's wrong with it if the server refused it. */
 function Field(props: {
   label: string
+  optional: boolean
   name?: string
   children: (control: { id: string; 'aria-invalid'?: true; 'aria-describedby'?: string }) => ReactNode
 }) {
@@ -52,6 +53,7 @@ function Field(props: {
     <div>
       <label htmlFor={id} className="mb-1 block font-semibold">
         {props.label}
+        {props.optional && <span className="font-normal text-muted"> (optional)</span>}
       </label>
       {props.children(
         wrong ? { id, 'aria-invalid': true, 'aria-describedby': `${id}-problem` } : { id },
@@ -65,17 +67,25 @@ function Field(props: {
   )
 }
 
-export function TextField({ label, ...props }: { label: string } & ComponentProps<'input'>) {
+/** Anything not required says so. For "one of these two", say that nearby and pass false. */
+interface Labelled {
+  label: string
+  optional?: boolean
+}
+
+export function TextField(all: Labelled & ComponentProps<'input'>) {
+  const { label, optional = !all.required, ...props } = all
   return (
-    <Field label={label} name={props.name}>
+    <Field label={label} optional={optional} name={props.name}>
       {(control) => <input {...control} className={field} {...props} />}
     </Field>
   )
 }
 
-export function SelectField({ label, ...props }: { label: string } & ComponentProps<'select'>) {
+export function SelectField(all: Labelled & ComponentProps<'select'>) {
+  const { label, optional = !all.required, ...props } = all
   return (
-    <Field label={label} name={props.name}>
+    <Field label={label} optional={optional} name={props.name}>
       {(control) => (
         <div className="relative">
           <select {...control} className={`${field} appearance-none pr-10`} {...props} />
@@ -103,6 +113,30 @@ export function Checkbox({ label, ...props }: { label: string } & ComponentProps
       <input type="checkbox" className="size-5" {...props} />
       {label}
     </label>
+  )
+}
+
+/** Fields most people can skip. Still sent with the form while closed. */
+export function MoreDetails({ open, children }: { open: boolean; children: ReactNode }) {
+  return (
+    <details open={open} className="group">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-control font-semibold [&::-webkit-details-marker]:hidden">
+        <svg
+          aria-hidden
+          viewBox="0 0 24 24"
+          className="size-5 text-muted group-open:rotate-90"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="m9 6 6 6-6 6" />
+        </svg>
+        More details
+      </summary>
+      <div className="mt-2 grid gap-4">{children}</div>
+    </details>
   )
 }
 
@@ -141,7 +175,11 @@ export function Form(props: {
 
   useEffect(() => {
     const control = problem?.field && ref.current?.elements.namedItem(problem.field)
-    if (control instanceof HTMLElement) control.focus()
+    if (!(control instanceof HTMLElement)) return
+    // It can't get the focus while it's folded away.
+    const folded = control.closest('details')
+    if (folded) folded.open = true
+    control.focus()
   }, [problem])
 
   async function submit(event: FormEvent<HTMLFormElement>) {

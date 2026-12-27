@@ -8,8 +8,6 @@ import type {
 } from '@potluck/shared'
 import type { Everything } from './api'
 
-const mmPerInch = 25.4
-
 export const typeWords = {
   POT: 'Pot',
   HANGING_BASKET: 'Hanging basket',
@@ -32,8 +30,30 @@ export const materialWords = {
   OTHER: 'Other',
 } satisfies Record<NonNullable<ContainerSummary['material']>, string>
 
-export const inchesToMm = (inches: number) => Math.round(inches * mmPerInch)
-export const mmToInches = (mm: number) => Math.round((mm / mmPerInch) * 10) / 10
+export const unitWords = { in: 'inches', cm: 'cm' }
+export type Unit = keyof typeof unitWords
+const mmPer = { in: 25.4, cm: 10 } satisfies Record<Unit, number>
+const unitKey = 'potluck-unit'
+
+/** The unit last used on this device. Sizes are saved in mm, so people can differ. */
+export function savedUnit(): Unit {
+  try {
+    return localStorage.getItem(unitKey) === 'cm' ? 'cm' : 'in'
+  } catch {
+    return 'in' // Some browsers block storage.
+  }
+}
+export function saveUnit(unit: Unit) {
+  try {
+    localStorage.setItem(unitKey, unit)
+  } catch {
+    // It still works, but isn't remembered.
+  }
+}
+export const toMm = (size: number, unit: Unit) => Math.round(size * mmPer[unit])
+export const fromMm = (mm: number, unit: Unit) => Math.round((mm / mmPer[unit]) * 10) / 10
+const sizeWords = (mm: number) =>
+  savedUnit() === 'cm' ? `${fromMm(mm, 'cm')} cm` : `${fromMm(mm, 'in')}-inch`
 
 const lowerFirst = (words: string) => words.charAt(0).toLowerCase() + words.slice(1)
 const kindOf = ({ type }: ContainerSummary) => (type === 'OTHER' ? 'Container' : typeWords[type])
@@ -41,7 +61,7 @@ const kindOf = ({ type }: ContainerSummary) => (type === 'OTHER' ? 'Container' :
 /** Size and material, for example "6-inch terracotta". Empty when neither is known. */
 function build({ material, diameterMm }: ContainerSummary): string {
   const made = material && material !== 'OTHER' ? materialWords[material] : null
-  const size = diameterMm ? `${mmToInches(diameterMm)}-inch` : null
+  const size = diameterMm ? sizeWords(diameterMm) : null
   return size && made ? `${size} ${lowerFirst(made)}` : (size ?? made ?? '')
 }
 

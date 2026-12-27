@@ -19,15 +19,17 @@ export function App() {
   const opener = useRef<HTMLElement>(null)
 
   const load = useCallback(async () => {
-    setEverything(await api.everything())
+    const now = await api.everything()
+    setEverything(now)
     setFailed(false)
+    return now
   }, [])
 
   // The page can open before the server is ready, so keep trying.
   useEffect(() => {
     let stopped = false
     let retry: ReturnType<typeof setTimeout> | undefined
-    const attempt = () =>
+    const attempt = (): Promise<unknown> =>
       load().catch(() => {
         if (stopped) return
         setFailed(true)
@@ -58,9 +60,15 @@ export function App() {
     opener.current?.focus({ preventScroll: true })
   }
 
-  async function done(result: Saved) {
+  async function done(result: Saved, next?: (now: Everything) => Panel) {
     // Already saved, so a failed reload must not look like a failed save.
-    await load().catch(() => setFailed(true))
+    const now = await load().catch(() => setFailed(true))
+    // The next step needs the new list.
+    if (now && next) setPanel(next(now))
+    else show(result)
+  }
+
+  function show(result: Saved) {
     flushSync(() => {
       setPanel(undefined)
       setSaved(result)
@@ -140,7 +148,16 @@ export function App() {
           <ul className="mt-3 -mb-2.5 divide-y divide-line border-t border-line">{plants.map(plantRow)}</ul>
         ) : (
           // An unnamed pot already says so in its name.
-          container.name && <p className="mt-3 border-t border-line pt-3 text-muted">Empty</p>
+          <div className="mt-3 -mb-2.5 flex items-center gap-3 border-t border-line py-1">
+            {container.name && <p className="text-muted">Empty</p>}
+            <Button
+              look="quiet"
+              aria-label={`Add a plant to ${label}`}
+              onClick={(event) => open(event, { show: 'add-plant', potId: container.id })}
+            >
+              Add a plant
+            </Button>
+          </div>
         )}
       </li>
     )
@@ -187,6 +204,7 @@ export function App() {
           everything={everything}
           go={setPanel}
           onDone={done}
+          onShow={show}
           onClose={close}
         />
       )}

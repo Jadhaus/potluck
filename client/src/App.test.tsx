@@ -226,6 +226,105 @@ describe('App', () => {
   })
 })
 
+describe('adding several', () => {
+  const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+  const type = (label: string | RegExp, value: string) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } })
+  const kitchen = { id: 'k', name: 'Kitchen', environment: 'INDOOR' as const }
+
+  it('goes from a new pot to its plant to the next pot, without picking the pot', async () => {
+    data['/api/locations'] = [kitchen]
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a pot' }))
+    type('Location (optional)', 'k')
+    const blue = { ...pot('new', 'Blue pot'), location: kitchen }
+    data['saved'] = { ...blue, history: [] }
+    data['/api/containers'] = [blue]
+    click('Add pot')
+
+    expect(await screen.findByRole('heading', { name: 'Blue pot added' })).toHaveFocus()
+    click('Add a plant to it')
+    expect(screen.getByLabelText('Where')).toHaveValue('new')
+    click('Cancel')
+    click('Add a plant to it')
+    type('Nickname', 'Ivy')
+    data['saved'] = { ...plant('1', 'Ivy', blue), history: [] }
+    data['/api/plants'] = [plant('1', 'Ivy', blue)]
+    click('Add plant')
+
+    expect(await screen.findByRole('heading', { name: 'Ivy added to Blue pot' })).toHaveFocus()
+    expect(posts[1]).toMatchObject({
+      path: '/api/plants',
+      body: { nickname: 'Ivy', to: { kind: 'CONTAINER', containerId: 'new' } },
+    })
+    click('Add another pot')
+    expect(screen.getByLabelText('Location (optional)')).toHaveValue('k')
+    click('Cancel')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('shows the new pot after Done', async () => {
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a pot' }))
+    data['saved'] = { ...pot('new', 'Blue pot'), history: [] }
+    data['/api/containers'] = [pot('new', 'Blue pot')]
+    click('Add pot')
+    fireEvent.click(await screen.findByRole('button', { name: 'Done' }))
+    expect(screen.getByRole('status')).toHaveTextContent('Blue pot added.')
+    expect(screen.getByRole('heading', { name: 'Blue pot' })).toHaveFocus()
+  })
+
+  it('adds a plant to a pot from its card, and then just closes', async () => {
+    data['/api/containers'] = [pot('b', 'Big pot')]
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a plant to Big pot' }))
+    expect(screen.getByLabelText('Where')).toHaveValue('b')
+    type('Nickname', 'Ivy')
+    data['saved'] = { ...plant('1', 'Ivy', pot('b', 'Big pot')), history: [] }
+    data['/api/plants'] = [plant('1', 'Ivy', pot('b', 'Big pot'))]
+    click('Add plant')
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Ivy added'))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('takes centimetres, and remembers them', async () => {
+    data['/api/containers'] = [{ ...pot('b', 'Big pot'), diameterMm: 152 }]
+    data['/api/containers/b'] = { ...pot('b', 'Big pot'), diameterMm: 152, history: [] }
+    render(<App />)
+    expect(await screen.findByText('6-inch pot')).toBeInTheDocument()
+    click('Add a pot')
+    type(/^Width/, '20')
+    type('Unit', 'cm')
+    expect(screen.getByLabelText(/^Width/)).toHaveValue(20)
+    data['saved'] = { ...pot('new', 'Blue pot'), history: [] }
+    click('Add pot')
+    fireEvent.click(await screen.findByRole('button', { name: 'Done' }))
+    expect(posts[0]?.body).toMatchObject({ diameterMm: 200 })
+    expect(screen.getByText('15.2 cm pot')).toBeInTheDocument()
+
+    // Switching the unit converts a saved size, and doesn't change it.
+    click('Details of Big pot')
+    click('Edit')
+    expect(screen.getByLabelText(/^Width/)).toHaveValue(15.2)
+    type('Unit', 'in')
+    expect(screen.getByLabelText(/^Width/)).toHaveValue(6)
+    click('Save changes')
+    await waitFor(() => expect(posts).toHaveLength(2))
+    expect(posts[1]?.body).toMatchObject({ diameterMm: 152 })
+  })
+
+  it('opens More details when the problem is in there', async () => {
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a pot' }))
+    const name = screen.getByLabelText('Name (optional)')
+    expect(name.closest('details')).not.toHaveAttribute('open')
+    refuse = { error: 'Too long', field: 'name' }
+    click('Add pot')
+    await waitFor(() => expect(name).toHaveFocus())
+    expect(name.closest('details')).toHaveAttribute('open')
+  })
+})
+
 describe('fixing mistakes', () => {
   const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
   const said = (words: string) =>

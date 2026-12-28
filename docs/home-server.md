@@ -98,6 +98,18 @@ Do this once before relying on Potluck, then every few months:
 3. Check that "Restore test" is gone and your plants and their latest care are there.
 4. Log anything you did since that backup again.
 
+## Take your data out
+
+In Potluck, choose **Signed in as …**, then **Your data**. Anyone who can sign in can do this. It downloads one ZIP file:
+
+| File | What's in it |
+|---|---|
+| `plants.csv`, `pots.csv`, `care.csv`, `moves.csv`, `soil-checks.csv` | The main things, for a spreadsheet |
+| `photos` | Every photo, as Potluck keeps it: up to 1600 pixels |
+| `potluck.json` | Every record exactly as it's saved, for another app or a script |
+
+It leaves out email addresses, daily reminders, notification keys, and what Claude may do. It's a copy to keep or take elsewhere, not a backup: Potluck can't load it back in.
+
 ## Bring your plants from your computer
 
 In the main folder on your computer, with the development database running:

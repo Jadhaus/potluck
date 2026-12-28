@@ -1,0 +1,36 @@
+import type { Prisma } from '../generated/prisma/client.js'
+import type { Database } from '../lib/database.js'
+
+/** Each person's own settings, and the keys their devices are reached with. */
+type LeftOut = 'Reminder' | 'Device' | 'PushKeys'
+
+/**
+ * Every row of every table but those. A new table doesn't compile until it's added here or
+ * left out on purpose.
+ */
+export function readEverything(database: Database) {
+  return database.$transaction(
+    async (tx) =>
+      ({
+        Home: await tx.home.findMany(),
+        Location: await tx.location.findMany({ orderBy: { createdAt: 'asc' } }),
+        Container: await tx.container.findMany({ orderBy: { createdAt: 'asc' } }),
+        MossPole: await tx.mossPole.findMany(),
+        PoleSchedule: await tx.poleSchedule.findMany(),
+        Plant: await tx.plant.findMany({ orderBy: { createdAt: 'asc' } }),
+        PlantParent: await tx.plantParent.findMany(),
+        Placement: await tx.placement.findMany({ orderBy: [{ startedOn: 'asc' }, { createdAt: 'asc' }] }),
+        Schedule: await tx.schedule.findMany(),
+        CareEntry: await tx.careEntry.findMany({ orderBy: [{ doneOn: 'asc' }, { createdAt: 'asc' }] }),
+        SoilCheck: await tx.soilCheck.findMany({ orderBy: [{ checkedOn: 'asc' }, { createdAt: 'asc' }] }),
+        Postponement: await tx.postponement.findMany(),
+        Photo: await tx.photo.findMany({ orderBy: [{ takenOn: 'asc' }, { createdAt: 'asc' }] }),
+        // Only what puts a name to care and plants. Emails are how people sign in.
+        Person: await tx.person.findMany({ select: { id: true, name: true }, orderBy: { createdAt: 'asc' } }),
+      }) satisfies Record<Exclude<Prisma.ModelName, LeftOut>, object[]>,
+    // One moment in time, so nothing points to a row that was added or removed meanwhile.
+    { isolationLevel: 'RepeatableRead', timeout: 30_000 },
+  )
+}
+
+export type Everything = Awaited<ReturnType<typeof readEverything>>

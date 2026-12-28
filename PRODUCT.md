@@ -75,6 +75,7 @@ It's working when:
   Each plant is someone's or shared, and lists narrow to mine or shared. Add photos of a plant,
   compare any two, and choose to be reminded to take a new one. Install it on a phone, and get one
   notification a day, at a time each person picks, with what their own and the shared plants need.
+  Download everything as one file, with spreadsheets and photos.
 - **v1:** accounts, care logging, seasonal schedules with reasons, photos, push
   notifications and MCP (#1).
 - Self-hosted, with accounts by invitation. Moves are kept as dated history.

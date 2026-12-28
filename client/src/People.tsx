@@ -2,11 +2,12 @@ import type { ClaudeSettings, Person } from '@potluck/shared'
 import { useCallback, useEffect, useState } from 'react'
 import { api } from './api'
 import { accessWords, ClaudeForm, ConnectClaude } from './Claude'
+import { ExportForm } from './exporting'
 import { DailyReminder, reminderWords, useReminder } from './reminders'
 import { Sheet } from './Sheet'
 import { Button, Form, GoRow, SheetActions, SignOut, TextField } from './ui'
 
-type Step = 'list' | 'invite' | 'rename' | 'reminder' | 'claude' | 'connect' | { remove: Person }
+type Step = 'list' | 'invite' | 'rename' | 'reminder' | 'claude' | 'connect' | 'export' | { remove: Person }
 
 /** Everyone who can use this Potluck, and inviting or removing them. */
 export function People(props: {
@@ -132,6 +133,16 @@ export function People(props: {
     return <ConnectClaude key="connect" url={claude.url} onClose={() => go('list')} />
   }
 
+  if (step === 'export') {
+    return (
+      <ExportForm
+        key="export"
+        onStarted={() => void finish('Your download is starting.')}
+        onCancel={() => go('list')}
+      />
+    )
+  }
+
   if (typeof step === 'object') {
     const { id, name } = step.remove
     return (
@@ -195,6 +206,7 @@ export function People(props: {
         {claude && (
           <GoRow title="Claude" value={accessWords(claude.access)} onClick={() => go('claude')} />
         )}
+        <GoRow title="Your data" value="Download a copy" onClick={() => go('export')} />
       </div>
       <div className="-mt-2">
         <SignOut>Sign out</SignOut>

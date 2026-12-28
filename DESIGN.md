@@ -470,6 +470,12 @@ Set from **Signed in as …**, because it's one person's own. The row shows its 
 - Ask for permission only after **Turn on**. Where a browser can't do it, say what to do instead of
   showing a button that fails.
 
+### Your data
+
+Under **Signed in as …**, last in its rows. It says what's in the file, that it holds everyone's
+names and notes, and that it can't be loaded back in, before the one **Download** button. The browser
+shows the download itself, so Potluck only says it's starting.
+
 ### Navigation
 
 A bottom bar with labelled icons: Today, which opens first, and Plants. Plants has one **Add**

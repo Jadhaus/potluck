@@ -91,6 +91,35 @@ describe('Account', () => {
     expect(sent).toMatchObject([{ path: '/api/people/s', method: 'DELETE' }])
   })
 
+  describe('Your data', () => {
+    async function openExport() {
+      await openPeople()
+      fireEvent.click(screen.getByRole('button', { name: /^Your data/ }))
+    }
+
+    it('downloads everything', async () => {
+      const clicked = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+        expect(this.getAttribute('href')).toBe('/api/export')
+        expect(this).toHaveAttribute('download')
+      })
+      await openExport()
+      fireEvent.click(screen.getByRole('button', { name: 'Download' }))
+      expect(await screen.findByText('Your download is starting.')).toBeInTheDocument()
+      expect(clicked).toHaveBeenCalledOnce()
+      clicked.mockRestore()
+    })
+
+    it('says so when the sign-in has ended, and downloads nothing', async () => {
+      const clicked = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+      await openExport()
+      answers['GET /api/me'] = () => new Response('<html>', { status: 401 })
+      fireEvent.click(screen.getByRole('button', { name: 'Download' }))
+      expect(await screen.findByText(/Your sign-in has ended. Reload/)).toBeInTheDocument()
+      expect(clicked).not.toHaveBeenCalled()
+      clicked.mockRestore()
+    })
+  })
+
   describe('Claude', () => {
     const url = 'https://claude.example.com/mcp'
     const settings = (access: string) => () => Response.json({ access, url })

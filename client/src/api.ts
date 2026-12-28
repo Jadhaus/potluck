@@ -17,6 +17,7 @@ import {
   type PersonInput,
   type PlantInput,
   type PlantPatch,
+  type PostponeInput,
   type SchedulePatch,
   type Season,
 } from '@potluck/shared'
@@ -39,7 +40,7 @@ export class ApiError extends Error {
   }
 }
 
-const removed = z.object({ id: z.string() })
+const idOnly = z.object({ id: z.string() })
 const errorBody = z.object({ error: z.string(), field: z.string().optional() })
 
 async function call<T>(
@@ -100,7 +101,7 @@ export const api = {
   rename: (name: string) => call(personSchema, '/me', { name }, 'PATCH'),
   people: () => call(z.array(personSchema), '/people'),
   invite: (input: PersonInput) => call(personSchema, '/people', input),
-  removePerson: (id: string) => call(removed, `/people/${id}`, undefined, 'DELETE'),
+  removePerson: (id: string) => call(idOnly, `/people/${id}`, undefined, 'DELETE'),
   plant: (id: string) => call(plantDetailSchema, `/plants/${id}`),
   container: (id: string) => call(containerDetailSchema, `/containers/${id}`),
   addLocation: (input: LocationInput) => call(locationSchema, '/locations', input),
@@ -125,9 +126,12 @@ export const api = {
   logCare: (input: CareInput) => call(z.array(careEntrySchema), '/care', input),
   correctCare: (id: string, input: CarePatch) =>
     call(careEntrySchema, `/care/${id}`, input, 'PATCH'),
-  removeCare: (id: string) => call(removed, `/care/${id}`, undefined, 'DELETE'),
-  removeContainer: (id: string) => call(removed, `/containers/${id}`, undefined, 'DELETE'),
-  removePlant: (id: string) => call(removed, `/plants/${id}`, undefined, 'DELETE'),
+  removeCare: (id: string) => call(idOnly, `/care/${id}`, undefined, 'DELETE'),
+  /** Puts off one job. Gives back an id for bringing it back. */
+  postpone: (input: PostponeInput) => call(idOnly, '/postponements', input),
+  bringBack: (id: string) => call(idOnly, `/postponements/${id}`, undefined, 'DELETE'),
+  removeContainer: (id: string) => call(idOnly, `/containers/${id}`, undefined, 'DELETE'),
+  removePlant: (id: string) => call(idOnly, `/plants/${id}`, undefined, 'DELETE'),
 }
 
 export type Everything = Awaited<ReturnType<typeof api.everything>>

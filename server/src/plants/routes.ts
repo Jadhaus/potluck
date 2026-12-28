@@ -8,6 +8,7 @@ import {
   moveInput,
   plantInput,
   plantPatch,
+  postponeInput,
   schedulePatch,
   seasonSchema,
 } from '@potluck/shared'
@@ -18,6 +19,7 @@ import { shortId } from '../lib/shortId.js'
 import { personOf } from '../people/signIn.js'
 import { careOfPlant, containerCare, correctCare, lastWateringOf, logCare, removeCare, wateredOn } from './care.js'
 import { nextCare } from './next.js'
+import { bringBack, postpone } from './postpone.js'
 import { readSeason, setSchedule, setSeason } from './schedule.js'
 import {
   addPlant,
@@ -184,6 +186,15 @@ export function plantRoutes(database: Database) {
 
   router.put('/season', async (req, res) => {
     res.json(await setSeason(database, seasonSchema.parse(req.body)))
+  })
+
+  router.post('/postponements', async (req, res) => {
+    res.status(201).json(await postpone(database, postponeInput.parse(req.body)))
+  })
+
+  router.delete('/postponements/:id', async (req, res) => {
+    await bringBack(database, req.params.id)
+    res.json({ id: req.params.id })
   })
 
   router.get('/care/watered', async (req, res) => {

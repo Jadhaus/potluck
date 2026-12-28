@@ -187,6 +187,16 @@ export const careEntrySchema = z.object({
   /** Who logged it, or null when nobody was signed in. */
   by: z.object({ id, name: z.string() }).nullable(),
 })
+/** Putting off one job without logging any care. Saved for everyone, and over once the job is done. */
+export const postponeInput = z.strictObject({
+  to: careTarget,
+  job: z.enum(scheduleKinds),
+  /** The day it was decided, where the person is. */
+  on: day,
+  /** When to ask again. Null skips it once: the next date counts from `on`, as if it was done. */
+  until: day.nullable(),
+})
+
 /** Flushing soaks the soil, so it counts as a watering. */
 export const wateringKinds = ['WATER', 'FLUSH'] as const satisfies readonly (typeof careKinds)[number][]
 
@@ -194,8 +204,13 @@ export const wateringKinds = ['WATER', 'FLUSH'] as const satisfies readonly (typ
 const dueSchema = z.union([
   z.object({
     on: day,
-    /** What it's counted from. */
+    /** What it's counted from: when it was last done, or skipped. */
     last: day,
+    /**
+     * Set when someone put it off. `on` stays the worked out day, so a wait until later is in
+     * `until`. That's null when it was skipped, and `on` already counts from then.
+     */
+    postponed: z.object({ id, on: day, until: day.nullable() }).nullable(),
     /** Whose number it is. In a shared pot, the plant that needs it first. */
     plantId: id,
     /** Others in the pot with no date for this, so any of them could need it sooner. */
@@ -294,4 +309,5 @@ export type CareEntry = z.infer<typeof careEntrySchema>
 export type CareKind = CareEntry['kind']
 export type CareInput = z.infer<typeof careInput>
 export type CarePatch = z.infer<typeof carePatch>
+export type PostponeInput = z.infer<typeof postponeInput>
 export type MoveInput = z.infer<typeof moveInput>

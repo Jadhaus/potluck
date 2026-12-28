@@ -1,5 +1,5 @@
 import type { CareEntry, Container, Plant } from '@potluck/shared'
-import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
+import { useCallback, useEffect, useEffectEvent, useRef, useState, type MouseEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { api, ApiError, type Everything } from './api'
 import { idOf, nameOf, target, type Subject } from './care'
@@ -7,12 +7,36 @@ import { hasCare } from './LogRoom'
 import { clashes, needsSeason, rowStatus } from './schedule'
 import type { Saved } from './forms'
 import { OpenPanel, type Panel } from './Panel'
-import { Plate, Sprout } from './pictures'
+import { Icon, Plate, Sprout } from './pictures'
+import { Today, useTicks } from './Today'
 import { Button, card } from './ui'
 import { agoWords, nameAll, placementWords, plantName, potDetails, today } from './words'
 
 const retryDelayMs = 2000
 const savedMessageMs = 6000
+
+const tabs = [
+  { name: 'Today', hash: '#today', icon: 'today' },
+  { name: 'Plants', hash: '#plants', icon: 'plants' },
+] as const
+
+/** The tab is in the address, so the back gesture and a saved link work. */
+function useTab() {
+  const read = () => tabs.find(({ hash }) => hash === window.location.hash) ?? tabs[0]
+  const [tab, setTab] = useState(read)
+  useEffect(() => {
+    const changed = () => {
+      setTab(read)
+      window.scrollTo({ top: 0, behavior: 'instant' })
+    }
+    window.addEventListener('hashchange', changed)
+    return () => window.removeEventListener('hashchange', changed)
+  }, [])
+  useEffect(() => {
+    document.title = `${tab.name} · Potluck`
+  }, [tab])
+  return tab
+}
 
 export function App() {
   const [everything, setEverything] = useState<Everything>()
@@ -22,6 +46,7 @@ export function App() {
   const [trouble, setTrouble] = useState<{ id: string; message: string }>()
   const watering = useRef(new Set<string>())
   const opener = useRef<HTMLElement>(null)
+  const tab = useTab()
 
   const waterings = useRef(0)
   const load = useCallback(async () => {
@@ -37,13 +62,19 @@ export function App() {
     return now
   }, [])
 
+  const ticks = useTicks(async () => {
+    waterings.current++
+    await load().catch(() => setFailed(true))
+  }, setSaved)
+  const settle = useEffectEvent(ticks.settle)
+
   // The page can open before the server is ready, so keep trying. Coming back to it loads it
   // again, because someone else may have watered, or it may be a new day.
   useEffect(() => {
     let stopped = false
     let retry: ReturnType<typeof setTimeout> | undefined
     const attempt = (): Promise<unknown> =>
-      load().catch(() => {
+      load().then(settle, () => {
         if (stopped) return
         setFailed(true)
         clearTimeout(retry)
@@ -77,15 +108,26 @@ export function App() {
     setPanel(next)
   }
 
+  /** Starting out on Today leads to Plants, where the first pot and plant will show up. */
+  function add(event: MouseEvent<HTMLElement>, next: Panel) {
+    open(event, next)
+    if (tab.name !== 'Plants') window.location.assign('#plants')
+  }
+
   function close() {
     flushSync(() => setPanel(undefined))
-    opener.current?.focus({ preventScroll: true })
+    backTo(opener.current)?.focus({ preventScroll: true })
   }
+
+  /** A finished job may have taken its button with it. */
+  const backTo = (button: HTMLElement | null) =>
+    button?.isConnected ? button : document.getElementById('title')
 
   async function done(result: Saved, next?: (now: Everything) => Panel | undefined) {
     waterings.current++
     // Already saved, so a failed reload must not look like a failed save.
     const now = await load().catch(() => setFailed(true))
+    if (now) ticks.settle()
     // The next step needs the new list.
     const following = now && next?.(now)
     if (following) setPanel(following)
@@ -99,7 +141,7 @@ export function App() {
     })
     // Show the new or changed item, or what's next to a removed one. If the list couldn't refresh, go back to the button.
     const name = document.getElementById(result.id ?? 'title')
-    ;(name ?? opener.current)?.focus({ preventScroll: true })
+    ;(name ?? backTo(opener.current))?.focus({ preventScroll: true })
     name?.closest('li')?.scrollIntoView({ block: 'nearest' })
   }
 
@@ -258,20 +300,20 @@ export function App() {
   const empty = everything?.containers.length === 0 && potless.length === 0
 
   return (
-    <main className="mx-auto grid max-w-2xl gap-6 px-4 py-6">
+    <main className="mx-auto grid max-w-2xl gap-6 px-4 pt-6 pb-28">
       <header className="flex flex-wrap items-center gap-3">
-        <h1 id="title" tabIndex={-1} className="flex-1 text-[2rem] leading-[1.1] outline-none">Potluck</h1>
-        {everything && (
+        <h1 id="title" tabIndex={-1} className="flex-1 text-[2rem] leading-[1.1] outline-none">{tab.name}</h1>
+        {everything && (tab.name === 'Plants' || empty) && (
           <>
             <Button
               look={empty ? 'primary' : 'secondary'}
-              onClick={(event) => open(event, { show: 'add-pot' })}
+              onClick={(event) => add(event, { show: 'add-pot' })}
             >
               Add a pot
             </Button>
             <Button
               look={empty ? 'secondary' : 'primary'}
-              onClick={(event) => open(event, { show: 'add-plant' })}
+              onClick={(event) => add(event, { show: 'add-plant' })}
             >
               Add a plant
             </Button>
@@ -309,12 +351,16 @@ export function App() {
         </div>
       )}
 
+      {everything && !empty && tab.name === 'Today' && (
+        <Today everything={everything} ticks={ticks} open={open} />
+      )}
+
       {everything && hasCare(everything) && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Button id="log-room" onClick={(event) => open(event, { show: 'log-room' })}>
             Log care for a room
           </Button>
-          {needsSeason(everything.plants) && (
+          {tab.name === 'Plants' && needsSeason(everything.plants) && (
             <Button look="quiet" onClick={(event) => open(event, { show: 'season' })}>
               Winter setting
             </Button>
@@ -322,7 +368,7 @@ export function App() {
         </div>
       )}
 
-      {everything && everything.containers.length > 0 && (
+      {tab.name === 'Plants' && everything && everything.containers.length > 0 && (
         <section aria-labelledby="pots" className="grid gap-3">
           <h2 id="pots" className="text-[1.375rem] leading-[1.15]">
             Pots
@@ -338,7 +384,7 @@ export function App() {
         </section>
       )}
 
-      {potless.length > 0 && (
+      {tab.name === 'Plants' && potless.length > 0 && (
         <section aria-labelledby="potless" className="grid gap-3">
           <h2 id="potless" className="text-[1.375rem] leading-[1.15]">
             Not in a pot
@@ -357,7 +403,7 @@ export function App() {
       {/* Always here, because screen readers only announce changes to something they know about. */}
       <div
         role="status"
-        className="pointer-events-none fixed inset-x-4 bottom-4 grid justify-items-center"
+        className="pointer-events-none fixed inset-x-4 bottom-20 z-10 grid justify-items-center"
       >
         {saved && (
           <p className="max-w-md rounded-control bg-ink px-4 py-3 font-semibold wrap-anywhere text-page">
@@ -365,6 +411,28 @@ export function App() {
           </p>
         )}
       </div>
+
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 border-t border-line bg-card">
+        <ul className="mx-auto flex max-w-2xl">
+          {tabs.map(({ name, hash, icon }) => {
+            const current = name === tab.name
+            return (
+              <li key={name} className="flex-1">
+                <a
+                  href={hash}
+                  aria-current={current ? 'page' : undefined}
+                  className={`grid min-h-16 content-center justify-items-center gap-0.5 text-[0.8125rem] font-semibold -outline-offset-4 ${current ? 'text-accent' : 'text-muted hover:text-ink'}`}
+                >
+                  <span className={`rounded-full px-4 py-0.5 ${current ? 'bg-soft' : ''}`}>
+                    <Icon of={icon} className="size-6" />
+                  </span>
+                  {name}
+                </a>
+              </li>
+            )
+          })}
+        </ul>
+      </nav>
     </main>
   )
 }

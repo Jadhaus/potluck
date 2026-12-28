@@ -46,6 +46,7 @@ model Container {
   updatedAt   DateTime           @updatedAt
   placements  Placement[]
   care        CareEntry[]
+  putOff      Postponement[]
 
   @@index([locationId])
 }
@@ -84,6 +85,7 @@ model Plant {
   placements Placement[]
   care       CareEntry[]
   schedules  Schedule[]
+  putOff     Postponement[]
   /// For the family tree (#39). A cutting has one parent, a seed cross two.
   parents    PlantParent[] @relation("child")
   children   PlantParent[] @relation("parent")
@@ -227,4 +229,23 @@ enum CareSource {
   ASSISTANT
   SENSOR
   IMPORT
+}
+
+/// One job someone put off, for a pot or for a plant with no pot. It's no care, so
+/// it's never in the history. Doing the job ends it, by being newer.
+model Postponement {
+  id          String       @id
+  kind        ScheduleKind
+  /// Exactly one of container and plant is set.
+  container   Container?   @relation(fields: [containerId], references: [id], onDelete: Cascade)
+  containerId String?
+  plant       Plant?       @relation(fields: [plantId], references: [id], onDelete: Cascade)
+  plantId     String?
+  /// The day it was decided.
+  madeOn      DateTime     @db.Date
+  /// When to ask again. Null when it was skipped, so the next date counts from madeOn.
+  until       DateTime?    @db.Date
+
+  @@unique([containerId, kind])
+  @@unique([plantId, kind])
 }

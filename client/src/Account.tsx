@@ -5,6 +5,7 @@ import { api, signIn } from './api'
 import { HouseholdContext } from './owners'
 import { People } from './People'
 import { Sprout } from './pictures'
+import { keepReminder } from './reminders'
 import { Button, SignOut } from './ui'
 
 const retryDelayMs = 2000
@@ -43,6 +44,8 @@ export function Account({ children }: { children: ReactNode }) {
           if (stopped) return
           setMe(person)
           setPeople(others)
+          // If it fails, it's tried again the next time Potluck opens.
+          if (person) void keepReminder(person).catch(() => {})
         },
         () => {
           if (!stopped) retry = setTimeout(attempt, retryDelayMs)

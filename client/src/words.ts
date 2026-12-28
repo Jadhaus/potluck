@@ -15,6 +15,8 @@ import {
 } from '@potluck/shared'
 import type { Everything } from './api'
 
+export { askOn }
+
 export const typeWords = {
   POT: 'Pot',
   HANGING_BASKET: 'Hanging basket',

@@ -11,6 +11,8 @@ import { peopleRoutes } from './people/routes.js'
 import { requirePerson, type SignIn } from './people/signIn.js'
 import { photoFiles } from './photos/files.js'
 import { photoRoutes } from './photos/routes.js'
+import { sendPush, type SendPush } from './reminders/push.js'
+import { reminderRoutes } from './reminders/routes.js'
 import { plantRoutes } from './plants/routes.js'
 
 interface AppOptions {
@@ -24,6 +26,8 @@ interface AppOptions {
   clientDir?: string
   /** Where photos are kept. */
   photosDir?: string
+  /** How notifications go out. Tests replace it. */
+  push?: SendPush
 }
 
 export function createApp({
@@ -33,6 +37,7 @@ export function createApp({
   claude,
   clientDir,
   photosDir = 'uploads',
+  push = sendPush,
 }: AppOptions) {
   const files = photoFiles(photosDir)
   const app = express()
@@ -63,6 +68,7 @@ export function createApp({
   // Everything below is for the household only.
   if (signIn) app.use('/api', requirePerson(database, signIn))
   app.use('/api', peopleRoutes(database, signIn, claude?.url))
+  app.use('/api', reminderRoutes(database, push))
   app.use('/api', photoRoutes(database, files))
   app.use('/api', plantRoutes(database, files))
 

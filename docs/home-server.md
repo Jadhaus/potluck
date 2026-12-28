@@ -28,6 +28,14 @@ If the tunnel runs in Docker, `127.0.0.1` means the tunnel itself. Copy `compose
 
 Keep the address and other home details in the tunnel's settings or `.env`. This repo is public.
 
+### Daily reminders
+
+There's nothing to set up. The server makes its own keys the first time and keeps them in the database, so they're in the backups too. It needs to reach the push services of Apple, Google, Mozilla and Microsoft over HTTPS, which normally works without opening anything.
+
+Each person turns it on under **Signed in as …**, then **Daily reminder**, on each device that should get it. An iPhone or iPad needs Potluck on its home screen first, and **Daily reminder** says how. **Send a test** shows whether it works.
+
+What needs care is encrypted for the device, so the push services can't read it.
+
 ## Update it
 
 ```bash

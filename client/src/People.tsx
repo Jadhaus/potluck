@@ -2,10 +2,11 @@ import type { ClaudeSettings, Person } from '@potluck/shared'
 import { useCallback, useEffect, useState } from 'react'
 import { api } from './api'
 import { accessWords, ClaudeForm, ConnectClaude } from './Claude'
+import { DailyReminder, reminderWords, useReminder } from './reminders'
 import { Sheet } from './Sheet'
 import { Button, Form, GoRow, SheetActions, SignOut, TextField } from './ui'
 
-type Step = 'list' | 'invite' | 'rename' | 'claude' | 'connect' | { remove: Person }
+type Step = 'list' | 'invite' | 'rename' | 'reminder' | 'claude' | 'connect' | { remove: Person }
 
 /** Everyone who can use this Potluck, and inviting or removing them. */
 export function People(props: {
@@ -20,6 +21,7 @@ export function People(props: {
   const [done, setDone] = useState('')
   // Its row only shows once this is known, and on a Potluck that's set up for it.
   const [claude, setClaude] = useState<ClaudeSettings>(null)
+  const reminder = useReminder()
 
   const load = useCallback(
     () =>
@@ -92,6 +94,19 @@ export function People(props: {
         <TextField label="Name" name="name" required maxLength={60} defaultValue={me.name} />
         <p>It shows next to the care you log, including past care.</p>
       </Form>
+    )
+  }
+
+  if (step === 'reminder') {
+    return (
+      <DailyReminder
+        key="reminder"
+        me={me}
+        sharing={Array.isArray(people) && people.length > 1}
+        state={reminder}
+        onDone={(message) => void finish(message)}
+        onBack={() => go('list')}
+      />
     )
   }
 
@@ -175,10 +190,13 @@ export function People(props: {
           ))}
         </ul>
       )}
-      {claude && (
-        <GoRow title="Claude" value={accessWords(claude.access)} onClick={() => go('claude')} />
-      )}
-      <div>
+      <div className="border-y border-line">
+        <GoRow title="Daily reminder" value={reminderWords(reminder)} onClick={() => go('reminder')} />
+        {claude && (
+          <GoRow title="Claude" value={accessWords(claude.access)} onClick={() => go('claude')} />
+        )}
+      </div>
+      <div className="-mt-2">
         <SignOut>Sign out</SignOut>
         <p className="text-[0.9375rem] text-muted">
           This also signs you out of other apps that use the same login.

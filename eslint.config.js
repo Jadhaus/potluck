@@ -8,6 +8,7 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   { languageOptions: { globals: globals.node } },
+  { files: ['client/public/sw.js'], languageOptions: { globals: globals.serviceworker } },
   {
     files: ['client/src/**/*.{ts,tsx}'],
     languageOptions: { globals: globals.browser },

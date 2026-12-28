@@ -6,6 +6,10 @@
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#e6eef8" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0d1219" media="(prefers-color-scheme: dark)" />
+    <!-- Without "use-credentials" the sign-in in front of Potluck would refuse it. -->
+    <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
+    <!-- Opens as an app from an iPhone's home screen even if that file can't be read. -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Potluck</title>

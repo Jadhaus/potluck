@@ -77,8 +77,12 @@ restore_photos() {
   done
 }
 
+backup_name() { echo "potluck-$(date +%Y-%m-%d-%H%M%S)${1:+-$1}.dump"; }
+
 backup() {
-  name="potluck-$(date +%Y-%m-%d-%H%M%S)${1:+-$1}.dump"
+  name=$(backup_name "${1:-}")
+  # Two in the same second would share a name, and the second would replace the first.
+  while [ -e "$BACKUPS/$name" ]; do sleep 1; name=$(backup_name "${1:-}"); done
   partial="$BACKUPS/.$name.partial"
   check="potluck_check_$(hostname | tr -cd 'a-z0-9')"
   trap 'rm -f "$partial"; dropdb --if-exists --force "$check" 2>/dev/null || true' EXIT

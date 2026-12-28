@@ -308,7 +308,7 @@ from Plants. The title is just the name, and the line under it has the room, siz
 1. A tile for each job, in its colours: the task mark's icon and verb, when, and what to check.
 2. **Water**, and **Other care** beside it. An empty pot has **Add a plant** instead of Water.
 3. The plants, if it's a pot.
-4. A row each for the moss pole if there is one, why these dates, the schedule, the care guide, history and past homes. The value
+4. A row each for the moss pole if there is one, **Closer dates** while the pot has facts missing, why these dates, the schedule, the care guide, history and past homes. The value
    on the right often saves opening it. A down arrow opens in place, and a right arrow goes to
    another sheet.
 5. Edit, Move or Add a plant, and Close stay at the bottom. Remove is a quiet link at the end.
@@ -346,12 +346,14 @@ Never fold away a warning, or a question that has to be answered before there's 
 - **Details** has a tile for each job, then the reason and the numbers behind it one tap down.
 - When the pot, soil or light moved a date, the reason adds one line: "Usually 14 days. Sooner for
   its 4-inch pot and terracotta, later for low light." How much each one did is in the care guide's
-  sheet, under **For its pot and spot**.
+  sheet, under **In its pot and spot**.
 - With no date, say what's missing and how to fix it, with the button that fixes it in the same tile:
   **Say when it was last watered** opens the form with the job ticked and the day empty. Don't guess a number.
 - Leave out the year when a day is within 180 days, as in "Water around Feb 3". History keeps it.
 - A shared pot follows the plant that needs it first. Say which one, and warn when another
   needs it half as often or less.
+- **Closer dates** names what's missing, such as "Add soil and light", and opens the pot at the first
+  one. It only shows when the answer would change a date.
 - Paused in winter means no fertilizer date until winter is over, even if it was due before.
 
 ### Moss poles
@@ -369,8 +371,9 @@ Never fold away a warning, or a question that has to be answered before there's 
 - On the day, say what to check: "Ready for water if the soil is dry on top".
 - Call an estimate an estimate, right where the number is used and in **Where these numbers come
   from**. "Potluck's estimate, based on…", so no source gets blamed for it.
-- Light, warmth, humidity and safety are a folded row each at the top of the guide's sheet. The answer is
-  the row's value, so opening one only adds where it came from.
+- Everything in the guide's sheet is a folded row: light, warmth, humidity and safety first, then watering,
+  fertilizer, who disagrees and the sources. The answer is the row's value, so opening one only adds
+  the detail and where it came from. Someone's own number being used instead is said above the rows.
 - Safety always has two rows, for people and for cats and dogs, even when both are unknown. Unknown says to
   treat it as harmful. Never write "safe": write "Listed as non-toxic".
 - Outdoors, say when to water in place of a date: "Water in long dry spells". A plant in water keeps

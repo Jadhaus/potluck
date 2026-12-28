@@ -12,6 +12,7 @@ import type {
 import { useEffect, useState, type ReactNode } from 'react'
 import { api, ApiError, type Everything } from './api'
 import { idOf, nameOf, target, type Subject } from './care'
+import { wouldHelp } from './fit'
 import type { Saved } from './forms'
 import { useMe, useOwnerWords } from './owners'
 import { PoleRow } from './pole'
@@ -67,6 +68,8 @@ interface DetailsProps {
   onSeason: () => void
   onGuide: (plant: Plant) => void
   onSoil: () => void
+  /** Opens the pot where its first missing fact goes. */
+  onCloser: (pot: Container) => void
   onWatered: (of: Subject, entry: CareEntry) => void
   onAlready: (of: Subject, entry: CareEntry) => void
   onCorrectCare: OnCorrectCare
@@ -397,6 +400,7 @@ function Frame(props: {
   onSeason: () => void
   onGuide: (plant: Plant) => void
   onSoil: () => void
+  onCloser: (pot: Container) => void
   onEdit: () => void
   /** Missing until the history is here, because removing says what will be lost. */
   onRemove: (() => void) | undefined
@@ -406,6 +410,7 @@ function Frame(props: {
   children: ReactNode
 }) {
   const { state, water, next, pot, together, shown, forPot = false, care } = props
+  const add = wouldHelp(pot, together)
   return (
     <Sheet title={props.name} onLeave={props.onClose}>
       {props.about && <p className="-mt-3 wrap-anywhere text-muted">{props.about}</p>}
@@ -433,6 +438,13 @@ function Frame(props: {
             pole={pot.pole}
             onLog={() => props.onPoleCare(pot)}
             onSchedule={() => props.onPoleSchedule(pot)}
+          />
+        )}
+        {pot && add.length > 0 && (
+          <GoRow
+            title="Closer dates"
+            value={`Add ${new Intl.ListFormat('en').format(add)}`}
+            onClick={() => props.onCloser(pot)}
           />
         )}
         {next && <WhyDates next={next} together={together} pole={pot?.pole ?? null} />}

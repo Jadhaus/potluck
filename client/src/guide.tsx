@@ -19,7 +19,7 @@ import {
   type Safety,
 } from '@potluck/shared'
 import { useState, type ReactNode } from 'react'
-import { fitChanges, missingFacts } from './fit'
+import { fitChanges, wouldHelp } from './fit'
 import { Sheet } from './Sheet'
 import { Button, Fold, SelectField, SheetActions, TextField } from './ui'
 import { capital, dayWords, degrees, every, plantName } from './words'
@@ -255,8 +255,6 @@ export const Sources = ({ of, checked }: { of: GuideSource[]; checked: string })
   </>
 )
 
-const heading = 'text-lg leading-[1.15]'
-
 const humidities = {
   DRY: 'Dry air is fine',
   AVERAGE: 'Average',
@@ -306,7 +304,7 @@ function PlaceRows({ plant, garden }: { plant: Plant & { guide: GuideKey }; gard
   const { light, warmth, coldest, humidity } = place[plant.guide]
   const coldWords = `${garden ? 'Down to' : 'Above'} ${degrees(coldest.f)}`
   return (
-    <div className="divide-y divide-line border-y border-line">
+    <>
       <Fold as="h3" title="Light" value={light.when}>
         <Origin fact={light} />
       </Fold>
@@ -339,7 +337,7 @@ function PlaceRows({ plant, garden }: { plant: Plant & { guide: GuideKey }; gard
           </a>
         }
       />
-    </div>
+    </>
   )
 }
 
@@ -357,98 +355,108 @@ function placeSources(plant: Plant & { guide: GuideKey }): GuideSource[] {
 /** Watering and fertilizer for a garden plant, which has no days. */
 const GardenCare = ({ entry: { watering, feeding } }: { entry: GardenEntry }) => (
   <>
-    <h3 className={heading}>Watering</h3>
-    <ul>
-      <Value fact={watering}>{capital(watering.when)}</Value>
-    </ul>
-    <h3 className={heading}>Fertilizer</h3>
-    <ul>
-      <Value fact={feeding}>{feeding.what}</Value>
-    </ul>
+    <Fold as="h3" title="Watering" value={capital(watering.when)}>
+      <Origin fact={watering} />
+    </Fold>
+    <Fold as="h3" title="Fertilizer" value={feeding.what}>
+      <Origin fact={feeding} />
+    </Fold>
   </>
 )
 
-/** The days for a houseplant in soil, what its pot changes, and whose they are. */
-function PotCare(props: { entry: GuideEntry; plant: Plant; pot: Container | undefined }) {
-  const { entry, plant, pot } = props
-  const { dryness, winterDryness, water, winterWater, fertilizer, winterFertilizer } = entry
+/** Says when someone's own choice is used in place of the guide's. */
+function OwnChoice({ plant }: { plant: Plant }) {
   const words = { WATER: 'watering', FERTILIZE: 'fertilizer' }
   const unused = (['WATER', 'FERTILIZE'] as const).flatMap((kind) => {
     const follows = plant.follows[kind]
     if (follows === 'OWN') return [`your own ${words[kind]} number`]
     return follows === 'OFF' ? [`no ${words[kind]} date`] : []
   })
+  if (unused.length === 0) return null
+  return <p>You chose {unused.join(' and ')} for this plant, so the guide's isn't used.</p>
+}
+
+/** "About every 10 days, 14 in winter", which is an estimate however it was worked out. */
+const aboutEvery = (days: number, winterDays: number | null) =>
+  `About ${every(days)}${winterDays && winterDays !== days ? `, ${winterDays} in winter` : ''}`
+
+/** The days for a houseplant in soil, and what its pot changes. */
+function PotCare(props: { entry: GuideEntry; plant: Plant; pot: Container | undefined }) {
+  const { entry, plant, pot } = props
+  const { dryness, winterDryness, water, winterWater, fertilizer, winterFertilizer } = entry
   const changes = fitChanges(plant)
   const now = plant.schedule.WATER
-  // Its pot changes nothing outdoors or for someone's own number.
-  const add =
-    pot && pot.location?.environment !== 'OUTDOOR' && plant.follows.WATER === 'GUIDE'
-      ? missingFacts(pot)
-      : []
+  const add = wouldHelp(pot, [plant])
+  const missing = new Intl.ListFormat('en').format(add)
 
   return (
     <>
-      {unused.length > 0 && (
-        <p>You chose {unused.join(' and ')} for this plant, so the guide's isn't used.</p>
-      )}
-      <h3 className={heading}>Watering</h3>
-      <ul className="grid gap-3">
-        <Value fact={dryness}>
-          Once {dryness.when}
-          {winterDryness && ', while it grows'}
-        </Value>
-        {winterDryness && <Value fact={winterDryness}>Once {winterDryness.when}, in winter</Value>}
-        <Value fact={water}>About {every(water.days)}</Value>
-        <Value fact={winterWater}>About {every(winterWater.days)} in winter</Value>
-      </ul>
+      <Fold as="h3" title="Watering" value={aboutEvery(water.days, winterWater.days)}>
+        <ul className="grid gap-3">
+          <Value fact={dryness}>
+            Once {dryness.when}
+            {winterDryness && ', while it grows'}
+          </Value>
+          {winterDryness && <Value fact={winterDryness}>Once {winterDryness.when}, in winter</Value>}
+          <Value fact={water}>About {every(water.days)}</Value>
+          <Value fact={winterWater}>About {every(winterWater.days)} in winter</Value>
+        </ul>
+      </Fold>
       {(changes.length > 0 || add.length > 0) && (
-        <>
-          <h3 className={heading}>For its pot and spot</h3>
-          {changes.length > 0 && now && (
-            <p>
-              Watering becomes about {every(now.days)}
-              {now.winterDays && `, ${now.winterDays} in winter`}.
-              {plant.fit?.limited && plant.fit.learned === 0 && ' Potluck never changes it by more than that.'}
-            </p>
-          )}
-          {changes.length > 0 && (
-            <>
-              <ul className="divide-y divide-line">
-                {changes.map(({ rule, name, change }) => (
-                  <li key={rule} className="flex items-baseline justify-between gap-3 py-2">
-                    <span className="min-w-0 font-semibold wrap-anywhere">{name}</span>{' '}
-                    <span className="shrink-0 text-muted">{change}</span>
-                  </li>
-                ))}
-              </ul>
-              <p className="text-muted">
-                The amounts are Potluck's estimates. The sources below say what dries faster, but
-                not by how much.
-              </p>
-            </>
-          )}
-          {add.length > 0 && (
-            <p className="text-muted">
-              For a closer date, edit the pot and add its{' '}
-              {new Intl.ListFormat('en').format(add)}.
-            </p>
-          )}
-        </>
+        <Fold
+          as="h3"
+          title="In its pot and spot"
+          value={changes.length > 0 && now ? aboutEvery(now.days, now.winterDays) : `Add ${missing}`}
+        >
+          <div className="grid gap-3">
+            {changes.length > 0 && (
+              <>
+                {plant.fit?.limited && plant.fit.learned === 0 && (
+                  <p>Potluck never changes it by more than that.</p>
+                )}
+                <ul className="divide-y divide-line">
+                  {changes.map(({ rule, name, change }) => (
+                    <li key={rule} className="flex items-baseline justify-between gap-3 py-2">
+                      <span className="min-w-0 font-semibold wrap-anywhere">{name}</span>{' '}
+                      <span className="shrink-0 text-muted">{change}</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-muted">
+                  The amounts are Potluck's estimates. The sources below say what dries faster, but
+                  not by how much.
+                </p>
+              </>
+            )}
+            {add.length > 0 && (
+              <p className="text-muted">For a closer date, edit the pot and add its {missing}.</p>
+            )}
+          </div>
+        </Fold>
       )}
-      <h3 className={heading}>Fertilizer</h3>
-      <ul className="grid gap-3">
-        <Value fact={fertilizer}>{capital(every(fertilizer.days))}</Value>
-        <Value fact={winterFertilizer}>
-          {winterFertilizer.days === null
-            ? 'None in winter'
-            : `${capital(every(winterFertilizer.days))} in winter`}
-        </Value>
-        {entry.strength ? (
-          <Value fact={entry.strength}>{capital(entry.strength.amount)} the amount on the label</Value>
-        ) : (
-          <li className="text-muted">Its sources don't say how strong. Follow the label.</li>
-        )}
-      </ul>
+      <Fold
+        as="h3"
+        title="Fertilizer"
+        value={
+          winterFertilizer.days === null
+            ? `${capital(every(fertilizer.days))}, none in winter`
+            : aboutEvery(fertilizer.days, winterFertilizer.days)
+        }
+      >
+        <ul className="grid gap-3">
+          <Value fact={fertilizer}>{capital(every(fertilizer.days))}</Value>
+          <Value fact={winterFertilizer}>
+            {winterFertilizer.days === null
+              ? 'None in winter'
+              : `${capital(every(winterFertilizer.days))} in winter`}
+          </Value>
+          {entry.strength ? (
+            <Value fact={entry.strength}>{capital(entry.strength.amount)} the amount on the label</Value>
+          ) : (
+            <li className="text-muted">Its sources don't say how strong. Follow the label.</li>
+          )}
+        </ul>
+      </Fold>
     </>
   )
 }
@@ -483,29 +491,34 @@ export function GuideSheet(props: {
   return (
     <Sheet title={`Care guide: ${capital(entry.name)}`} onLeave={onBack}>
       {entry.limits && <p>{entry.limits}</p>}
-      <PlaceRows plant={plant} garden={entry.garden === true} />
-      {inWater ? (
+      {inWater && (
         <p>The guide's watering and fertilizer advice is for soil, so it isn't used here.</p>
-      ) : entry.garden ? (
-        <GardenCare entry={entry} />
-      ) : (
-        <PotCare entry={entry} plant={plant} pot={pot} />
       )}
-      {differs.length > 0 && (
-        <>
-          <h3 className={heading}>Others say</h3>
-          <ul className="grid gap-3">
-            {differs.map(({ url, name, says }) => (
-              <li key={`${url} ${says}`}>
-                <span className="block font-semibold">{name}</span>
-                <span className="block text-muted">{says}</span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      <h3 className={heading}>Read the sources</h3>
-      <Sources of={sources} checked={guideChecked} />
+      {!inWater && !entry.garden && <OwnChoice plant={plant} />}
+      <div className="-mt-2 divide-y divide-line border-b border-line">
+        <PlaceRows plant={plant} garden={entry.garden === true} />
+        {!inWater &&
+          (entry.garden ? (
+            <GardenCare entry={entry} />
+          ) : (
+            <PotCare entry={entry} plant={plant} pot={pot} />
+          ))}
+        {differs.length > 0 && (
+          <Fold as="h3" title="Others say" value={list(differs)}>
+            <ul className="grid gap-3">
+              {differs.map(({ url, name, says }) => (
+                <li key={`${url} ${says}`}>
+                  <span className="block font-semibold">{name}</span>
+                  <span className="block text-muted">{says}</span>
+                </li>
+              ))}
+            </ul>
+          </Fold>
+        )}
+        <Fold as="h3" title="Sources" value={unique(sources).length}>
+          <Sources of={sources} checked={guideChecked} />
+        </Fold>
+      </div>
       <SheetActions>
         <Button onClick={onBack}>Back</Button>
       </SheetActions>

@@ -54,7 +54,8 @@ export type Panel = { from?: Panel } & (
   | { show: 'compare-photos'; plant: Plant; photos: Photo[]; photo: Photo }
   | { show: 'edit-photo' | 'remove-photo'; plant: Plant; photo: Photo }
   | { show: 'pot'; pot: Container }
-  | { show: 'edit-pot'; pot: Container }
+  /** `closer` starts at what's missing for closer dates, and leads back to `back`. */
+  | { show: 'edit-pot'; pot: Container; closer?: true; back?: Panel }
   | { show: 'remove-pot'; pot: Container; detail: ContainerDetail }
   /** `due` is what's due there, from Today. */
   | { show: 'log-room'; room: { roomId: string; due?: string[] } }
@@ -225,6 +226,7 @@ export function OpenPanel(props: {
           onPoleSchedule={(pot) => go({ show: 'pole-schedule', pot, back: panel })}
           onSeason={() => go({ show: 'season', back: panel })}
           onGuide={(plant) => go({ show: 'guide', plant, back: panel })}
+          onCloser={(pot) => go({ show: 'edit-pot', pot, closer: true, from, back: panel })}
           onSoil={() => pot && go({ show: 'soil', pot, back: panel })}
           onMove={() => onward({ show: 'move', plant })}
           onLogCare={() => onward({ show: 'log-care', of: { plant } })}
@@ -318,6 +320,7 @@ export function OpenPanel(props: {
           onPoleSchedule={(pot) => go({ show: 'pole-schedule', pot, back: panel })}
           onSeason={() => go({ show: 'season', back: panel })}
           onGuide={(plant) => go({ show: 'guide', plant, back: panel })}
+          onCloser={(pot) => go({ show: 'edit-pot', pot, closer: true, from, back: panel })}
           onSoil={() => go({ show: 'soil', pot, back: panel })}
           onAddPlant={() => go({ show: 'add-plant', potId: pot.id, back: panel })}
           onLogCare={() => onward({ show: 'log-care', of: { pot } })}
@@ -333,8 +336,10 @@ export function OpenPanel(props: {
         />
       )
     }
-    case 'edit-pot':
-      return <PotForm {...changing} pot={panel.pot} />
+    case 'edit-pot': {
+      const { pot, closer, back } = panel
+      return <PotForm {...changing} {...(back && { onCancel: () => go(back) })} pot={pot} closer={closer} />
+    }
     case 'remove-pot':
       return <RemovePot {...changing} pot={panel.pot} detail={panel.detail} />
     case 'schedule':

@@ -1393,6 +1393,26 @@ describe('the care guide', () => {
     })
   })
 
+  it('says which pot facts would make a date closer, and opens the pot at the first', async () => {
+    home(pothos())
+    const some = { ...(data['/api/containers'] as Container[])[0]!, diameterMm: 152, material: 'PLASTIC' as const }
+    data['/api/containers'] = [some]
+    render(<App />)
+    await openSheet()
+    click('Closer dates Add soil and light')
+    expect(screen.getByRole('heading', { name: 'Edit Desk pot' })).toBeInTheDocument()
+    expect(screen.getByLabelText(/^Nearest window faces/)).toHaveFocus()
+    click('Cancel')
+    expect(await screen.findByRole('button', { name: /^Closer dates/ })).toBeInTheDocument()
+  })
+
+  it('leaves that out when the answer would change nothing', async () => {
+    home(pothos({ follows: { WATER: 'OWN', FERTILIZE: 'GUIDE', CHANGE_WATER: null } }))
+    render(<App />)
+    await openSheet()
+    expect(screen.queryByRole('button', { name: /^Closer dates/ })).not.toBeInTheDocument()
+  })
+
   it('says what to check first, whose estimate it is, and where it came from', async () => {
     home(
       pothos({
@@ -1470,6 +1490,8 @@ describe('the care guide', () => {
     expect(row('Humidity Average')).toBeInTheDocument()
     expect(row('For people Harmful if eaten')).toBeInTheDocument()
     expect(row('For cats and dogs Harmful if eaten')).toHaveTextContent('Penn State')
+    expect(row('Watering About every 10 days, 14 in winter')).not.toHaveAttribute('open')
+    expect(row('Fertilizer Every 60 days, none in winter')).toBeInTheDocument()
   })
 
   it.each([
@@ -1503,7 +1525,7 @@ describe('the care guide', () => {
     await screen.findByRole('heading', { name: 'Care guide: Hosta' })
     expect(row('Winter cold Down to \u221240 °F (\u221240 °C)')).toBeInTheDocument()
     expect(row('For people Unknown if harmful')).toHaveTextContent("Treat it as harmful until you've checked.")
-    expect(screen.getByText('Once in spring, as the leaves come up')).toBeInTheDocument()
+    expect(row('Fertilizer Once in spring, as the leaves come up')).toBeInTheDocument()
     expect(screen.queryByText(/^About every/)).not.toBeInTheDocument()
   })
 
@@ -1514,7 +1536,7 @@ describe('the care guide', () => {
     click(/^Care guide/)
     await screen.findByRole('heading', { name: 'For people Harmful if eaten' })
     expect(screen.getByText(/advice is for soil, so it isn't used here/)).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Watering' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /^Watering/ })).not.toBeInTheDocument()
   })
 
   it('lets each job follow the guide, use their own number or have no date', async () => {
@@ -1585,7 +1607,7 @@ describe('the care guide', () => {
       ),
     ).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Care guide/ }))
-    expect(screen.getByText('Watering becomes about every 6 days, 9 in winter.')).toBeInTheDocument()
+    expect(screen.getByText('About every 6 days, 9 in winter').closest('details')).toHaveTextContent(/^In its pot and spot/)
     expect(screen.getByText('Terracotta').closest('li')).toHaveTextContent('Terracotta 20% sooner')
     expect(screen.getByText('For a closer date, edit the pot and add its soil and light.')).toBeInTheDocument()
   })

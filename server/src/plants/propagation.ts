@@ -249,7 +249,8 @@ async function waterIn(
 }
 
 /** It leaves the lists and its pot, and keeps everything else. Also corrects how or when that was. */
-export function endPlant(database: Database, plantId: string, { how, on, notes }: EndingInput) {
+export function endPlant(database: Database, plantId: string, { how, on, cause, notes }: EndingInput) {
+  if (cause && how !== 'DIED') throw new RequestError(400, 'Only a plant that died has a cause.', 'cause')
   checkNotFuture(on)
   const endedOn = fromDay(on)
   return database.$transaction(async (tx) => {
@@ -267,7 +268,7 @@ export function endPlant(database: Database, plantId: string, { how, on, notes }
     }
     if (plant.propagation) checkStageDays(plant.propagation, 'on', endedOn)
     if (stay) await tx.placement.update({ where: { id: stay.id }, data: { endedOn } })
-    await tx.plant.update({ where: { id: plantId }, data: { ending: how, endedOn, endingNotes: notes } })
+    await tx.plant.update({ where: { id: plantId }, data: { ending: how, endedOn, endingCause: cause, endingNotes: notes } })
   })
 }
 
@@ -284,7 +285,7 @@ export function bringPlantBack(database: Database, plantId: string) {
     if (stay) await tx.placement.update({ where: { id: stay.id }, data: { endedOn: null } })
     await tx.plant.update({
       where: { id: plantId },
-      data: { ending: null, endedOn: null, endingNotes: null },
+      data: { ending: null, endedOn: null, endingCause: null, endingNotes: null },
     })
   })
 }

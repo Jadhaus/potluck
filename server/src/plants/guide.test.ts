@@ -1,5 +1,7 @@
 import {
+  earlyDays,
   findGuide,
+  fineEarly,
   fitRules,
   guide,
   guideKeys,
@@ -198,5 +200,31 @@ describe('the care guide', () => {
     [null, 'Hoya the Great'],
   ])("doesn't guess for %s, called %s", (species, nickname) => {
     expect(findGuide(species, nickname)).toBeNull()
+  })
+})
+
+describe('water a little early', () => {
+  it('is never suggested for a plant whose guide says to let the soil dry out', () => {
+    const driesOut = /(completely|nearly) dry/
+    for (const key of guideKeys) {
+      const entry: GuideEntry | GardenEntry = guide[key]
+      if ('garden' in entry) {
+        expect(fineEarly(key, false), key).toBe(false)
+        continue
+      }
+      if (driesOut.test(entry.dryness.when)) {
+        expect(fineEarly(key, false), key).toBe(false)
+        expect(fineEarly(key, true), key).toBe(false)
+      }
+      if (entry.winterDryness && driesOut.test(entry.winterDryness.when)) {
+        expect(fineEarly(key, true), key).toBe(false)
+      }
+    }
+    expect(fineEarly('spider-plant', true)).toBe(true)
+    expect(fineEarly(null, false)).toBe(false)
+  })
+
+  it('means a fifth of the wait, from 1 day to 3', () => {
+    expect([3, 5, 10, 14, 15, 40].map(earlyDays)).toEqual([1, 1, 2, 2, 3, 3])
   })
 })

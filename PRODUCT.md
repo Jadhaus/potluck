@@ -64,7 +64,7 @@ It's working when:
 
 - **Today:** see what needs water or fertilizer now, by room, and finish it with one tap, put it
   off or skip it. Find a plant by name, common name or room. Add pots and plants, move a plant, and see where it has lived. Water
-  a pot with one tap, a whole room at once, log other care, and see its history. Set how
+  a pot with one tap, a whole room at once, or every room in turn on a watering round, log other care, and see its history. Set how
   often a plant needs water and fertilizer, with a winter number, and see when it's next due
   and why. The care guide's watering days change with the pot, its soil and its light, and with
   what someone finds in the soil: still damp, just right or bone dry. A care guide covers 31 common
@@ -79,7 +79,8 @@ It's working when:
   notification a day, at a time each person picks, with what their own and the shared plants need.
   Start cuttings from a plant, follow each one until it roots, and pot it up as a plant with its history
   intact. Compare what has worked by what cuttings grew in, by season and by parent, and see a plant's
-  ancestors and everything grown from it. Record that a plant died or left, and keep its photos and history.
+  ancestors and everything grown from it. Record that a plant died or left, with the likely cause, keep its
+  photos and history, and see when several were lost the same way.
   Print a QR code for each pot, or write an NFC sticker, and scan it to see what the pot needs and log care.
   Download everything as one file, with spreadsheets and photos.
 - **v1:** accounts, care logging, seasonal schedules with reasons, photos, push

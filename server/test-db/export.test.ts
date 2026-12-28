@@ -80,8 +80,8 @@ describe('the export', () => {
     expect(res.headers['cache-control']).toBe('private, no-store')
 
     expect(rows('plants.csv')).toEqual([
-      `Ivy/1,Hedera helix,,Shared,,Pot,Pot with Ivy/1,2026-03-01,,,,,,,,,${ivy.id}`,
-      `Basil,,,Shared,,,,,Ivy/1,Given away,2026-03-05,To a friend,,,,,${basil.id}`,
+      `Ivy/1,Hedera helix,,Shared,,Pot,Pot with Ivy/1,2026-03-01,,,,,,,,,,${ivy.id}`,
+      `Basil,,,Shared,,,,,Ivy/1,Given away,2026-03-05,,To a friend,,,,,${basil.id}`,
     ])
     expect(rows('cuttings.csv')).toEqual([
       `Basil,Ivy/1,Stem cutting,LECA,2026-01-10,,,2026-02-01,Given away,2026-03-05,${basil.id}`,

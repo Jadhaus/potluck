@@ -376,6 +376,17 @@ Never fold away a warning, or a question that has to be answered before there's 
 - Codes are always black on white, on screen and paper. Names are printed outside the cut line, because
   they can change and the code can't.
 
+### Watering rounds
+
+- **Start a round** sits beside the count on Today when two or more jobs are due, and follows its filter.
+- It's one room at a time in a single sheet: the rooms left as chips, then the jobs, then **Save 6, then
+  Office**. The button always says how many it saves and where it goes. **Skip room** logs nothing.
+- Water that's due starts ticked. Fertilizer, pole jobs, soil to check and nearly due plants never do,
+  because saving must only log what was done.
+- **Nearly due** is only for plants that don't mind water early, and never brings a room into the round.
+  Leave out any that must dry out first, aren't recognized, were put off or have no drainage hole.
+- Rooms come in the order they were last walked on that device.
+
 ### Cuttings
 
 - Every cutting is its own plant from the first day, so it can root, fail or be potted up alone. Several
@@ -408,7 +419,11 @@ from** and **Grown from it**. Each generation is indented under the last, and ev
 - **Died or gone** asks what happened: it didn't make it, given away, sold or lost. It leaves the lists
   and dates, and its photos and history stay in **Past plants**, a quiet link at the end of Plants.
   **It's still here, bring it back** undoes it.
-- Say what happened in plain words. Don't console, and don't ask why.
+- Say what happened in plain words. Don't console.
+- Only one that died has a **Likely cause**. It's optional, starts at "Not sure", and always reads "likely".
+- When 3 or more plants shared a cause in the last 2 years, **Past plants** starts with a line that says how
+  many of how many, then what in Potluck could help. It never says who cared for them. Old age and cuttings
+  that never got a pot aren't counted.
 - **Remove** is only for something added by mistake.
 
 ### Care guide

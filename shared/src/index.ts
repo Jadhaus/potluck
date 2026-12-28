@@ -10,6 +10,7 @@ export type Health = z.infer<typeof healthSchema>
 
 export * from './plants.js'
 export * from './guide.js'
+export * from './place.js'
 export * from './fit.js'
 export * from './people.js'
 export * from './reminders.js'

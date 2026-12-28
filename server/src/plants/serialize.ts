@@ -1,6 +1,6 @@
 import {
   fitPot,
-  guide,
+  houseplant,
   isGuideKey,
   scheduleKinds,
   wateringKinds,
@@ -142,8 +142,9 @@ function toPlacement(row: PlacementRow): ApiPlacement {
 }
 
 function fromGuide(key: string | null, kind: ScheduleKind): ScheduleNumbers | null {
-  if (!isGuideKey(key) || kind === 'CHANGE_WATER') return null
-  const { water, winterWater, fertilizer, winterFertilizer } = guide[key]
+  const entry = isGuideKey(key) ? houseplant(key) : undefined
+  if (!entry || kind === 'CHANGE_WATER') return null
+  const { water, winterWater, fertilizer, winterFertilizer } = entry
   const [growing, winter] = kind === 'WATER' ? [water, winterWater] : [fertilizer, winterFertilizer]
   return { days: growing.days, winterDays: winter.days, pausesInWinter: winter.days === null }
 }
@@ -160,7 +161,7 @@ function fitted(key: string | null, pot: Pot | null | undefined, season: Season 
   if (!usual || !isGuideKey(key) || !pot || pot.location?.environment === 'OUTDOOR') return null
   const latitude = season?.kind === 'DAY_LENGTH' ? season.latitude : null
   const facts = { ...pot, light: toLight(pot) }
-  const { by, times, limited } = fitPot(facts, guide[key].mix ?? 'STANDARD', latitude)
+  const { by, times, limited } = fitPot(facts, houseplant(key)?.mix ?? 'STANDARD', latitude)
   if (by.length === 0) return null
   const change = (days: number) => Math.max(1, Math.round(days * times))
   const numbers: ScheduleNumbers = {

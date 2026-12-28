@@ -7,16 +7,16 @@ import { createDatabase } from './lib/database.js'
 const config = loadConfig()
 const logger = pino({ level: config.LOG_LEVEL })
 const database = createDatabase(config.DATABASE_URL)
-const app = createApp({ logger, database })
+const app = createApp({ logger, database, clientDir: config.CLIENT_DIR })
 
-// This computer only. There is no sign-in yet (#7), so nobody else on the
-// network may read or change anything.
-const server = app.listen(config.API_PORT, '127.0.0.1', (err) => {
+// API_HOST defaults to this computer only. There is no sign-in yet (#7), so
+// nobody else on the network may read or change anything.
+const server = app.listen(config.API_PORT, config.API_HOST, (err) => {
   if (err) {
     logger.fatal({ err }, 'could not start')
     process.exit(1)
   }
-  logger.info(`Potluck server on http://localhost:${config.API_PORT}`)
+  logger.info(`Potluck server on http://${config.API_HOST}:${config.API_PORT}`)
 })
 
 function stop() {

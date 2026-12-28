@@ -282,6 +282,41 @@ model Person {
   createdAt DateTime    @default(now())
   care      CareEntry[]
   plants    Plant[]
+  reminder  Reminder?
+  devices   Device[]
+}
+
+/// When someone gets their one summary a day.
+model Reminder {
+  person   Person    @relation(fields: [personId], references: [id], onDelete: Cascade)
+  personId String    @id
+  /// Their own time of day, as 24-hour HH:MM.
+  at       String
+  /// Such as Europe/Paris, from the device it was set on.
+  timeZone String
+  /// Their last day that's dealt with, whether or not anything needed care.
+  sentOn   DateTime? @db.Date
+}
+
+/// A phone or browser that shows someone's reminders. The address comes from its maker's push
+/// service, and the keys encrypt what's sent so that service can't read it.
+model Device {
+  endpoint  String   @id
+  p256dh    String
+  auth      String
+  person    Person   @relation(fields: [personId], references: [id], onDelete: Cascade)
+  personId  String
+  createdAt DateTime @default(now())
+
+  @@index([personId])
+}
+
+/// The one key pair that proves reminders come from this Potluck. Made the first time it's needed.
+/// Devices only accept the pair they signed up with, so it's kept with them, and in the backups.
+model PushKeys {
+  id         Int    @id @default(1)
+  publicKey  String
+  privateKey String
 }
 
 enum CareKind {

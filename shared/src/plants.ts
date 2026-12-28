@@ -410,3 +410,7 @@ export type CareInput = z.infer<typeof careInput>
 export type CarePatch = z.infer<typeof carePatch>
 export type PostponeInput = z.infer<typeof postponeInput>
 export type MoveInput = z.infer<typeof moveInput>
+
+/** The day to ask, which is later than the worked out one if someone put it off. */
+export const askOn = ({ on, postponed }: Extract<Due, { on: string }>) =>
+  postponed?.until && postponed.until > on ? postponed.until : on

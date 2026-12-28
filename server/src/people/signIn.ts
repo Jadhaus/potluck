@@ -14,6 +14,13 @@ export interface SignIn {
 /** Whoever is signed in, or undefined when sign-in is off. */
 export const personOf = (res: Response): Person | undefined => res.locals.person
 
+/** For what belongs to one person, which there's none of without sign-in. */
+export function signedIn(res: Response): Person {
+  const person = personOf(res)
+  if (!person) throw new RequestError(409, "Sign-in isn't set up on this Potluck.")
+  return person
+}
+
 async function letOwnerIn(database: Database, email: string) {
   // The page asks for several things at once, so the first visit can get here more than once.
   await database.person.createMany({

@@ -437,6 +437,19 @@ large with the same row under it, where the rim marks the one that's open.
 - A reminder is off until someone sets it for a plant. When it's time, the plant is listed in a
   closed row at the end of Today, and isn't counted as something to do.
 
+### Daily reminder
+
+Set from **Signed in as …**, because it's one person's own. The row shows its time, or "Off".
+
+- One notification a day, never one per plant, and none when nothing needs care. It counts jobs,
+  then names up to four plants by room, or counts each room when there are more: "13 to water,
+  1 to fertilize, 2 poles to care for", then "Kitchen (4), Study (10)". Never how long something
+  has waited.
+- It covers that person's plants and the shared ones. What someone else already did isn't in it.
+- It arrives within two hours of the time chosen or not at all, so there are no other quiet hours to set.
+- Ask for permission only after **Turn on**. Where a browser can't do it, say what to do instead of
+  showing a button that fails.
+
 ### Navigation
 
 A bottom bar with labelled icons: Today, which opens first, and Plants. Plants has one **Add**

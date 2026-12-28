@@ -26,6 +26,10 @@ import {
   type EndingInput,
   type FreshSoilInput,
   type LocationInput,
+  type NearbyInput,
+  type ProblemEdit,
+  type ProblemEnding,
+  type ProblemInput,
   type MoveInput,
   type MyPlantsInput,
   type PersonInput,
@@ -174,6 +178,16 @@ export const api = {
     call(containerDetailSchema, `/containers/${potId}/pole-schedule`, input, 'PATCH'),
   /** Whether it had new growth. Null takes the answer back. */
   setGrowth: (id: string, input: GrowthInput) => call(plantDetailSchema, `/plants/${id}/growth`, input, 'PUT'),
+  addProblem: (plantId: string, input: ProblemInput) => call(plantDetailSchema, `/plants/${plantId}/problems`, input),
+  editProblem: (id: string, input: ProblemEdit) => call(plantDetailSchema, `/problems/${id}`, input, 'PUT'),
+  removeProblem: (id: string) => call(plantDetailSchema, `/problems/${id}`, undefined, 'DELETE'),
+  treat: (problemId: string, on: string) => call(plantDetailSchema, `/problems/${problemId}/treatments`, { on }),
+  removeTreatment: (id: string) => call(plantDetailSchema, `/treatments/${id}`, undefined, 'DELETE'),
+  endProblem: (id: string, input: ProblemEnding) => call(plantDetailSchema, `/problems/${id}/ending`, input, 'PUT'),
+  reopenProblem: (id: string) => call(plantDetailSchema, `/problems/${id}/ending`, undefined, 'DELETE'),
+  /** It needs another treatment. */
+  stillThere: (id: string) => call(plantDetailSchema, `/problems/${id}/still-there`, {}),
+  checkNearby: (id: string, input: NearbyInput) => call(plantDetailSchema, `/problems/${id}/nearby`, input),
   /** How Potluck knows when it's winter. */
   setSeason: (input: Season) => call(seasonSchema, '/season', input, 'PUT'),
   correctStay: (id: string, stayId: string, input: MoveInput) =>

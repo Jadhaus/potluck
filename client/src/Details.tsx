@@ -8,6 +8,7 @@ import type {
   Placement,
   Plant,
   PlantDetail,
+  Problem,
 } from '@potluck/shared'
 import { useState, type ReactNode } from 'react'
 import { api, ApiError, type Everything } from './api'
@@ -23,6 +24,7 @@ import { useMe, useOwnerWords } from './owners'
 import { PoleRow } from './pole'
 import { Icon } from './pictures'
 import { PhotoStrip } from './photos'
+import { ProblemRows } from './Problems'
 import { NextUp, Schedules, WhyDates } from './schedule'
 import { SafetyFold } from './safety'
 import { Sheet } from './Sheet'
@@ -127,6 +129,8 @@ export function PlantDetails(
     onPot: (() => void) | undefined
     onMove: () => void
     onGrowth: () => void
+    onProblem: (problem: Problem) => void
+    onAddProblem: () => void
     onCorrect: (history: Placement[], stay: Placement) => void
     onRemove: (detail: PlantDetail) => void
     onPhoto: (photo: Photo) => void
@@ -218,6 +222,7 @@ export function PlantDetails(
         </>
       }
     >
+      <ProblemRows plant={plant} onProblem={props.onProblem} onAdd={props.onAddProblem} />
       <SafetyFold plant={plant} onAll={props.onSafety} />
       {pot && props.onPot && (
         <GoRow title="Its pot" value={pot.name ?? describeContainer(pot)} onClick={props.onPot} />

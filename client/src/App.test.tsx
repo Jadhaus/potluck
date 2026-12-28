@@ -41,6 +41,7 @@ const plant = (id: string, nickname: string, inside: Container | null): Plant =>
   follows: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
   fit: null,
   growth: null,
+  problems: [],
   propagation: null,
   parents: [],
   ended: null,

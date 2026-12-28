@@ -1,10 +1,11 @@
 import { askOn, poleJobs, type Due, type JobKind, type PoleJob } from '@potluck/shared'
 import type { Database } from '../lib/database.js'
 import { nextCare } from '../plants/next.js'
+import { nextForProblem } from '../plants/treating.js'
 import type { Message } from './push.js'
 
 /** Once a pot was due and still damp, its soil needs a look before any water. */
-type Job = JobKind | 'CHECK_SOIL'
+type Job = JobKind | 'CHECK_SOIL' | 'TREAT' | 'LOOK_AGAIN'
 
 /** A pot, or a plant with no pot, and what it needs. */
 export interface Needy {
@@ -23,6 +24,8 @@ const verbs = {
   WET_POLE: 'wet the pole',
   TIE_IN: 'tie in new growth',
   EXTEND_POLE: 'extend the pole',
+  TREAT: 'treat',
+  LOOK_AGAIN: 'look again at',
 } satisfies Record<Job, string>
 const isPoleJob = (job: Job): job is PoleJob => poleJobs.some((one) => one === job)
 
@@ -55,11 +58,15 @@ export function summaryWords(all: Needy[]): Message | null {
   const water = all.filter(({ jobs }) => jobs.some((job) => job === 'WATER' || job === 'CHANGE_WATER')).length
   const check = all.filter(({ jobs }) => jobs.includes('CHECK_SOIL')).length
   const poles = all.filter(({ jobs }) => jobs.some(isPoleJob)).length
+  const treat = all.filter(({ jobs }) => jobs.includes('TREAT')).length
+  const look = all.filter(({ jobs }) => jobs.includes('LOOK_AGAIN')).length
   const title = [
     water && `${water} to water`,
     check && `${check} to check`,
     fertilize && `${fertilize} to fertilize`,
     poles && `${poles} ${poles === 1 ? 'pole' : 'poles'} to care for`,
+    treat && `${treat} to treat`,
+    look && `${look} to look at again`,
   ]
     .filter(Boolean)
     .join(', ')
@@ -76,6 +83,9 @@ export function summaryWords(all: Needy[]): Message | null {
   return { title, body }
 }
 
+const nameOf = ({ nickname, species }: { nickname: string | null; species: string | null }) =>
+  nickname ?? species ?? 'Plant'
+
 const isDue = (due: Due | null, day: string) => due !== null && due.on !== null && askOn(due) <= day
 
 /**
@@ -89,6 +99,7 @@ export async function needsCare(database: Database, personId: string, day: strin
       orderBy: { createdAt: 'asc' },
       include: {
         owner: true,
+        problems: { where: { endedOn: null }, include: { treatments: { orderBy: { doneOn: 'desc' } } } },
         placements: {
           where: { endedOn: null },
           include: { location: true, container: { include: { location: true } } },
@@ -103,23 +114,34 @@ export async function needsCare(database: Database, personId: string, day: strin
 
   return [...groupBy(placed, ({ at }) => at)].flatMap(([at, together]) => {
     // A pot is for everyone with a plant in it. A removed person's plants count as shared.
-    const theirs = together.some(
-      ({ plant: { owner } }) => !owner || owner.removedAt !== null || owner.id === personId,
-    )
-    const due = next.get(at)
-    if (!theirs || !due) return []
+    const isTheirs = ({ plant: { owner } }: (typeof together)[number]) =>
+      !owner || owner.removedAt !== null || owner.id === personId
+    if (!together.some(isTheirs)) return []
     const { container, location } = together[0]!.stay
+    const room = (container ?? { location }).location?.name ?? null
+
+    const due = next.get(at)
     const jobs: Job[] = []
-    if (isDue(due.water, day)) {
+    if (due && isDue(due.water, day)) {
       const stillDamp = due.water?.on && due.water.postponed?.damp
       jobs.push(stillDamp ? 'CHECK_SOIL' : due.fertilizer ? 'WATER' : 'CHANGE_WATER')
     }
-    if (isDue(due.fertilizer, day)) jobs.push('FERTILIZE')
-    jobs.push(...poleJobs.filter((job) => isDue(due.pole?.[job] ?? null, day)))
-    if (jobs.length === 0) return []
+    if (due && isDue(due.fertilizer, day)) jobs.push('FERTILIZE')
+    jobs.push(...poleJobs.filter((job) => isDue(due?.pole?.[job] ?? null, day)))
 
-    const [one, two] = together.map(({ plant }) => plant.nickname ?? plant.species ?? 'Plant')
+    // A treatment is for one plant, so in a shared pot it's a line of its own.
+    const treated = together.filter(isTheirs).flatMap(({ plant }): Needy[] => {
+      const needed = plant.problems.flatMap((problem) => {
+        const step = nextForProblem(problem)
+        return step && step.on <= day ? [step.job === 'TREAT' ? ('TREAT' as const) : ('LOOK_AGAIN' as const)] : []
+      })
+      return needed.length > 0 ? [{ name: nameOf(plant), room, jobs: [...new Set(needed)] }] : []
+    })
+    if (together.length === 1) jobs.push(...treated.splice(0).flatMap((one) => one.jobs))
+    if (jobs.length === 0) return treated
+
+    const [one, two] = together.map(({ plant }) => nameOf(plant))
     const inside = !two ? one! : together.length === 2 ? `${one} and ${two}` : `${one} and ${together.length - 1} more`
-    return [{ name: container?.name ?? inside, room: (container ?? { location }).location?.name ?? null, jobs }]
+    return [{ name: container?.name ?? inside, room, jobs }, ...treated]
   })
 }

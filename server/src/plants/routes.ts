@@ -22,6 +22,11 @@ import {
   supplyPatch,
   schedulePatch,
   growthInput,
+  nearbyInput,
+  problemEdit,
+  problemEnding,
+  problemInput,
+  treatmentInput,
   seasonSchema,
   soilCheckInput,
 } from '@potluck/shared'
@@ -45,6 +50,17 @@ import {
   removePropagation,
   setPropagation,
 } from './propagation.js'
+import {
+  addProblem,
+  checkNearby,
+  editProblem,
+  endProblem,
+  removeProblem,
+  removeTreatment,
+  reopenProblem,
+  stillThere,
+  treat,
+} from './problems.js'
 import { checkSoil, removeSoilCheck, startOver } from './soil.js'
 import { readSeason, setGrowth, setPoleSchedule, setSchedule, setSeason } from './schedule.js'
 import { addPlant, correctStay, movePlant, removeContainer, removePlant, removeStay } from './moves.js'
@@ -197,6 +213,49 @@ export function plantRoutes(database: Database, files: PhotoFiles) {
     const { id } = req.params
     await potUp(database, id, potUpInput.parse(req.body), { personId: personOf(res)?.id })
     res.json(await plantDetail(database, id))
+  })
+
+  router.post('/plants/:id/problems', async (req, res) => {
+    const { id } = req.params
+    await addProblem(database, id, problemInput.parse(req.body), { personId: personOf(res)?.id })
+    res.status(201).json(await plantDetail(database, id))
+  })
+
+  router.put('/problems/:id', async (req, res) => {
+    const plantId = await editProblem(database, req.params.id, problemEdit.parse(req.body))
+    res.json(await plantDetail(database, plantId))
+  })
+
+  router.delete('/problems/:id', async (req, res) => {
+    res.json(await plantDetail(database, await removeProblem(database, req.params.id)))
+  })
+
+  router.post('/problems/:id/treatments', async (req, res) => {
+    const { on } = treatmentInput.parse(req.body)
+    const plantId = await treat(database, req.params.id, on, { personId: personOf(res)?.id })
+    res.status(201).json(await plantDetail(database, plantId))
+  })
+
+  router.delete('/treatments/:id', async (req, res) => {
+    res.json(await plantDetail(database, await removeTreatment(database, req.params.id)))
+  })
+
+  router.put('/problems/:id/ending', async (req, res) => {
+    const plantId = await endProblem(database, req.params.id, problemEnding.parse(req.body))
+    res.json(await plantDetail(database, plantId))
+  })
+
+  router.delete('/problems/:id/ending', async (req, res) => {
+    res.json(await plantDetail(database, await reopenProblem(database, req.params.id)))
+  })
+
+  router.post('/problems/:id/still-there', async (req, res) => {
+    res.json(await plantDetail(database, await stillThere(database, req.params.id)))
+  })
+
+  router.post('/problems/:id/nearby', async (req, res) => {
+    const [plantId] = await checkNearby(database, req.params.id, nearbyInput.parse(req.body))
+    res.json(await plantDetail(database, plantId!))
   })
 
   router.put('/plants/:id/ending', async (req, res) => {

@@ -100,7 +100,7 @@ describe('telling pots and plants apart', () => {
     schedule: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
     follows: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
     fit: null,
-    growth: null,
+    growth: null, problems: [],
     propagation: null,
     parents: [],
     ended: null,

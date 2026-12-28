@@ -66,10 +66,11 @@ export function App() {
     return now
   }, [])
 
-  const ticks = useTicks(async () => {
+  const refresh = async () => {
     waterings.current++
     await load().catch(() => setFailed(true))
-  }, setSaved, onAlready)
+  }
+  const ticks = useTicks(refresh, setSaved, onAlready)
   const settle = useEffectEvent(ticks.settle)
   /** Only once everything is here, so signing in again first still ends at the pot. */
   function openScanned() {
@@ -277,7 +278,7 @@ export function App() {
       )}
 
       {everything && !empty && tab.name === 'Today' && (
-        <Today everything={everything} ticks={ticks} open={open} />
+        <Today everything={everything} ticks={ticks} open={open} refresh={refresh} say={setSaved} />
       )}
 
       {everything && !empty && tab.name === 'Plants' && (

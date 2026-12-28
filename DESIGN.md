@@ -367,6 +367,20 @@ Never fold away a warning, or a question that has to be answered before there's 
 - The same question is in a plant's details from the shortest day on, with this year's answer and
   **Take that back**. The rest of the year it isn't there.
 
+### Pests and diseases
+
+- A problem belongs to one plant. **Pest or disease** in its details adds one: pick it, or read what to
+  look for, and the treatment is filled in. How often and how many are under More details.
+- **Treatments** has its own part of Today, after the rooms, and isn't in a watering round. A treatment
+  is ticked like any other task and stays, ticked, until tomorrow.
+- After the last planned treatment, Today asks if it's gone. It opens the problem, because the answer
+  is a choice: **It's gone**, or **Still there**, which adds one more treatment.
+- Saving one leads to the plants near it, the same pot first. **Later** is fine: the problem says
+  "Not checked yet".
+- "Kept apart" is in words on the plant's row in Plants. It ends with the problem.
+- What to do is in Potluck's own words, with links. It never names a product brand, and always says to
+  follow the label.
+
 ### Moss poles
 
 - A pole belongs to the pot. Its jobs are never mixed up with watering: wetting the pole doesn't water

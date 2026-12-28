@@ -28,6 +28,8 @@ export function readEverything(database: Database) {
         CareEntry: await tx.careEntry.findMany({ orderBy: [{ doneOn: 'asc' }, { createdAt: 'asc' }] }),
         SoilCheck: await tx.soilCheck.findMany({ orderBy: [{ checkedOn: 'asc' }, { createdAt: 'asc' }] }),
         Postponement: await tx.postponement.findMany(),
+        Problem: await tx.problem.findMany({ orderBy: [{ foundOn: 'asc' }, { createdAt: 'asc' }] }),
+        Treatment: await tx.treatment.findMany({ orderBy: [{ doneOn: 'asc' }, { createdAt: 'asc' }] }),
         Photo: await tx.photo.findMany({ orderBy: [{ takenOn: 'asc' }, { createdAt: 'asc' }] }),
         // Only what puts a name to care and plants. Emails are how people sign in.
         Person: await tx.person.findMany({ select: { id: true, name: true }, orderBy: { createdAt: 'asc' } }),

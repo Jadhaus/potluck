@@ -23,11 +23,15 @@ In Potluck, choose **Signed in as …**, then **Claude**:
 This needs [sign-in](sign-in.md) and a [home server](home-server.md). Claude's requests come from the internet, not from your phone, so it gets an address and an Access application of its own. There's no key to make, copy or lose.
 
 1. In Cloudflare Zero Trust, add a second self-hosted application for a new address, such as `claude.example.com`. Give it the same policy as Potluck's own.
-2. In its advanced settings, turn on [Managed OAuth](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/managed-oauth/). Allow only this redirect address, and leave localhost off unless you use Claude Code:
+2. In its advanced settings, turn on [Managed OAuth](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/managed-oauth/). Allow only this redirect address:
 
    ```text
    https://claude.ai/api/mcp/auth_callback
    ```
+
+   On the same screen:
+   - Turn off **Allow localhost clients** and **Allow loopback clients**, which start on, unless you use Claude Code. Leave **Allow device authorization** off.
+   - Set **Grant session duration** to how long Claude stays signed in, such as 1 month. It starts at 24 hours, so everyone would sign in again each day. Turning Claude off in Potluck works right away, whatever this is.
 
 3. Then add the address to your tunnel, pointing where Potluck's own does.
 4. Put both settings in `deploy/.env`, then [update](home-server.md#update-it):

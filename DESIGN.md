@@ -308,7 +308,7 @@ from Plants. The title is just the name, and the line under it has the room, siz
 1. A tile for each job, in its colours: the task mark's icon and verb, when, and what to check.
 2. **Water**, and **Other care** beside it. An empty pot has **Add a plant** instead of Water.
 3. The plants, if it's a pot.
-4. A row each for the moss pole if there is one, **Closer dates** while the pot has facts missing, why these dates, the schedule, the care guide, history and past homes. The value
+4. A row each for the moss pole if there is one, **Closer dates** while the pot has facts missing, why these dates, the schedule, the care guide, history, safety and past homes. The value
    on the right often saves opening it. A down arrow opens in place, and a right arrow goes to
    another sheet.
 5. Edit, Move or Add a plant, and Close stay at the bottom. **It's a cutting**, **Died or gone** and
@@ -410,12 +410,24 @@ from** and **Grown from it**. Each generation is indented under the last, and ev
 - Everything in the guide's sheet is a folded row: light, warmth, humidity and safety first, then watering,
   fertilizer, who disagrees and the sources. The answer is the row's value, so opening one only adds
   the detail and where it came from. Someone's own number being used instead is said above the rows.
+- **Safety** has its own row in a plant's details too, with the answers as its value, so a warning shows
+  without opening anything.
 - Safety always has two rows, for people and for cats and dogs, even when both are unknown. Unknown says to
   treat it as harmful. Never write "safe": write "Listed as non-toxic".
 - Outdoors, say when to water in place of a date: "Water in long dry spells". A plant in water keeps
   the guide without its advice for soil.
 - After adding a plant, ask only what its first date needs, one question at a time. Each can be
   skipped. Leave a day empty when a prefilled one would be saved by habit.
+
+### Which plants are harmful
+
+A quiet link at the end of Plants, and in each plant's **Safety** row. Two filters, **Cats and dogs** and
+**People**, then every plant under its answer, worst first: harmful, sap can irritate, unknown, listed as
+non-toxic.
+
+- Harmful and irritating start open. Unknown starts closed, but its count shows, above the ones listed
+  as non-toxic, and the line at the top says to treat it as harmful.
+- Plants go by room, because the next step is to find one and move it. Each says where its answer came from.
 
 ### Removing
 

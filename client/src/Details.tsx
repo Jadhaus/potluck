@@ -22,6 +22,7 @@ import { PoleRow } from './pole'
 import { Icon } from './pictures'
 import { PhotoStrip } from './photos'
 import { NextUp, Schedules, WhyDates } from './schedule'
+import { SafetyFold } from './safety'
 import { Sheet } from './Sheet'
 import { canCheck, learnedWords } from './soil'
 import { Button, Fold, GoRow, SheetActions, wholeRow } from './ui'
@@ -133,6 +134,7 @@ export function PlantDetails(
     onStartCutting: () => void
     onEnd: () => void
     onFamily: () => void
+    onSafety: () => void
   },
 ) {
   const { plant, everything } = props
@@ -212,6 +214,7 @@ export function PlantDetails(
         </>
       }
     >
+      <SafetyFold plant={plant} onAll={props.onSafety} />
       {pot && props.onPot && (
         <GoRow title="Its pot" value={pot.name ?? describeContainer(pot)} onClick={props.onPot} />
       )}

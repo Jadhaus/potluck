@@ -318,14 +318,19 @@ export function Plants(props: {
       })}
       {section('empty', 'Empty pots', shownVacant.map(vacantRow))}
       {whose === 'MINE' && chooseMine(noneMine)}
-      {everything.past.length > 0 && wanted.length === 0 && whose === 'ALL' && !room && (
-        <Button
-          look="quiet"
-          className="justify-self-start"
-          onClick={(event) => open(event, { show: 'past-plants' })}
-        >
-          Past plants ({everything.past.length})
-        </Button>
+      {wanted.length === 0 && whose === 'ALL' && !room && (
+        <div className="flex flex-wrap gap-x-5 empty:hidden">
+          {plants.length > 0 && (
+            <Button look="quiet" onClick={(event) => open(event, { show: 'safety', who: 'pets' })}>
+              Which plants are harmful
+            </Button>
+          )}
+          {everything.past.length > 0 && (
+            <Button look="quiet" onClick={(event) => open(event, { show: 'past-plants' })}>
+              Past plants ({everything.past.length})
+            </Button>
+          )}
+        </div>
       )}
     </>
   )

@@ -55,6 +55,7 @@ const makePlant = (id: string, nickname: string, pot: Container): Plant => ({
   follows: nothing,
   fit: null,
   growth: null,
+  problems: [],
   propagation: null,
   parents: [],
   ended: null,

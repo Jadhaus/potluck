@@ -8,6 +8,7 @@ import { belongs, ChooseMine, useMe, useSharing, whoseWords, type Whose } from '
 import type { Panel } from './Panel'
 import { latestPhoto } from './photos'
 import { Icon, Plate } from './pictures'
+import { problemFacts } from './Problems'
 import { nextWords } from './schedule'
 import { Button, card, Chip, Chips, wholeRow } from './ui'
 import { agoWords, capital, listPlants, nameAll, plantsIn, potFacts, recentWords } from './words'
@@ -169,6 +170,7 @@ export function Plants(props: {
       facts: [
         listed || (only && whyFound(only, short.name)),
         short.extra,
+        problemFacts('pot' in of ? inside : [of.plant]),
       ],
       when: watered ? recentWords(watered, me) : nextWords(next, lastWatering),
       photo: latestPhoto('pot' in of ? inside : [of.plant]),

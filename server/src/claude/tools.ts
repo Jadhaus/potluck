@@ -49,6 +49,7 @@ import {
   today,
   toPlaceAnswer,
   toPlantAnswer,
+  treatmentsDue,
   toSafety,
   type Place,
 } from './answers.js'
@@ -104,7 +105,7 @@ export function claudeTools(database: Database, person: Person, log: Pick<Logger
     {
       title: "See what's due",
       description:
-        'What needs water, fertilizer or moss pole care today or soon, by room, and why. Also lists what has no date.',
+        'What needs water, fertilizer, moss pole care or treatment for a pest or disease today or soon, by room, and why. Also lists what has no date.',
       inputSchema: z.strictObject({
         withinDays: z.number().int().min(0).max(60).default(0).describe('0 is only what is ready today.'),
         room,
@@ -115,7 +116,8 @@ export function claudeTools(database: Database, person: Person, log: Pick<Logger
       answer(async () => {
         const day = today()
         const last = new Date(Date.parse(day) + withinDays * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
-        const jobs = (await places(room)).flatMap((place) =>
+        const here = await places(room)
+        const jobs = here.flatMap((place) =>
           jobsOf(place).map((one) => ({ place, ...one })),
         )
         const about = ({ kind, id, name, room, plants }: Place) => ({
@@ -133,6 +135,7 @@ export function claudeTools(database: Database, person: Person, log: Pick<Logger
               return [{ job: jobName(job, due), ready: askOn(due) <= day, ...about(place), ...why }]
             })
             .sort((a, b) => String(a.day).localeCompare(String(b.day))),
+          treatments: treatmentsDue(here, last),
           noDate: jobs.flatMap(({ place, job, due }) =>
             due.on === null && due.why !== 'NOT_WANTED'
               ? [{ job, name: place.name, room: place.room?.name, why: explain(due, job, place).why }]

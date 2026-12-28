@@ -4,6 +4,7 @@ import {
   fitRules,
   houseplant,
   mediumGuide,
+  problemOf,
   poleGuide,
   poleJobs,
   safetyOf,
@@ -146,8 +147,37 @@ export function explain(due: Due, job: JobKind, { plants, pot }: Place) {
   }
 }
 
+const treatmentJobs = { TREAT: 'Treat it', CHECK: "See if it's gone" }
+
+/** Pests and diseases it has now. */
+const openProblems = ({ problems }: Plant) =>
+  problems
+    .filter(({ ended }) => !ended)
+    .map(({ kind, name, on, treatment, treatments, times, apart, next }) => ({
+      problem: problemOf(kind)?.name ?? name ?? 'Not known',
+      foundOn: on,
+      treatment: treatment ?? undefined,
+      treated: `${treatments.length} of ${times} planned`,
+      lastTreated: treatments[0]?.on,
+      keptApart: apart,
+      next: next ? { job: treatmentJobs[next.job], day: next.on } : undefined,
+    }))
+
+/** Treatments and checks for pests and diseases up to a day, soonest first. */
+export const treatmentsDue = (places: Place[], last: string) =>
+  places
+    .flatMap(({ plants, room }) =>
+      plants.flatMap((plant) =>
+        openProblems(plant)
+          .filter(({ next }) => next && next.day <= last)
+          .map((problem) => ({ plantId: plant.id, name: nameOf(plant), room: room?.name, ...problem })),
+      ),
+    )
+    .sort((a, b) => String(a.next?.day).localeCompare(String(b.next?.day)))
+
 export const toPlantAnswer = (plant: Plant) => ({
   plantId: plant.id,
+  problems: plant.problems.some(({ ended }) => !ended) ? openProblems(plant) : undefined,
   name: nameOf(plant),
   species: plant.species ?? undefined,
   careGuide: plant.guide ?? undefined,

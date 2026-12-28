@@ -32,6 +32,7 @@ const inWater = (id: string, nickname: string, more: Partial<Plant> = {}): Plant
   follows: { WATER: null, FERTILIZE: null, CHANGE_WATER: 'MEDIUM' },
   fit: null,
   growth: null,
+  problems: [],
   propagation: null,
   parents: [],
   ended: null,

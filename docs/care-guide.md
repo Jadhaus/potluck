@@ -191,6 +191,18 @@ Potluck asks from 10 hours of daylight until 4 weeks after 12 hours. In a plant'
 the shortest day on. It isn't asked when winter changes none of the plant's numbers, outdoors, in
 water, or when winter is switched by hand. The 2 and 4 weeks are Potluck's own estimates.
 
+## Pests and diseases
+
+`shared/src/problems.ts` has what each one looks like, what to do, and how often to repeat it.
+
+- **From a source:** spider mites every 10 days, whiteflies every 7 and scale every 21.
+- **Potluck's estimates:** every 7 days for aphids, mealybugs, thrips and fungus gnats, where the sources
+  say to repeat it but not when. For diseases, a look after 14 days. So is how many treatments to plan,
+  except for spider mites, where the source says at least two.
+- **They're only a start.** Each treatment keeps its own numbers, so changing these changes nothing
+  already going on.
+- **Never name a brand or a dose.** The label decides, and what's allowed differs from place to place.
+
 ## Soil mixes
 
 `shared/src/soil.ts` suggests a mix when a pot gets new soil. **Which mix suits a plant** has a source

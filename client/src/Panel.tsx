@@ -35,6 +35,7 @@ import { EndPlant, PastPlant, PastPlants } from './past'
 import { NewSoil } from './mixes'
 import { ComparePhotos, EditPhoto, Photos, RemovePhoto } from './photos'
 import { PoleSchedule } from './pole'
+import { CheckNearby, neighbours, ProblemForm, ProblemSheet, RemoveProblem } from './Problems'
 import { Results } from './Results'
 import { Round, type RoundSoFar } from './Round'
 import { needsSeason, ScheduleForm, SeasonForm } from './schedule'
@@ -97,6 +98,9 @@ export type Panel = { from?: Panel } & (
   | { show: 'season'; back?: Panel; saved?: Saved; then?: Panel }
   | { show: 'last-watered'; plant: Plant; saved: Saved; then?: Panel }
   | { show: 'guide'; plant: Plant; back: Panel }
+  /** A pest or disease, and its treatment. */
+  | { show: 'add-problem'; plant: Plant }
+  | { show: 'problem' | 'edit-problem' | 'check-nearby' | 'remove-problem'; plantId: string; problemId: string }
   /** Whether each of these has new growth, one at a time. */
   | { show: 'growth'; ids: string[]; at: number; back?: Panel }
   | { show: 'soil'; pot: Container; back: Panel }
@@ -295,6 +299,7 @@ export function OpenPanel(props: {
           onDone={onDone}
           onEdit={() => onward({ show: 'end-plant', plant })}
           onCutting={() => onward({ show: 'edit-cutting', plant })}
+          onProblem={({ id }) => go({ show: 'problem', plantId: plant.id, problemId: id, from: panel })}
           onFamily={() => go({ show: 'family', plant, from: panel })}
           onPhoto={(photo) => go({ show: 'photos', plant, photoId: photo.id, from: panel })}
           onPhotoAdded={(photo) => photoSaved(plant, `Photo of ${plantName(plant)} added.`, photo.id, panel)}
@@ -402,6 +407,8 @@ export function OpenPanel(props: {
           onCloser={(pot) => go({ show: 'edit-pot', pot, closer: true, from, back: panel })}
           onSoil={() => pot && go({ show: 'soil', pot, back: panel })}
           onGrowth={() => go({ show: 'growth', ids: [plant.id], at: 0, back: panel })}
+          onProblem={({ id }) => go({ show: 'problem', plantId: plant.id, problemId: id, from: panel })}
+          onAddProblem={() => go({ show: 'add-problem', plant, from: panel })}
           onMove={() => onward({ show: 'move', plant })}
           onLogCare={() => onward({ show: 'log-care', of: { plant } })}
           onPast={(past) => go({ show: 'log-care', of: pot ? { pot } : { plant }, past, from, back: panel })}
@@ -622,6 +629,75 @@ export function OpenPanel(props: {
           onDone={onDone}
           onAlready={onAlready}
           onBack={() => go(back)}
+        />
+      )
+    }
+    case 'add-problem': {
+      const { plant } = panel
+      return (
+        <ProblemForm
+          plant={plant}
+          everything={everything}
+          onCancel={leaving.onClose}
+          onDone={(saved, before) =>
+            onDone(saved, (now) => {
+              const updated = now.plants.find(({ id }) => id === plant.id)
+              const added = updated?.problems.find(({ id }) => before.every((one) => one.id !== id))
+              if (!updated || !added || neighbours(updated, added, now).length === 0) return undefined
+              return { show: 'check-nearby', plantId: plant.id, problemId: added.id, from: undefined }
+            })
+          }
+        />
+      )
+    }
+    case 'problem':
+    case 'edit-problem':
+    case 'check-nearby':
+    case 'remove-problem': {
+      const { plantId, problemId } = panel
+      const plant = [...everything.plants, ...everything.past].find(({ id }) => id === plantId)
+      const problem = plant?.problems.find(({ id }) => id === problemId)
+      if (!plant || !problem) {
+        return (
+          <Sheet title="That's not here any more" onLeave={onClose}>
+            <SheetActions>
+              <Button onClick={onClose}>Close</Button>
+            </SheetActions>
+          </Sheet>
+        )
+      }
+      const to = (show: typeof panel.show) => go({ show, plantId, problemId, from })
+      const back = () => to('problem')
+      /** Its details were opened with the plant as it was. */
+      const again = (now: Everything): Panel => {
+        const updated = now.plants.find(({ id }) => id === plantId)
+        const before = from?.show === 'plant' && updated ? { ...from, plant: updated } : from
+        return { show: 'problem', plantId, problemId, from: before }
+      }
+      if (panel.show === 'edit-problem') {
+        return <ProblemForm plant={plant} problem={problem} everything={everything} onCancel={back} onDone={(saved) => onDone(saved, again)} />
+      }
+      if (panel.show === 'check-nearby') {
+        // Straight after adding one, there's nothing to go back to.
+        return <CheckNearby {...adding} plant={plant} problem={problem} onCancel={from ? back : onClose} />
+      }
+      if (panel.show === 'remove-problem') {
+        return <RemoveProblem {...adding} plant={plant} problem={problem} onCancel={back} />
+      }
+      return (
+        <ProblemSheet
+          // Its photos are loaded once, and a change can take the button that made it. Starting afresh
+          // puts the focus back on the title.
+          key={[plant.photo?.id, problem.times, problem.treatments.length, problem.ended?.on].join(' ')}
+          plant={plant}
+          problem={problem}
+          everything={everything}
+          onDone={(saved, stay) => onDone(saved, stay && again)}
+          onEdit={() => to('edit-problem')}
+          onNearby={() => to('check-nearby')}
+          onRemove={() => to('remove-problem')}
+          onPhoto={(photo) => go({ show: 'photos', plant, photoId: photo.id, from: panel })}
+          {...leaving}
         />
       )
     }

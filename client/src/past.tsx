@@ -1,4 +1,13 @@
-import { lossCauses, plantEndings, type LossCause, type Photo, type Plant, type PlantDetail, type PlantEnding } from '@potluck/shared'
+import {
+  lossCauses,
+  plantEndings,
+  type LossCause,
+  type Photo,
+  type Plant,
+  type PlantDetail,
+  type PlantEnding,
+  type Problem,
+} from '@potluck/shared'
 import { useState } from 'react'
 import { api, ApiError, type Everything } from './api'
 import { HowItStarted, isGrowing } from './cuttings'
@@ -8,6 +17,7 @@ import { Lived, useLoaded } from './lived'
 import { causeWords, lossPatterns } from './losses'
 import { latestPhoto, PhotoStrip } from './photos'
 import { Icon, Plate } from './pictures'
+import { ProblemRows } from './Problems'
 import { Sheet } from './Sheet'
 import { Button, Fold, Form, GoRow, SelectField, SheetActions, TextField, wholeRow } from './ui'
 import { dayWords, nameAll, nearDay, plantName, today } from './words'
@@ -132,6 +142,7 @@ export function PastPlant(props: {
   onEdit: () => void
   onCutting: () => void
   onFamily: () => void
+  onProblem: (problem: Problem) => void
   onPhoto: (photo: Photo) => void
   onPhotoAdded: (photo: Photo) => Promise<void>
   onClose: () => void
@@ -167,6 +178,7 @@ export function PastPlant(props: {
       {ended?.notes && <p className="wrap-anywhere">{ended.notes}</p>}
       {detail && <PhotoStrip plant={plant} photos={detail.photos} onOpen={onPhoto} onAdded={onPhotoAdded} />}
       <div className="divide-y divide-line border-t border-line">
+        <ProblemRows plant={plant} onProblem={props.onProblem} />
         <GoRow title="Family" value={familyWords(plant, everything)} onClick={onFamily} />
         {propagation && (
           <Fold as="h3" title="How it started" value={dayWords(propagation.startedOn)}>

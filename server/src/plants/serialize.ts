@@ -17,6 +17,7 @@ import {
   type Photo as ApiPhoto,
   type Placement as ApiPlacement,
   type Pole as ApiPole,
+  type Problem as ApiProblem,
   type Plant as ApiPlant,
   type PlantDetail,
   type PlantSummary,
@@ -31,6 +32,7 @@ import {
 import type { Container, Location, Photo, Placement, Plant, Prisma, Propagation, Schedule } from '../generated/prisma/client.js'
 import type { Growth } from './due.js'
 import { growthNow } from './growth.js'
+import { nextForProblem } from './treating.js'
 import type { SoilChecks } from './soil.js'
 
 const newestFirst = [
@@ -79,6 +81,12 @@ export const plantInclude = {
   owner: true,
   propagation: true,
   parents: { include: { parent: true }, orderBy: { parentId: 'asc' } },
+  problems: {
+    orderBy: [{ foundOn: 'desc' }, { createdAt: 'desc' }],
+    include: {
+      treatments: { orderBy: { doneOn: 'desc' }, include: { doneBy: { select: { id: true, name: true } } } },
+    },
+  },
 } satisfies Prisma.PlantInclude
 
 const pole = { include: { schedules: true } } satisfies Prisma.Container$poleArgs
@@ -303,6 +311,24 @@ const toPropagation = (row: Propagation): ApiPropagation => ({
   pottedOn: row.pottedOn && toDay(row.pottedOn),
 })
 
+type ProblemRow = PlantRow['problems'][number]
+/** A plant that's gone keeps its problems, and needs nothing for them. */
+const toProblem = (row: ProblemRow, gone: boolean): ApiProblem => ({
+  id: row.id,
+  kind: row.kind,
+  name: row.name,
+  on: toDay(row.foundOn),
+  notes: row.notes,
+  treatment: row.treatment,
+  everyDays: row.everyDays,
+  times: row.times,
+  apart: row.apart,
+  treatments: row.treatments.map(({ id, doneOn, doneBy }) => ({ id, on: toDay(doneOn), by: doneBy })),
+  nearbyOn: row.nearbyOn && toDay(row.nearbyOn),
+  ended: row.outcome && row.endedOn && { how: row.outcome, on: toDay(row.endedOn) },
+  next: gone ? null : nextForProblem(row),
+})
+
 /** The last time someone looked for new growth. */
 export const toGrowth = ({ growthOn, growing }: { growthOn: Date | null; growing: boolean | null }): Growth | null =>
   growthOn && growing !== null ? { on: toDay(growthOn), growing } : null
@@ -337,6 +363,7 @@ export function toPlant(
     // Nobody would see the plant's jobs as theirs once its owner is gone.
     owner: row.owner && !row.owner.removedAt ? { id: row.owner.id, name: row.owner.name } : null,
     propagation: row.propagation && toPropagation(row.propagation),
+    problems: row.problems.map((problem) => toProblem(problem, row.ending !== null)),
     parents: row.parents.map(({ parent }) => toPlantSummary(parent)),
     ended:
       row.ending && row.endedOn

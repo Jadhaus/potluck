@@ -8,6 +8,7 @@ import { belongs, ChooseMine, savedWhose, saveWhose, useSharing, whoseWords, typ
 import type { Panel } from './Panel'
 import { latestPhoto, needsPhoto } from './photos'
 import { Icon, Plate, poleLooks } from './pictures'
+import { isReady, listSteps, problemName, problemStatus, Treatments } from './Problems'
 import { poleJobsOf, taskWords } from './schedule'
 import { Button, card, Chip, Chips, Fold, GoRow, wholeRow } from './ui'
 import { agoWords, careStatus, careWords, lowerFirst, nameAll, plantName, plantsIn, potFacts, today } from './words'
@@ -180,8 +181,10 @@ export function Today(props: {
   everything: Everything
   ticks: ReturnType<typeof useTicks>
   open: (event: MouseEvent<HTMLElement>, panel: Panel) => void
+  refresh: () => Promise<void>
+  say: (saved: Saved) => void
 }) {
-  const { everything, open } = props
+  const { everything, open, refresh, say } = props
   const { ticks, troubles, toggle, bringBack } = props.ticks
   const sharing = useSharing()
   const [chosen, setChosen] = useState(savedWhose)
@@ -202,10 +205,19 @@ export function Today(props: {
     ...tasks.filter(({ key, due }) => !ticks[key] && askOn(due) <= day),
     ...ticked,
   ]
-  const left = now.filter(({ key }) => !ticks[key]).length
+  const steps = listSteps(everything.plants)
+  const mySteps = steps.filter(({ plant }) => !sharing || belongs([plant], whose, sharing.me))
+  const toTreat = mySteps.filter(isReady).length
+  const soonSteps = mySteps
+    .filter((step) => !step.done && !isReady(step) && (step.problem.next?.on ?? '') <= soon)
+    .sort((a, b) => (a.problem.next?.on ?? '').localeCompare(b.problem.next?.on ?? ''))
+  const walk = now.filter(({ key }) => !ticks[key]).length
+  const left = walk + toTreat
   // Said out loud, so a shorter list never hides that something else needs care.
   const elsewhere =
-    listTasks(all).filter(({ key, due }) => !ticks[key] && askOn(due) <= day).length - left
+    listTasks(all).filter(({ key, due }) => !ticks[key] && askOn(due) <= day).length +
+    steps.filter(isReady).length -
+    left
   const noneMine = whose === 'MINE' && items.length === 0
   const next = tasks
     .filter(({ key, due }) => !ticks[key] && askOn(due) > day)
@@ -432,14 +444,14 @@ export function Today(props: {
       <p aria-live="polite" className="min-w-0 flex-1 text-muted">
         {left > 0
           ? `${left} to do${elsewhere > 0 ? '.' : ''}`
-          : ticked.length > 0
+          : ticked.length + mySteps.filter(({ done }) => done).length > 0
             ? 'All done for now.'
-            : next.length > 0
+            : next.length + soonSteps.length > 0
             ? "Nothing to do now. Here's what's next."
             : 'Nothing to do now.'}
         {elsewhere > 0 && ` ${elsewhere} more under All.`}
       </p>
-      {left > 1 && (
+      {walk > 1 && (
         <Button
           onClick={(event) =>
             open(event, { show: 'round', round: { whose, walked: [], skipped: [], logged: 0 } })
@@ -481,15 +493,23 @@ export function Today(props: {
         )
       })}
 
-      {next.length + done.length + undated.length + unseen.length + waking.length > 0 && (
+      <Treatments
+        steps={mySteps.filter((step) => step.done || isReady(step))}
+        everything={everything}
+        open={open}
+        refresh={refresh}
+        say={say}
+      />
+
+      {next.length + soonSteps.length + done.length + undated.length + unseen.length + waking.length > 0 && (
         <div className={`${card} ${list} py-0`}>
-          {next.length > 0 && (
+          {next.length + soonSteps.length > 0 && (
             <Fold
               as="h2"
-              key={`next ${now.length === 0}`}
+              key={`next ${now.length + toTreat === 0}`}
               title="Coming up"
-              value={next.length}
-              open={now.length === 0}
+              value={next.length + soonSteps.length}
+              open={now.length + toTreat === 0}
             >
               <ul className={list}>
                 {next.map((task) => {
@@ -510,6 +530,26 @@ export function Today(props: {
                     trouble: troubles[key],
                   })
                 })}
+                {soonSteps.map(({ plant, problem }) => (
+                  <li key={problem.id} className="relative flex min-h-14 items-center gap-3 py-1.5">
+                    <div className="min-w-0 flex-1 wrap-anywhere">
+                      <button
+                        type="button"
+                        aria-label={`${names.plants.get(plant.id)}, ${problemName(problem)}`}
+                        className={`font-semibold ${wholeRow}`}
+                        onClick={(event) =>
+                          open(event, { show: 'problem', plantId: plant.id, problemId: problem.id })
+                        }
+                      >
+                        {plantName(plant)}
+                      </button>
+                      <p className="text-[0.9375rem] text-muted">
+                        {problemStatus(problem)}
+                      </p>
+                    </div>
+                    <Icon of="more" className="size-5 shrink-0 text-muted" />
+                  </li>
+                ))}
               </ul>
             </Fold>
           )}

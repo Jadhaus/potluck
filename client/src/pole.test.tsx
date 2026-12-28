@@ -56,6 +56,7 @@ function show(wet: Due, tie: Due, extend: Due) {
     follows: { WATER: 'OFF', FERTILIZE: 'OFF', CHANGE_WATER: null },
     fit: null,
     growth: null,
+    problems: [],
     propagation: null,
     parents: [],
     ended: null,

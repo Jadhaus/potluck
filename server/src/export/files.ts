@@ -56,7 +56,8 @@ const placeWords = { CONTAINER: 'Pot', WATER: 'Water', GROUND: 'Ground' }
 
 /** The spreadsheets, by file name. */
 export function toSpreadsheets(everything: Everything): Record<string, string> {
-  const { Plant, Container, Placement, CareEntry, SoilCheck, MossPole, Schedule, PlantParent, Propagation, SoilRecipe, SoilRecipePart, Supply } = everything
+  const { Plant, Container, Placement, CareEntry, SoilCheck, MossPole, Schedule, PlantParent, Propagation } = everything
+  const { SoilRecipe, SoilRecipePart, Supply, Problem, Treatment } = everything
   const name = namer(everything)
 
   const staysOf = new Map(Plant.map(({ id }) => [id, Placement.filter((stay) => stay.plantId === id)]))
@@ -173,6 +174,21 @@ export function toSpreadsheets(everything: Everything): Record<string, string> {
       Notes: ({ notes }) => notes,
       'Recipe ID': ({ id }) => id,
     }),
+    'problems.csv': toCsv<Everything['Problem'][number]>(Problem, {
+      Plant: ({ plantId }) => name.plant(plantId),
+      Problem: (problem) => problem.name ?? words(problem.kind),
+      Found: ({ foundOn }) => day(foundOn),
+      Notes: ({ notes }) => notes,
+      Treatment: ({ treatment }) => treatment,
+      'Treated on': ({ id }) =>
+        Treatment.filter(({ problemId }) => problemId === id).map(({ doneOn }) => day(doneOn)).join(', '),
+      'Days between': ({ everyDays }) => everyDays,
+      'Treatments planned': ({ times }) => times,
+      'Kept apart': ({ apart }) => apart,
+      'How it ended': ({ outcome }) => words(outcome),
+      Ended: ({ endedOn }) => day(endedOn),
+      'Plant ID': ({ plantId }) => plantId,
+    }),
     'supplies.csv': toCsv<Everything['Supply'][number]>(Supply, {
       Name: ({ name }) => name,
       Kind: ({ kind }) => words(kind),
@@ -212,6 +228,7 @@ To read in a spreadsheet:
   care.csv         all care, oldest first
   moves.csv        where each plant has lived
   cuttings.csv     plants grown from another, and when they rooted
+  problems.csv     pests and diseases, and their treatments
   soil-checks.csv  how the soil felt
   soil-recipes.csv the soil mixes you added, in parts
   supplies.csv     soil ingredients, fertilizer and what else you keep

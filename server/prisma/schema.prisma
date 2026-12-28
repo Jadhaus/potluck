@@ -220,6 +220,7 @@ model Plant {
   /// For the family tree (#39). A cutting has one parent, a seed cross two.
   parents     PlantParent[]  @relation("child")
   children    PlantParent[]  @relation("parent")
+  problems    Problem[]
 }
 
 enum PlantEnding {
@@ -406,6 +407,7 @@ model Person {
   plants    Plant[]
   reminder  Reminder?
   devices   Device[]
+  treated   Treatment[]
 }
 
 /// When someone gets their one summary a day.
@@ -527,4 +529,65 @@ enum SoilFeel {
   DAMP
   RIGHT
   DRY
+}
+
+/// The same as problemKinds in shared/src/problems.ts.
+enum ProblemKind {
+  SPIDER_MITES
+  APHIDS
+  MEALYBUGS
+  SCALE
+  WHITEFLIES
+  THRIPS
+  FUNGUS_GNATS
+  ROOT_ROT
+  LEAF_SPOT
+  POWDERY_MILDEW
+  OTHER
+}
+
+enum ProblemOutcome {
+  GONE
+  /// Treatment ended without that, such as when it turned out to be something else.
+  STOPPED
+}
+
+/// A pest or disease on one plant. What's next is worked out from its treatments, never saved.
+model Problem {
+  id         String          @id
+  plant      Plant           @relation(fields: [plantId], references: [id], onDelete: Cascade)
+  plantId    String
+  kind       ProblemKind
+  /// Only for OTHER.
+  name       String?
+  foundOn    DateTime        @db.Date
+  notes      String?
+  treatment  String?
+  /// Days between treatments, and from the last one until someone looks whether it's gone.
+  everyDays  Int
+  /// How many treatments are planned.
+  times      Int
+  /// Kept away from other plants.
+  apart      Boolean
+  /// The last time someone looked at the plants near it.
+  nearbyOn   DateTime?       @db.Date
+  outcome    ProblemOutcome?
+  endedOn    DateTime?       @db.Date
+  createdAt  DateTime        @default(now())
+  treatments Treatment[]
+
+  @@index([plantId])
+}
+
+model Treatment {
+  id        String   @id
+  problem   Problem  @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  problemId String
+  doneOn    DateTime @db.Date
+  doneBy    Person?  @relation(fields: [doneById], references: [id], onDelete: SetNull)
+  doneById  String?
+  createdAt DateTime @default(now())
+
+  /// So two people ticking it off count once.
+  @@unique([problemId, doneOn])
 }

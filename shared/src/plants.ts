@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { fitRuleKeys, soilFeels, soilMixes, windowDistances, windows } from './fit.js'
 import { guideKeys } from './guide.js'
 import { poleJobs, poleMaterials } from './pole.js'
+import { problemKinds } from './problems.js'
 import { propagationMedia, propagationMethods } from './propagation.js'
 import { sameIngredient, soilReasons } from './soil.js'
 import { supplyKinds, supplyLevels } from './supplies.js'
@@ -448,6 +449,55 @@ const followsSchema = z.record(
   z.enum(['OWN', 'GUIDE', 'MEDIUM', 'OFF']).nullable(),
 )
 
+const problemFields = {
+  kind: z.enum(problemKinds),
+  /** What it is when it's OTHER, and null when nobody knows. */
+  name: text(100).nullable(),
+  /** The day it was found. */
+  on: day,
+  notes: text(1000).nullable(),
+  treatment: text(500).nullable(),
+  /** Between treatments, and from the last one until it's time to see if it's gone. */
+  everyDays,
+  /** How many treatments are planned. */
+  times: z.number().int().min(1).max(99),
+  /** Kept away from other plants. */
+  apart: z.boolean(),
+}
+const onlyOtherIsNamed = {
+  check: ({ kind, name }: { kind?: string; name?: string | null }) => kind === 'OTHER' || !name,
+  message: { message: 'Only a problem that is not on the list has a name.', path: ['name'] },
+}
+export const problemInput = z
+  .strictObject({
+    ...problemFields,
+    /** The first treatment was that day too. */
+    treated: z.boolean(),
+  })
+  .refine(onlyOtherIsNamed.check, onlyOtherIsNamed.message)
+/** Everything about it at once, so its name can't outlast its kind. */
+export const problemEdit = z
+  .strictObject(problemFields)
+  .refine(onlyOtherIsNamed.check, onlyOtherIsNamed.message)
+export const treatmentInput = z.strictObject({ on: day })
+export const problemEndings = ['GONE', 'STOPPED'] as const
+export const problemEnding = z.strictObject({ how: z.enum(problemEndings), on: day })
+/** The day the plants near it were looked at, and the ones that have it too. */
+export const nearbyInput = z.strictObject({ on: day, plantIds: z.array(id).max(200) })
+
+/** A pest or disease on one plant, and its treatment. */
+const problemSchema = z.object({
+  id,
+  ...problemFields,
+  /** Newest first. */
+  treatments: z.array(z.object({ id, on: day, by: z.object({ id, name: z.string() }).nullable() })),
+  /** The last time someone looked at the plants near it. */
+  nearbyOn: day.nullable(),
+  ended: problemEnding.nullable(),
+  /** TREAT until the planned treatments are done, then CHECK if it's gone. Null once it ended. */
+  next: z.object({ job: z.enum(['TREAT', 'CHECK']), on: day }).nullable(),
+})
+
 /** A picture of a plant. The picture itself is at /api/photos/:id, or /api/photos/:id/small. */
 export const photoSchema = z.object({ id, on: day, width: z.number(), height: z.number() })
 export const photoDay = z.strictObject({ on: day })
@@ -516,6 +566,8 @@ export const plantSchema = plantSummary.extend({
     .nullable(),
   /** Its pot's, or its own if it has none. */
   next: nextCareSchema.nullable(),
+  /** Pests and diseases it has or had, the latest found first. */
+  problems: z.array(problemSchema),
 })
 export const plantDetailSchema = plantSchema.extend({
   /** Newest first. */
@@ -591,6 +643,11 @@ export type PropagationPatch = z.infer<typeof propagationPatch>
 export type ParentsInput = z.infer<typeof parentsInput>
 export type PotUpInput = z.infer<typeof potUpInput>
 export type EndingInput = z.infer<typeof endingInput>
+export type Problem = z.infer<typeof problemSchema>
+export type ProblemInput = z.infer<typeof problemInput>
+export type ProblemEdit = z.infer<typeof problemEdit>
+export type ProblemEnding = z.infer<typeof problemEnding>
+export type NearbyInput = z.infer<typeof nearbyInput>
 export type PlantEnding = EndingInput['how']
 export type LossCause = (typeof lossCauses)[number]
 export type Placement = z.infer<typeof placementSchema>

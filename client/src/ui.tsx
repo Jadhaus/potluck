@@ -120,20 +120,29 @@ const Problem = createContext<{ message: string; field?: string } | undefined>(u
 function Field(props: {
   label: string
   optional: boolean
+  hint?: string
   name?: string
   children: (control: { id: string; 'aria-invalid'?: true; 'aria-describedby'?: string }) => ReactNode
 }) {
   const id = useId()
   const problem = useContext(Problem)
   const wrong = props.name !== undefined && problem?.field === props.name
+  const about = [props.hint && `${id}-hint`, wrong && `${id}-problem`].filter(Boolean).join(' ')
   return (
     <div>
       <label htmlFor={id} className="mb-1 block font-semibold">
         {props.label}
         {props.optional && <span className="font-normal text-muted"> (optional)</span>}
       </label>
-      {props.children(
-        wrong ? { id, 'aria-invalid': true, 'aria-describedby': `${id}-problem` } : { id },
+      {props.children({
+        id,
+        ...(wrong && { 'aria-invalid': true }),
+        ...(about && { 'aria-describedby': about }),
+      })}
+      {props.hint && (
+        <p id={`${id}-hint`} className="mt-1 text-[0.9375rem] wrap-anywhere text-muted">
+          {props.hint}
+        </p>
       )}
       {wrong && (
         <p id={`${id}-problem`} className="mt-1 font-semibold text-warning">
@@ -148,21 +157,23 @@ function Field(props: {
 interface Labelled {
   label: string
   optional?: boolean
+  /** One short line under the control, for what the label can't say. */
+  hint?: string
 }
 
 export function TextField(all: Labelled & ComponentProps<'input'>) {
-  const { label, optional = !all.required, ...props } = all
+  const { label, optional = !all.required, hint, ...props } = all
   return (
-    <Field label={label} optional={optional} name={props.name}>
+    <Field label={label} optional={optional} hint={hint} name={props.name}>
       {(control) => <input {...control} className={field} {...props} />}
     </Field>
   )
 }
 
 export function SelectField(all: Labelled & ComponentProps<'select'>) {
-  const { label, optional = !all.required, ...props } = all
+  const { label, optional = !all.required, hint, ...props } = all
   return (
-    <Field label={label} optional={optional} name={props.name}>
+    <Field label={label} optional={optional} hint={hint} name={props.name}>
       {(control) => (
         <div className="relative">
           <select {...control} className={`${field} appearance-none pr-10`} {...props} />

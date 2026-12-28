@@ -33,6 +33,32 @@ export function Plate({ of, id }: { of: 'pot' | 'plant'; id: string }) {
   )
 }
 
+const icons = {
+  today: 'M5 6h14v14H5ZM5 10h14M9 3v4M15 3v4M9 15l2 2 4-4',
+  plants: paths.plant,
+  water: 'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11Z',
+  fertilize: 'M12 21V11M12 14c-5 0-7-3-7-7 5 0 7 3 7 7ZM12 11c0-4 2-7 7-7 0 5-2 7-7 7Z',
+  more: 'm9 6 6 6-6 6',
+  tick: 'm5 12 5 5L20 7',
+}
+
+export function Icon({ of, className }: { of: keyof typeof icons; className: string }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={icons[of]} />
+    </svg>
+  )
+}
+
 /** The sprout from the app icon. */
 export function Sprout() {
   return (

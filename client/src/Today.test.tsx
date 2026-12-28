@@ -1,0 +1,227 @@
+import type { CareEntry, Container, Due, Plant } from '@potluck/shared'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { App } from './App'
+import { today } from './words'
+
+const inDays = (days: number) => {
+  const date = new Date(`${today()}T00:00:00Z`)
+  date.setUTCDate(date.getUTCDate() + days)
+  return date.toISOString().slice(0, 10)
+}
+const due = (days: number, more: Partial<Extract<Due, { on: string }>> = {}): Due => ({
+  on: inDays(days),
+  last: inDays(days - 7),
+  postponed: null,
+  plantId: 'p',
+  uncounted: [],
+  numbers: { days: 7, winterDays: null, pausesInWinter: false },
+  season: 'ALL_YEAR',
+  paused: false,
+  winterNow: false,
+  ...more,
+})
+const none: Due = { on: null, why: 'NO_NUMBER' }
+const kitchen = { id: 'k', name: 'Kitchen', environment: 'INDOOR' as const }
+const bedroom = { id: 'b', name: 'Bedroom', environment: 'INDOOR' as const }
+
+const summary = { type: 'POT', material: null, diameterMm: null } as const
+const watered = (on: string): CareEntry => ({
+  id: 'entry',
+  kind: 'WATER',
+  container: null,
+  on,
+  amountMl: null,
+  customName: null,
+  notes: null,
+})
+
+let containers: Container[]
+let plants: Plant[]
+let requests: { method: string; path: string; body: unknown }[]
+let refuse: string | undefined
+
+/** A pot with one plant of its own. */
+function add(name: string, water: Due, fertilizer: Due = none, location: Container['location'] = kitchen) {
+  const plant = { id: `${name}-plant`, nickname: `${name} ivy`, species: null }
+  const next = { water, fertilizer }
+  const pot = { ...summary, id: name, name, location }
+  containers.push({
+    ...pot,
+    heightMm: null,
+    hasDrainage: null,
+    soil: null,
+    hasMossPole: false,
+    plants: [plant],
+    lastWatering: null,
+    next,
+  })
+  plants.push({
+    ...plant,
+    placement: {
+      id: `${name}-stay`,
+      kind: 'CONTAINER',
+      container: pot,
+      location,
+      startedOn: '2026-01-01',
+      endedOn: null,
+    },
+    lastWatering: null,
+    guide: null,
+    schedule: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
+    follows: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
+    next,
+  })
+}
+const change = (name: string, more: Partial<Container>) => {
+  containers = containers.map((pot) => (pot.id === name ? { ...pot, ...more } : pot))
+}
+
+beforeEach(() => {
+  localStorage.clear()
+  window.location.hash = ''
+  containers = []
+  plants = []
+  requests = []
+  refuse = undefined
+  vi.stubGlobal('scrollTo', vi.fn())
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (path: string, init?: RequestInit) => {
+      if (init) {
+        const body: unknown = init.body ? JSON.parse(String(init.body)) : undefined
+        requests.push({ method: init.method ?? '', path, body })
+        if (refuse) return Response.json({ error: refuse }, { status: 409 })
+        return Response.json(path === '/api/care' ? [watered(today())] : { id: 'x' })
+      }
+      const all: Record<string, unknown> = {
+        '/api/locations': [bedroom, kitchen],
+        '/api/containers': containers,
+        '/api/plants': plants,
+        '/api/season': null,
+      }
+      return Response.json(all[path])
+    }),
+  )
+})
+
+const button = (name: string | RegExp) => screen.getByRole('button', { name })
+const click = (name: string | RegExp) => fireEvent.click(button(name))
+const said = (words: string) =>
+  waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(words))
+
+describe('Today', () => {
+  it('opens on what needs doing now, by room, without calling any of it late', async () => {
+    add('Blue', due(-20))
+    add('Red', due(0), due(-1), bedroom)
+    add('Green', due(3))
+    add('Grey', due(30))
+    render(<App />)
+    const room = await screen.findByRole('region', { name: 'Kitchen' })
+    expect(within(room).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Blue'])
+    expect(within(screen.getByRole('region', { name: 'Bedroom' })).getAllByRole('button', { pressed: false })).toHaveLength(2)
+    expect(screen.getByText('3 things to do')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Coming up (1)' })).toBeInTheDocument()
+    expect(screen.queryByText('Grey')).not.toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent(/late|overdue/i)
+  })
+
+  it('logs a watering with one tap, keeps it in place, and undoes it with another', async () => {
+    add('Blue', due(-1))
+    add('Red', due(0))
+    render(<App />)
+    const tick = await screen.findByRole('button', { name: 'Blue watered' })
+    change('Blue', { lastWatering: watered(today()), next: { water: due(7), fertilizer: none } })
+    fireEvent.click(tick)
+    fireEvent.click(tick) // A double tap.
+    expect(tick).toHaveAttribute('aria-pressed', 'true')
+    await said('Blue watered.')
+    expect(requests).toEqual([
+      {
+        method: 'POST',
+        path: '/api/care',
+        body: { to: [{ kind: 'CONTAINER', containerId: 'Blue' }], kinds: ['WATER'], on: today() },
+      },
+    ])
+    // Also once the new list is here, where it isn't due any more.
+    await screen.findByRole('heading', { name: 'Coming up (1)' }).catch(() => undefined)
+    expect(button('Blue watered')).toBe(tick)
+    expect(screen.getByText('1 thing to do')).toBeInTheDocument()
+    expect(screen.queryByText(/Done today/)).not.toBeInTheDocument()
+
+    change('Blue', { lastWatering: null, next: { water: due(-1), fertilizer: none } })
+    fireEvent.click(tick)
+    await said('Blue: undone.')
+    expect(requests[1]).toMatchObject({ method: 'DELETE', path: '/api/care/entry' })
+    expect(button('Blue watered')).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('unticks it and says so when it was not saved', async () => {
+    add('Blue', due(0))
+    refuse = 'Try later.'
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Blue watered' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not saved. Try later.')
+    expect(button('Blue watered')).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('puts a job off or skips it, and can bring it back', async () => {
+    add('Blue', due(-2))
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Not now: Blue, water' }))
+    refuse = 'Try later.'
+    click('Skip this time')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not saved. Try later.')
+    refuse = undefined
+    const postponed = { id: 'wait', on: today(), until: inDays(3) }
+    change('Blue', { next: { water: due(-2, { postponed }), fertilizer: none } })
+    click('Ask again in 3 days')
+    await said('Blue is back on')
+    expect(requests[1]).toEqual({
+      method: 'POST',
+      path: '/api/postponements',
+      body: { to: { kind: 'CONTAINER', containerId: 'Blue' }, job: 'WATER', on: today(), until: inDays(3) },
+    })
+    expect(screen.getByRole('heading', { name: 'Today' })).toHaveFocus()
+    expect(screen.queryByRole('button', { name: 'Blue watered' })).not.toBeInTheDocument()
+    expect(screen.getByText(/Water in about 3 days, put off/)).toBeInTheDocument()
+
+    change('Blue', { next: { water: due(-2), fertilizer: none } })
+    click('Bring back Blue, water')
+    expect(await screen.findByRole('button', { name: 'Blue watered' })).toBeInTheDocument()
+    expect(requests[2]).toMatchObject({ method: 'DELETE', path: '/api/postponements/wait' })
+  })
+
+  it("says what was already done today, and what has no date", async () => {
+    add('Blue', due(7, { last: today() }), due(20, { last: today() }))
+    change('Blue', { lastWatering: watered(today()) })
+    // Skipping counts from today too, but nothing was done.
+    const postponed = { id: 'skip', on: today(), until: null }
+    add('Red', due(20), due(28, { last: today(), postponed }))
+    add('Green', none)
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Done today (1)' })).toBeInTheDocument()
+    expect(screen.getByText(/^Watered and fertilized/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'No watering date (1)' })).toBeInTheDocument()
+    expect(screen.getByText(/Set how often it needs water/)).toBeInTheDocument()
+    expect(screen.getByText(/skipped this time/)).toBeInTheDocument()
+  })
+
+  it('forgets a watering made in Plants a moment ago', async () => {
+    add('Blue', due(0))
+    window.location.hash = '#plants'
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Water Blue' }))
+    await said('Blue watered.')
+    window.location.hash = '#today'
+    expect(await screen.findByRole('heading', { name: 'Done today (1)' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Blue watered' })).not.toBeInTheDocument()
+  })
+
+  it('leads to Plants when there is nothing yet', async () => {
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a pot' }))
+    expect(await screen.findByRole('heading', { name: 'Plants' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+})

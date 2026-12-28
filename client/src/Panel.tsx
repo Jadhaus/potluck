@@ -6,6 +6,7 @@ import type {
   Placement,
   Plant,
   PlantDetail,
+  ScheduleKind,
 } from '@potluck/shared'
 import type { Everything } from './api'
 import { CorrectCare, LogCare, RemoveCare, WateredToday, type Subject } from './care'
@@ -21,6 +22,7 @@ import {
   type Saved,
 } from './forms'
 import { GuideSheet } from './guide'
+import { Later } from './Later'
 import { LogRoom } from './LogRoom'
 import { needsSeason, ScheduleForm, SeasonForm } from './schedule'
 import { RemovePlant, RemovePot, RemoveStay } from './remove'
@@ -43,6 +45,7 @@ export type Panel =
   | { show: 'edit-pot'; pot: Container }
   | { show: 'remove-pot'; pot: Container; detail: ContainerDetail }
   | { show: 'log-room' }
+  | { show: 'later'; of: Subject; job: ScheduleKind }
   | { show: 'schedule'; plant: Plant; back: Panel }
   /** `saved` was just saved, and still has to be said. `then` comes after it. */
   | { show: 'season'; back?: Panel; saved?: Saved; then?: Panel }
@@ -279,6 +282,8 @@ export function OpenPanel(props: {
         <UseGuide {...adding} plant={plant} onGuided={onGuided} onCancel={() => go(back)} />
       )
     }
+    case 'later':
+      return <Later {...adding} of={panel.of} job={panel.job} />
     case 'log-room':
       return <LogRoom {...adding} />
     case 'log-care': {

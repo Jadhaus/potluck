@@ -6,7 +6,7 @@ import { DayField, read, type FormProps } from './forms'
 import { Checkbox, Form, SelectField } from './ui'
 import { agoWords, careWords, listPlants, lowerFirst, nameAll, plantsIn, today } from './words'
 
-interface Item {
+export interface Item {
   id: string
   of: Subject
   name: string
@@ -23,7 +23,7 @@ export const hasCare = ({ containers, plants }: Everything) =>
   plants.some((plant) => !plant.placement?.container) || containers.some((pot) => pot.plants.length)
 
 /** Every pot with a plant in it, and every plant with no pot. */
-function listItems(everything: Everything): Item[] {
+export function listItems(everything: Everything): Item[] {
   const names = nameAll(everything)
   const plantNames = new Set(names.plants.values())
   const pots = everything.containers

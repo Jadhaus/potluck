@@ -306,15 +306,17 @@ const jobWords = {
 export const every = (days: number) => (days === 1 ? 'every day' : `every ${days} days`)
 export const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1)
 
+/** The day to ask, which is later than the worked out one if someone put it off. */
+export const askOn = ({ on, postponed }: Extract<Due, { on: string }>) =>
+  postponed?.until && postponed.until > on ? postponed.until : on
+
 /**
  * "Water in about 3 days", then "Ready for water". Never that it's late. `more` is what to check
  * or use on the day, such as " if the surface is dry".
  */
-export function careStatus(
-  { on, paused }: Extract<Due, { on: string }>,
-  job: ScheduleKind,
-  more = '',
-) {
+export function careStatus(due: Extract<Due, { on: string }>, job: ScheduleKind, more = '') {
+  const { paused } = due
+  const on = askOn(due)
   const days = Math.round((Date.parse(on) - Date.parse(today())) / (24 * 60 * 60 * 1000))
   const [verb, ready] = jobWords[job]
   if (paused && days > 0) return `Fertilizer is paused for winter, back around ${dayWords(on)}`

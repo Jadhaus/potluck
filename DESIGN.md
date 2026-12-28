@@ -38,6 +38,10 @@ colors:
   tag-water-ink: "#173a86"
   tag-water-dark: "#1c3052"
   tag-water-ink-dark: "#a9c6f5"
+  tag-fertilize: "#d5ecd8"
+  tag-fertilize-ink: "#1f4d28"
+  tag-fertilize-dark: "#1b3522"
+  tag-fertilize-ink-dark: "#a5d6ae"
   tag-check: "#fadfbd"
   tag-check-ink: "#6b3900"
   tag-check-dark: "#3b2c18"
@@ -108,6 +112,10 @@ components:
     backgroundColor: "{colors.tag-water}"
     textColor: "{colors.tag-water-ink}"
     height: "24px"
+  tag-fertilize:
+    backgroundColor: "{colors.tag-fertilize}"
+    textColor: "{colors.tag-fertilize-ink}"
+    height: "24px"
   tag-check:
     backgroundColor: "{colors.tag-check}"
     textColor: "{colors.tag-check-ink}"
@@ -154,7 +162,8 @@ same colour, not a separate one.
 
 ### Tertiary
 
-- **Task tags** (`tag-*`), **planned**: pale blue for Water, apricot for Check.
+- **Task tags** (`tag-*`): pale blue for Water, pale green for Fertilize. Apricot for Check is
+  **planned** (#14).
 
 ### Neutral
 
@@ -317,24 +326,35 @@ After saving, one line at the bottom says what happened, such as "Basil moved to
 pot." It leaves by itself after 6 seconds, so never put anything there that has to be
 read. The new or moved item is scrolled into view with an accent outline that fades.
 
-### Task tags (planned)
+### Task tags
 
 24px high, pointed on the right, with a 15px icon and one word. Use the same tag
 everywhere a task appears.
 
-### Task rows (planned)
+### Task rows
 
-Plate, name, tag, a "Why today?" link, and a 34px round tick with a 44px tap
-area. "Check" tasks show an arrow instead of a tick because they ask a question.
+Plate and name, then a line for each job: tag, "Why today?", "Not now", and a 34px round tick
+with a 44px tap area. One card per room. If the job depends on something, the whole instruction
+sits above the tag: "Water if the soil is dry on top".
+
+- One tap on the tick saves it. The row stays where it is and says "Done. Tap again to undo.", so
+  nothing moves under a thumb. It moves to **Done today** the next time the list is opened.
+- **Not now** asks again tomorrow, in 3 days or in a week, or skips it once. Neither is logged as
+  care, and both hold for everyone. **Bring back** under **Coming up** undoes it.
+- **Coming up** covers 7 days. **No watering date** lists what Today can't speak for, so an empty
+  list is never mistaken for "nothing needs water".
+- "Check" tasks are **planned** (#14). They'll show an arrow instead of a tick because they ask a
+  question.
 
 ### Progress photos (planned)
 
 One large photo, then a row of 78px round ones with the month below. The latest
 has a coloured rim.
 
-### Navigation (planned)
+### Navigation
 
-A bottom bar with four labelled icons: Today, Plants, Add, Settings.
+A bottom bar with labelled icons: Today, which opens first, and Plants. Add and Settings are
+**planned**.
 
 ### App icon
 

@@ -519,6 +519,12 @@ export function ScheduleForm(
   )
 }
 
+/** How Potluck knows when it's winter, for its row in Settings. */
+export const seasonWords = (season: Season | null) =>
+  season
+    ? { DAY_LENGTH: 'From day length', GROWING: 'Growing season now', WINTER: 'Winter now' }[season.kind]
+    : 'Not set'
+
 export function SeasonForm(props: FormProps & { cancel?: string; saved?: string }) {
   const { everything, onDone, onCancel, cancel, saved } = props
   const { season } = everything

@@ -463,7 +463,7 @@ large with the same row under it, where the rim marks the one that's open.
 
 ### Daily reminder
 
-Set from **Signed in as …**, because it's one person's own. The row shows its time, or "Off".
+Set in **Settings**. The row shows its time, or "Off".
 
 - One notification a day, never one per plant, and none when nothing needs care. It counts jobs,
   then names up to four plants by room, or counts each room when there are more: "13 to water,
@@ -476,14 +476,26 @@ Set from **Signed in as …**, because it's one person's own. The row shows its 
 
 ### Your data
 
-Under **Signed in as …**, last in its rows. It says what's in the file, that it holds everyone's
+The last row in **Settings**. It says what's in the file, that it holds everyone's
 names and notes, and that it can't be loaded back in, before the one **Download** button. The browser
 shows the download itself, so Potluck only says it's starting.
 
 ### Navigation
 
 A bottom bar with labelled icons: Today, which opens first, and Plants. Plants has one **Add**
-button, which asks "a plant or a pot?", and an icon for the winter setting once a plant needs it.
+button, which asks "a plant or a pot?".
+
+### Settings
+
+A quiet **Settings** button sits above the title on both screens. Everything that isn't about one plant
+or pot goes here, as a row with its value: **Daily reminder**, **Winter**, **People**, **Claude** and
+**Your data**, then **Sign out**.
+
+- The line under the title says who is signed in. **People** holds everyone's names, **Change name**,
+  **Remove** and **Invite someone**.
+- Saving goes back to the list the setting came from, which says what was saved.
+- With no sign-in, only **Winter** and **Your data** show.
+- The winter question still comes up by itself once a plant's dates need it.
 
 ### App icon
 

@@ -4,7 +4,7 @@ Claude can say what needs care and why, log care, and add and update plants and 
 
 ## What each person allows
 
-In Potluck, choose **Signed in as …**, then **Claude**:
+In Potluck, choose **Settings**, then **Claude**:
 
 | Choice | What Claude can do |
 |---|---|

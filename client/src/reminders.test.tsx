@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Account } from './Account'
+import { Settings } from './Settings'
 
 const kim = { id: 'k', name: 'Kim', email: 'kim@example.com' }
 const phone = 'https://web.push.apple.com/phone'
@@ -70,8 +71,8 @@ function browserWithPush() {
 }
 
 async function openReminder() {
-  render(<Account>The plants</Account>)
-  fireEvent.click(await screen.findByRole('button', { name: 'Signed in as Kim' }))
+  render(<Account><Settings everything={undefined} reload={async () => {}} /></Account>)
+  fireEvent.click(await screen.findByRole('button', { name: 'Settings' }))
   fireEvent.click(await screen.findByRole('button', { name: /Daily reminder/ }))
 }
 
@@ -129,15 +130,15 @@ describe('the daily reminder', () => {
     server = { at: '09:00', devices: [phone] }
     localStorage.setItem('potluck-reminder', JSON.stringify({ personId: 'k', endpoint: phone, timeZone: zone }))
     nextAddress = moved
-    render(<Account>The plants</Account>)
+    render(<Account><Settings everything={undefined} reload={async () => {}} /></Account>)
     await waitFor(() => expect(sent).toMatchObject([{ method: 'PUT', body: { at: '09:00', device: { endpoint: moved } } }]))
   })
 
   it('leaves a device alone where nobody turned it on', async () => {
     browserWithPush()
     server = { at: '09:00', devices: [moved] }
-    render(<Account>The plants</Account>)
-    await screen.findByRole('button', { name: 'Signed in as Kim' })
+    render(<Account><Settings everything={undefined} reload={async () => {}} /></Account>)
+    await screen.findByRole('button', { name: 'Settings' })
     expect(sent).toEqual([])
   })
 })

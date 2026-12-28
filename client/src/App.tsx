@@ -3,11 +3,11 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState, type MouseEve
 import { flushSync } from 'react-dom'
 import { api, ApiError, type Everything } from './api'
 import { idOf, nameOf, target, type Subject } from './care'
-import { needsSeason } from './schedule'
 import type { Saved } from './forms'
 import { OpenPanel, type Panel } from './Panel'
 import { Icon, Sprout } from './pictures'
 import { Plants, rowOf, type Find } from './Plants'
+import { Settings } from './Settings'
 import { Today, useTicks } from './Today'
 import { Button } from './ui'
 import { today } from './words'
@@ -191,8 +191,11 @@ export function App() {
   const empty = everything?.containers.length === 0 && everything.plants.length === 0
 
   return (
-    <main className="mx-auto grid max-w-2xl gap-6 px-4 pt-6 pb-28">
-      <header className="flex flex-wrap items-center gap-3">
+    <main className="mx-auto grid max-w-2xl gap-6 px-4 pt-2 pb-28">
+      <header className="flex flex-wrap items-center gap-x-3">
+        <div className="flex min-h-11 w-full justify-end">
+          <Settings everything={everything} reload={load} />
+        </div>
         <h1 id="title" tabIndex={-1} className="flex-1 text-[2rem] leading-[1.1] outline-none">{tab.name}</h1>
         {empty && (
           <>
@@ -203,27 +206,14 @@ export function App() {
           </>
         )}
         {everything && !empty && tab.name === 'Plants' && (
-          <>
-            {needsSeason(everything.plants) && (
-              <button
-                type="button"
-                aria-label="Winter setting"
-                title="Winter setting"
-                className="grid size-11 place-items-center rounded-control text-muted hover:bg-soft hover:text-ink"
-                onClick={(event) => open(event, { show: 'season' })}
-              >
-                <Icon of="settings" className="size-6" />
-              </button>
-            )}
-            <Button
-              look="primary"
-              className="flex items-center gap-1.5 pl-3"
-              onClick={(event) => open(event, { show: 'add' })}
-            >
-              <Icon of="add" className="size-5" />
-              Add
-            </Button>
-          </>
+          <Button
+            look="primary"
+            className="flex items-center gap-1.5 pl-3"
+            onClick={(event) => open(event, { show: 'add' })}
+          >
+            <Icon of="add" className="size-5" />
+            Add
+          </Button>
         )}
       </header>
 

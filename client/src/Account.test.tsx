@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Account } from './Account'
 import { api } from './api'
+import { Settings } from './Settings'
 
 const kim = { id: 'k', name: 'Kim', email: 'kim@example.com' }
 const sam = { id: 's', name: 'Sam', email: 'sam@example.com' }
@@ -26,12 +27,18 @@ beforeEach(() => {
   )
 })
 
-const show = () => render(<Account>The plants</Account>)
-async function openPeople() {
+const show = () => render(
+    <Account>
+      The plants
+      <Settings everything={undefined} reload={async () => {}} />
+    </Account>,
+  )
+async function openSettings() {
   show()
-  fireEvent.click(await screen.findByRole('button', { name: 'Signed in as Kim' }))
-  return screen.findByText('sam@example.com')
+  fireEvent.click(await screen.findByRole('button', { name: 'Settings' }))
+  return screen.findByRole('button', { name: 'People You and Sam' })
 }
+const openPeople = async () => fireEvent.click(await openSettings())
 
 describe('Account', () => {
   it('shows only the app when there is no sign-in', async () => {
@@ -53,7 +60,7 @@ describe('Account', () => {
 
   it("offers to sign in again when the login's own answer isn't JSON, and keeps the app", async () => {
     show()
-    await screen.findByRole('button', { name: 'Signed in as Kim' })
+    await screen.findByRole('button', { name: 'Settings' })
     answers['GET /api/plants/1'] = () => new Response('<html>', { status: 401 })
     await expect(api.plant('1')).rejects.toThrow('Your sign-in has ended')
     expect(await screen.findByRole('button', { name: 'Sign in again' })).toBeInTheDocument()
@@ -93,7 +100,7 @@ describe('Account', () => {
 
   describe('Your data', () => {
     async function openExport() {
-      await openPeople()
+      await openSettings()
       fireEvent.click(screen.getByRole('button', { name: /^Your data/ }))
     }
 
@@ -125,7 +132,7 @@ describe('Account', () => {
     const settings = (access: string) => () => Response.json({ access, url })
     async function openClaude(access: string) {
       answers['GET /api/me/claude'] = settings(access)
-      await openPeople()
+      await openSettings()
       fireEvent.click(await screen.findByRole('button', { name: /^Claude/ }))
     }
     function choose(label: string, access: string) {
@@ -135,7 +142,7 @@ describe('Account', () => {
     }
 
     it("isn't mentioned on a Potluck without it", async () => {
-      await openPeople()
+      await openSettings()
       expect(screen.queryByRole('button', { name: /^Claude/ })).not.toBeInTheDocument()
     })
 

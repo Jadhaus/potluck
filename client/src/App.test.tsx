@@ -1277,12 +1277,16 @@ describe('due dates', () => {
       { ...plant('1', 'Ivy', pot('a', 'Long pot')), schedule: { ...schedule, WATER } },
     ]
     fireEvent(document, new Event('visibilitychange'))
-    fireEvent.click(await screen.findByRole('button', { name: 'Winter setting' }))
+    click('Settings')
+    click('Winter Not set')
     fireEvent.change(screen.getByLabelText('Latitude, in whole degrees'), { target: { value: '34' } })
     fireEvent.change(screen.getByLabelText('North or south of the equator'), { target: { value: 'S' } })
     data['saved'] = { kind: 'DAY_LENGTH', latitude: -34 }
+    data['/api/season'] = data['saved']
     click('Save setting')
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    // Back in Settings, where the row shows it.
+    expect(await screen.findByRole('button', { name: 'Winter From day length' })).toBeInTheDocument()
+    expect(await screen.findByText('Winter setting saved.')).toBeInTheDocument()
     expect(posts[1]).toEqual({
       method: 'PUT',
       path: '/api/season',

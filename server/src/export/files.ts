@@ -56,7 +56,7 @@ const placeWords = { CONTAINER: 'Pot', WATER: 'Water', GROUND: 'Ground' }
 
 /** The spreadsheets, by file name. */
 export function toSpreadsheets(everything: Everything): Record<string, string> {
-  const { Plant, Container, Placement, CareEntry, SoilCheck, MossPole, Schedule, PlantParent, Propagation } = everything
+  const { Plant, Container, Placement, CareEntry, SoilCheck, MossPole, Schedule, PlantParent, Propagation, SoilRecipe, SoilRecipePart } = everything
   const name = namer(everything)
 
   const staysOf = new Map(Plant.map(({ id }) => [id, Placement.filter((stay) => stay.plantId === id)]))
@@ -120,6 +120,7 @@ export function toSpreadsheets(everything: Everything): Record<string, string> {
       'Height (mm)': ({ heightMm }) => heightMm,
       'Drainage holes': ({ hasDrainage }) => hasDrainage,
       Soil: ({ soilMix }) => words(soilMix),
+      'Soil recipe': ({ recipeId }) => SoilRecipe.find(({ id }) => id === recipeId)?.name,
       'Soil notes': ({ soil }) => soil,
       'Window faces': ({ window }) => words(window),
       'Distance from window': ({ windowDistance }) => windowDistance && distanceWords[windowDistance],
@@ -164,6 +165,14 @@ export function toSpreadsheets(everything: Everything): Record<string, string> {
       'Gone since': ({ plantId }) => day(plantOf.get(plantId)?.endedOn ?? null),
       'Plant ID': ({ plantId }) => plantId,
     }),
+    'soil-recipes.csv': toCsv<Everything['SoilRecipe'][number]>(SoilRecipe, {
+      Name: ({ name }) => name,
+      'Dries like': ({ mix }) => words(mix),
+      'What goes in': ({ id }) =>
+        SoilRecipePart.filter(({ recipeId }) => recipeId === id).map(({ name, parts }) => `${parts} ${name}`).join(', '),
+      Notes: ({ notes }) => notes,
+      'Recipe ID': ({ id }) => id,
+    }),
     'soil-checks.csv': toCsv<Everything['SoilCheck'][number]>(SoilCheck, {
       Date: ({ checkedOn }) => day(checkedOn),
       Pot: ({ containerId }) => name.pot(containerId),
@@ -197,6 +206,7 @@ To read in a spreadsheet:
   moves.csv        where each plant has lived
   cuttings.csv     plants grown from another, and when they rooted
   soil-checks.csv  how the soil felt
+  soil-recipes.csv the soil mixes you added, in parts
 
 photos/            every photo, as Potluck keeps it: up to 1600 pixels
 potluck.json       all of the above and the rest, such as schedules, exactly as saved. For another app.

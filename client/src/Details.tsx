@@ -17,6 +17,7 @@ import { familyWords } from './family'
 import { wouldHelp } from './fit'
 import type { Saved } from './forms'
 import { Lived, useLoaded } from './lived'
+import { soilNow } from './mixes'
 import { useMe, useOwnerWords } from './owners'
 import { PoleRow } from './pole'
 import { Icon } from './pictures'
@@ -57,6 +58,7 @@ interface DetailsProps {
   onSeason: () => void
   onGuide: (plant: Plant) => void
   onSoil: () => void
+  onNewSoil: (pot: Container) => void
   /** Opens the pot where its first missing fact goes. */
   onCloser: (pot: Container) => void
   onWatered: (of: Subject, entry: CareEntry) => void
@@ -414,6 +416,7 @@ function Frame(props: {
   onSeason: () => void
   onGuide: (plant: Plant) => void
   onSoil: () => void
+  onNewSoil: (pot: Container) => void
   onCloser: (pot: Container) => void
   onEdit: () => void
   /** Missing until the history is here, because removing says what will be lost. */
@@ -470,6 +473,9 @@ function Frame(props: {
             value={learnedWords(together.find(({ id }) => next.water.on !== null && id === next.water.plantId))}
             onClick={props.onSoil}
           />
+        )}
+        {pot && next?.fertilizer && !together.every(isGrowing) && (
+          <GoRow title="New soil" value={soilNow(pot)} onClick={() => props.onNewSoil(pot)} />
         )}
         {next && (
           <Schedules

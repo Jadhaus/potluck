@@ -48,7 +48,7 @@ const iowa = source(
   'Iowa State University',
   'https://yardandgarden.extension.iastate.edu/how-to/how-care-houseplants',
 )
-const iowaMix = source(
+export const iowaMix = source(
   'Iowa State University (potting mixes)',
   'https://yardandgarden.extension.iastate.edu/article/2025/03/potting-media-components-and-handling',
 )

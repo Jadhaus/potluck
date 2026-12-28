@@ -3,6 +3,7 @@ import {
   careInput,
   cuttingsInput,
   endingInput,
+  freshSoilInput,
   plantCareInput,
   carePatch,
   containerInput,
@@ -16,6 +17,7 @@ import {
   postponeInput,
   potUpInput,
   propagationPatch,
+  recipeInput,
   schedulePatch,
   seasonSchema,
   soilCheckInput,
@@ -28,6 +30,7 @@ import type { PhotoFiles } from '../photos/files.js'
 import { personOf } from '../people/signIn.js'
 import { addContainer, editContainer, editPlant } from './changes.js'
 import { correctCare, logCare, removeCare, wateredOn } from './care.js'
+import { addRecipe, changeSoil, editRecipe, listRecipes, removeRecipe, soilFor } from './mixes.js'
 import { bringBack, postpone } from './postpone.js'
 import {
   addCuttings,
@@ -98,6 +101,34 @@ export function plantRoutes(database: Database, files: PhotoFiles) {
   /** Back to the guide's days, as fitted to the pot. */
   router.delete('/containers/:id/soil-checks', async (req, res) => {
     await startOver(database, req.params.id)
+    res.json({ id: req.params.id })
+  })
+
+  /** Which mix suits it. */
+  router.get('/containers/:id/soil-suggestion', async (req, res) => {
+    res.json(await soilFor(database, req.params.id))
+  })
+
+  router.post('/containers/:id/fresh-soil', async (req, res) => {
+    const { id } = req.params
+    await changeSoil(database, id, freshSoilInput.parse(req.body), { personId: personOf(res)?.id })
+    res.status(201).json(await containerDetail(database, id))
+  })
+
+  router.get('/soil-recipes', async (_req, res) => {
+    res.json(await listRecipes(database))
+  })
+
+  router.post('/soil-recipes', async (req, res) => {
+    res.status(201).json(await addRecipe(database, recipeInput.parse(req.body)))
+  })
+
+  router.put('/soil-recipes/:id', async (req, res) => {
+    res.json(await editRecipe(database, req.params.id, recipeInput.parse(req.body)))
+  })
+
+  router.delete('/soil-recipes/:id', async (req, res) => {
+    await removeRecipe(database, req.params.id)
     res.json({ id: req.params.id })
   })
 

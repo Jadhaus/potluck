@@ -11,6 +11,7 @@ import {
   potFacts,
   saveUnit,
   toMm,
+  volumeWords,
   towards,
 } from './words'
 
@@ -29,6 +30,18 @@ describe('words', () => {
     expect(describeContainer({ ...pot, material: null, diameterMm: null })).toBe('Pot')
     saveUnit('cm')
     expect(describeContainer(pot)).toBe('15.2 cm terracotta pot')
+  })
+
+  it('gives amounts to scoop, in one unit for a whole mix', () => {
+    expect([30, 120, 237, 600, 2600].map((ml) => volumeWords(ml, 'in'))).toEqual([
+      '¼ cup',
+      '½ cup',
+      '1 cup',
+      '2½ cups',
+      '11 cups',
+    ])
+    expect([5000, 1250].map((ml) => volumeWords(ml, 'in', 7500))).toEqual(['5½ quarts', '1¼ quarts'])
+    expect([3, 480, 1640].map((ml) => volumeWords(ml, 'cm'))).toEqual(['10 ml', '500 ml', '1.6 litres'])
   })
 
   it('never shifts a day by time zone', () => {
@@ -57,6 +70,7 @@ describe('telling pots and plants apart', () => {
     hasDrainage: null,
     soil: null,
     soilMix: null,
+    recipe: null,
     light: null,
     pole: null,
     plants: [],
@@ -95,7 +109,9 @@ describe('telling pots and plants apart', () => {
     locations: [kitchen, office],
     containers,
     plants,
-    past: [], season: null,
+    past: [],
+    season: null,
+    recipes: [],
   })
   const potNames = (containers: Container[], plants?: Plant[]) => [
     ...nameAll(all(containers, plants)).pots.values(),

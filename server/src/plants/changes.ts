@@ -2,6 +2,7 @@ import { poleJobs, type ContainerDetail, type ContainerInput, type ContainerPatc
 import type { Database } from '../lib/database.js'
 import { RequestError } from '../lib/errors.js'
 import { shortId } from '../lib/shortId.js'
+import { mixFor } from './mixes.js'
 import { checkLocation, checkNotFuture, checkOwner } from './moves.js'
 import { fromDay } from './serialize.js'
 import { startOver } from './soil.js'
@@ -26,6 +27,7 @@ export async function addContainer(database: Database, { pole, ...input }: Conta
     data: {
       id: shortId(),
       ...toColumns(input),
+      ...(await mixFor(database, input)),
       ...(pole && { pole: { create: poleRow(pole) } }),
     },
   })
@@ -42,7 +44,7 @@ export async function editContainer(database: Database, id: string, { pole, ...p
   await database.$transaction([
     database.container.update({
       where: { id },
-      data: { ...data, ...(row && { pole: { upsert: { create: row, update: row } } }) },
+      data: { ...data, ...(await mixFor(database, patch)), ...(row && { pole: { upsert: { create: row, update: row } } }) },
     }),
     ...(pole === null
       ? [

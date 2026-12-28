@@ -31,6 +31,7 @@ import { JobSheet } from './Job'
 import { LogRoom } from './LogRoom'
 import { MyPlants } from './MyPlants'
 import { EndPlant, PastPlant, PastPlants } from './past'
+import { NewSoil } from './mixes'
 import { ComparePhotos, EditPhoto, Photos, RemovePhoto } from './photos'
 import { PoleSchedule } from './pole'
 import { Results } from './Results'
@@ -96,6 +97,8 @@ export type Panel = { from?: Panel } & (
   | { show: 'last-watered'; plant: Plant; saved: Saved; then?: Panel }
   | { show: 'guide'; plant: Plant; back: Panel }
   | { show: 'soil'; pot: Container; back: Panel }
+  /** Without `back`, `saved` was just saved: a plant was repotted on the day `on`. */
+  | { show: 'new-soil'; pot: Container; back?: Panel; saved?: Saved; on?: string }
   /** `past` is a job that needs the day it was last done, which leads back to `back`. */
   | { show: 'log-care'; of: Subject; past?: CareKind; back?: Panel }
   | { show: 'watered' | 'already' | 'correct-care' | 'remove-care'; of: Subject; entry: CareEntry }
@@ -115,6 +118,15 @@ function firstDate(now: Everything, saved: Saved, then?: Panel, asked = false): 
     return { show: 'season', saved, then }
   }
   return then
+}
+
+/** After repotting, what soil it got. Not when it joined others, because their soil was there already. */
+function afterRepotting(now: Everything, saved: Saved, before: Plant): Panel | undefined {
+  const stay = now.plants.find(({ id }) => id === saved.id)?.placement
+  const pot = now.containers.find(({ id }) => id === stay?.container?.id)
+  if (!stay || !pot || pot.id === before.placement?.container?.id) return undefined
+  if (pot.plants.length > 1 || pot.next?.fertilizer === null) return undefined
+  return { show: 'new-soil', pot, saved, on: stay.startedOn }
 }
 
 /** The one open sheet. Leaving a form that was opened from the details goes back to them. */
@@ -164,6 +176,8 @@ export function OpenPanel(props: {
     }
     go(before ?? { show: plant.ended ? 'past-plant' : 'plant', plant, from: panel })
   }
+
+  const onRepotted = (plant: Plant) => (saved: Saved) => onDone(saved, (now) => afterRepotting(now, saved, plant))
 
   const onGuided = (saved: Saved) => onDone(saved, (now) => firstDate(now, saved))
 
@@ -216,7 +230,7 @@ export function OpenPanel(props: {
     case 'stop-following':
       return <StopFollowing {...changing} plant={panel.plant} />
     case 'pot-up':
-      return <PotUp {...changing} plant={panel.plant} />
+      return <PotUp {...changing} plant={panel.plant} onDone={onRepotted(panel.plant)} />
     case 'end-plant':
       return <EndPlant {...changing} plant={panel.plant} how={isGrowing(panel.plant) ? 'DIED' : undefined} />
     case 'family': {
@@ -357,7 +371,7 @@ export function OpenPanel(props: {
     case 'move-here':
       return <MoveHere {...adding} pot={panel.pot} onCancel={() => go(panel.back)} />
     case 'move':
-      return <MovePlant {...changing} plant={panel.plant} />
+      return <MovePlant {...changing} plant={panel.plant} onDone={onRepotted(panel.plant)} />
     case 'plant': {
       const { plant } = panel
       const pot = everything.containers.find(({ id }) => id === plant.placement?.container?.id)
@@ -371,6 +385,7 @@ export function OpenPanel(props: {
           onPoleSchedule={(pot) => go({ show: 'pole-schedule', pot, back: panel })}
           onSeason={() => go({ show: 'season', back: panel })}
           onGuide={(plant) => go({ show: 'guide', plant, back: panel })}
+          onNewSoil={(pot) => go({ show: 'new-soil', pot, back: panel })}
           onCloser={(pot) => go({ show: 'edit-pot', pot, closer: true, from, back: panel })}
           onSoil={() => pot && go({ show: 'soil', pot, back: panel })}
           onMove={() => onward({ show: 'move', plant })}
@@ -477,6 +492,7 @@ export function OpenPanel(props: {
           onPoleSchedule={(pot) => go({ show: 'pole-schedule', pot, back: panel })}
           onSeason={() => go({ show: 'season', back: panel })}
           onGuide={(plant) => go({ show: 'guide', plant, back: panel })}
+          onNewSoil={(pot) => go({ show: 'new-soil', pot, back: panel })}
           onCloser={(pot) => go({ show: 'edit-pot', pot, closer: true, from, back: panel })}
           onSoil={() => go({ show: 'soil', pot, back: panel })}
           onAddPlant={() => go({ show: 'add-plant', potId: pot.id, back: panel })}
@@ -592,6 +608,18 @@ export function OpenPanel(props: {
           onDone={onDone}
           onAlready={onAlready}
           onBack={() => go(back)}
+        />
+      )
+    }
+    case 'new-soil': {
+      const { pot, back, saved, on } = panel
+      return (
+        <NewSoil
+          {...adding}
+          pot={pot}
+          on={on}
+          saved={saved}
+          onCancel={back ? () => go(back) : saved ? () => onShow(saved) : onClose}
         />
       )
     }

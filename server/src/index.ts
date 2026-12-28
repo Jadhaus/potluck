@@ -4,6 +4,7 @@ import { createApp } from './app.js'
 import { loadConfig } from './lib/config.js'
 import { createDatabase } from './lib/database.js'
 import { cloudflareAccess } from './people/access.js'
+import { startReminders } from './reminders/clock.js'
 
 const config = loadConfig()
 const logger = pino({ level: config.LOG_LEVEL })
@@ -24,7 +25,11 @@ const server = app.listen(config.API_PORT, config.API_HOST, (err) => {
   logger.info(`Potluck server on http://${config.API_HOST}:${config.API_PORT}, sign-in ${signIn ? 'on' : 'off'}`)
 })
 
+// They go to people, so there are none without sign-in.
+const stopReminders = signIn ? startReminders(database, logger) : () => {}
+
 function stop() {
+  stopReminders()
   server.close(() => {
     void database.$disconnect().finally(() => process.exit(0))
   })

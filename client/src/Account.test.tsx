@@ -14,6 +14,7 @@ beforeEach(() => {
   answers = {
     'GET /api/me': () => Response.json(kim),
     'GET /api/people': () => Response.json([kim, sam]),
+    'GET /api/reminder': () => Response.json({ publicKey: 'BPub', at: null, devices: [] }),
   }
   vi.stubGlobal(
     'fetch',

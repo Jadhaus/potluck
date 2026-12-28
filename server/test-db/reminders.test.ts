@@ -177,6 +177,15 @@ describe('the daily reminder', () => {
     expect(sent).toMatchObject([{ title: 'Water Monty, wet the pole' }])
   })
 
+  it('says to check the soil once a pot was due and still damp', async () => {
+    const { pot } = await potOf('Blue')
+    const today = new Date().toISOString().slice(0, 10)
+    await as(owner).post(`/api/containers/${pot.id}/soil-checks`).send({ soil: 'DAMP', on: today }).expect(201)
+    await turnOn(owner, 'phone')
+    await at('09:00')
+    expect(sent).toMatchObject([{ title: 'Check the soil for Blue' }])
+  })
+
   it('tries again when nothing got through, but never twice to someone it reached', async () => {
     await potOf('Fern')
     await turnOn(owner, 'phone')

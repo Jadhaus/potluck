@@ -3,6 +3,7 @@ import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import type { ContainerDetail, PlantDetail } from '@potluck/shared'
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose'
+import { pino } from 'pino'
 import request from 'supertest'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../src/app.js'
@@ -157,6 +158,47 @@ describe('getting in', () => {
   it("isn't there when it isn't set up", async () => {
     const { client } = { client: request(createApp({ database })) }
     await client.post('/mcp').send(hello).expect(404)
+  })
+})
+
+describe('the log', () => {
+  it('warns about a real problem, but not about turning down live changes', async () => {
+    const warnings: string[] = []
+    const logged = createApp({
+      database,
+      logger: pino({ level: 'warn' }, { write: (line: string) => void warnings.push(line) }),
+      claude: { url, emailOf: () => Promise.resolve(kim) },
+    })
+    await allow(kim, 'READ')
+    const version = '2026-07-28'
+    const listen = (protocolVersion: string) =>
+      request(logged)
+        .post('/mcp')
+        .set({
+          Accept: 'application/json, text/event-stream',
+          'mcp-protocol-version': protocolVersion,
+          'mcp-method': 'subscriptions/listen',
+        })
+        .send({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'subscriptions/listen',
+          params: {
+            notifications: { toolsListChanged: true },
+            _meta: {
+              'io.modelcontextprotocol/protocolVersion': protocolVersion,
+              'io.modelcontextprotocol/clientInfo': { name: 'test', version: '0' },
+              'io.modelcontextprotocol/clientCapabilities': {},
+            },
+          },
+        })
+
+    const { body } = await listen(version)
+    expect(body.error.message).toBe('Subscription limit reached')
+    expect(warnings).toEqual([])
+
+    await listen('2099-01-01')
+    expect(warnings.join()).toContain('Claude request refused')
   })
 })
 

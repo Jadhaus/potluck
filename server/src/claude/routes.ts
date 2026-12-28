@@ -16,6 +16,9 @@ export interface ClaudeSignIn {
   url: string
 }
 
+/** How the library's error starts when it turns down a stream of changes. */
+const noStreams = 'subscriptions/listen refused'
+
 /** Where Claude connects, speaking MCP. Each request is one person's, with what they allow now. */
 export function claudeRoutes(database: Database, { emailOf }: ClaudeSignIn) {
   const router = Router()
@@ -32,7 +35,9 @@ export function claudeRoutes(database: Database, { emailOf }: ClaudeSignIn) {
       throw new RequestError(415, 'Send JSON.')
     }
     const handler = createMcpHandler(() => claudeTools(database, person, req.log), {
-      onerror: (err) => req.log.warn({ err }, 'Claude request refused'),
+      // Claude asks for live changes every time it connects, so saying no isn't worth a warning.
+      onerror: (err) =>
+        req.log[err.message.startsWith(noStreams) ? 'debug' : 'warn']({ err }, 'Claude request refused'),
       // Nothing is ever announced, so a stream would only hold a connection open.
       maxSubscriptions: 0,
     })

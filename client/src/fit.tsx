@@ -96,6 +96,12 @@ export function missingFacts(pot: Container): string[] {
   ].filter((fact) => typeof fact === 'string')
 }
 
+/** The same, when it would change a date: the care guide sets it, and the pot is indoors. */
+export const wouldHelp = (pot: Container | undefined, plants: Plant[]): string[] =>
+  pot && pot.location?.environment !== 'OUTDOOR' && plants.some(({ follows }) => follows.WATER === 'GUIDE')
+    ? missingFacts(pot)
+    : []
+
 /** The window by a pot. Give it a new `key` when the pot moves, because the light stays behind. */
 export function WindowFields(props: {
   light: Light | null

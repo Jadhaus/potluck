@@ -203,6 +203,8 @@ export function OpenPanel(props: {
           onMove={() => onward({ show: 'move', plant })}
           onLogCare={() => onward({ show: 'log-care', of: { plant } })}
           onCorrectCare={(entry) => onward({ show: 'correct-care', of: { plant }, entry })}
+          onDone={onDone}
+          onWatered={(of, entry) => go({ show: 'watered', of, entry })}
           onEdit={() => onward({ show: 'edit-plant', plant })}
           onCorrect={(history, stay) => onward({ show: 'correct-stay', plant, history, stay })}
           onRemove={(detail) => onward({ show: 'remove-plant', plant, detail })}
@@ -247,6 +249,8 @@ export function OpenPanel(props: {
           onAddPlant={() => go({ show: 'add-plant', potId: pot.id, back: panel })}
           onLogCare={() => onward({ show: 'log-care', of: { pot } })}
           onCorrectCare={(entry) => onward({ show: 'correct-care', of: { pot }, entry })}
+          onDone={onDone}
+          onWatered={(of, entry) => go({ show: 'watered', of, entry })}
           onEdit={() => onward({ show: 'edit-pot', pot })}
           onRemove={(detail) => onward({ show: 'remove-pot', pot, detail })}
           onPlant={(plant) => visit({ show: 'plant', plant })}

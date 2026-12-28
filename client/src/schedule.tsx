@@ -12,8 +12,21 @@ import { useState, type ReactNode } from 'react'
 import { api } from './api'
 import { read, type FormProps } from './forms'
 import { dryEnough, origin, strength } from './guide'
-import { Button, Form, SelectField, TextField } from './ui'
-import { agoWords, careStatus, dayWords, every, nameAll, numbered, plantName } from './words'
+import { Icon } from './pictures'
+import { Button, Fold, Form, GoRow, SelectField, TextField } from './ui'
+import {
+  agoWords,
+  askOn,
+  capital,
+  careStatus,
+  dayWords,
+  every,
+  nameAll,
+  numbered,
+  plantName,
+  today,
+  whenWords,
+} from './words'
 
 const inWater = (plant: Plant) => plant.placement?.kind === 'WATER'
 const kindsFor = (plant: Plant): ScheduleKind[] =>
@@ -120,84 +133,83 @@ export function taskWords(due: Extract<Due, { on: string }>, job: ScheduleKind, 
 export const whyThen = (due: Extract<Due, { on: string }>, job: ScheduleKind, together: Plant[]) =>
   `${reason(due, origin(due, job, plantOf(due, together)))}${putOff(due)}${whose(due, job, together)}`
 
-function DateLine({ due, job, together }: { due: Due; job: ScheduleKind; together: Plant[] }) {
-  const [what, log] = {
-    WATER: ['watering', 'watered'],
-    FERTILIZE: ['fertilizer', 'fertilized'],
-    CHANGE_WATER: ['water change', 'watered'],
-  }[job]
-  if (due.on !== null) {
-    const plant = plantOf(due, together)
-    return (
-      <p className="wrap-anywhere">
-        <span className="block font-semibold">
-          {careStatus(due, job, onTheDay(due, job, plant))}
-        </span>
-        <span className="block text-muted">{whyThen(due, job, together)}</span>
-      </p>
-    )
-  }
-  if (due.why === 'NOT_WANTED') return null
-  if (due.why === 'PAUSED') return <p className="font-semibold">Fertilizer is paused for winter</p>
-  const missing = {
-    OUTDOORS: '',
-    NO_NUMBER: 'Set how often first.',
-    NEVER_DONE: `Log when it was last ${log}. A rough day is fine.`,
-    NO_SEASON: "Potluck needs to know when it's winter first.",
-  }[due.why]
+const missing = {
+  OUTDOORS: '',
+  NOT_WANTED: '',
+  PAUSED: '',
+  NO_NUMBER: 'Set how often first.',
+  NEVER_DONE: '',
+  NO_SEASON: "Potluck needs to know when it's winter first.",
+}
+
+const tiles = {
+  WATER: { icon: 'water', look: 'bg-tag-water text-tag-water-ink', log: 'watered' },
+  CHANGE_WATER: { icon: 'water', look: 'bg-tag-water text-tag-water-ink', log: 'changed' },
+  FERTILIZE: { icon: 'fertilize', look: 'bg-tag-fertilize text-tag-fertilize-ink', log: 'fertilized' },
+} as const
+
+/** When one job is next, and what to check or use then. */
+function Tile({ due, job, together }: { due: Due; job: ScheduleKind; together: Plant[] }) {
+  if (due.on === null && due.why === 'NOT_WANTED') return null
+  const { icon, look, log } = tiles[job]
+  const paused = due.on !== null && due.paused && askOn(due) > today()
+  const when =
+    due.on !== null ? whenWords(due) : due.why === 'PAUSED' ? 'Paused for winter' : 'No date yet'
+  const more =
+    due.on === null
+      ? due.why === 'NEVER_DONE'
+        ? `Log when it was last ${log}. A rough day is fine.`
+        : missing[due.why]
+      : paused
+        ? `Back around ${dayWords(askOn(due))}`
+        : capital(taskWords(due, job, together).more.trim())
   return (
-    <p>
-      <span className="block font-semibold">No {what} date yet</span>
-      <span className="block text-muted">{missing}</span>
-    </p>
+    <li className={`flex-1 basis-32 rounded-control p-3 wrap-anywhere ${look}`}>
+      <h3 className="flex items-center gap-1.5 font-sans text-[0.9375rem] leading-[1.35] font-semibold">
+        <Icon of={icon} className="size-[18px] shrink-0" />
+        {verbs[job]}
+      </h3>
+      <p className="mt-1 text-lg leading-[1.2] font-semibold">{when}</p>
+      {more && <p className="mt-1 text-[0.9375rem] leading-[1.35]">{more}</p>}
+    </li>
   )
 }
 
-/** What's next for a pot or a plant, why, and the numbers behind it. */
+const jobsOf = ({ water, fertilizer }: NextCare): { job: ScheduleKind; due: Due }[] => [
+  { job: fertilizer ? 'WATER' : 'CHANGE_WATER', due: water },
+  ...(fertilizer ? [{ job: 'FERTILIZE' as const, due: fertilizer }] : []),
+]
+const isOutdoors = ({ water }: NextCare) => water.on === null && water.why === 'OUTDOORS'
+
+/** What's next for a pot or a plant, and anything that needs an answer or care. */
 export function NextUp(props: {
-  next: NextCare | null
+  next: NextCare
   /** Everything in the pot, or just the plant if it has none. */
   together: Plant[]
-  /** Whose numbers can be changed here. */
-  shown: Plant[]
+  /** When it's opened from one plant in a shared pot. */
+  forPot: boolean
   season: Season | null
-  onSchedule: (plant: Plant) => void
   onSeason: () => void
-  onGuide: (plant: Plant) => void
 }) {
-  const { next, together, shown, season, onSchedule, onSeason, onGuide } = props
-  if (!next) return null
-  const heading = <h3 className="text-lg leading-[1.15]">Next care{together.length > 1 && ' for the whole pot'}</h3>
-  if (next.water.on === null && next.water.why === 'OUTDOORS') {
+  const { next, together, forPot, season, onSeason } = props
+  if (isOutdoors(next)) {
     return (
-      <>
-        {heading}
-        <p>
-          No dates outdoors yet, because Potluck can't see the weather.
-          {!together.some(inWater) && ' Check the soil instead.'}
-        </p>
-      </>
+      <p>
+        No dates outdoors yet, because Potluck can't see the weather.
+        {!together.some(inWater) && ' Check the soil instead.'}
+      </p>
     )
   }
   const clash = (['WATER', 'FERTILIZE'] as const).filter((kind) => clashes(together, kind))
-  const names = numbered(shown.map(plantName))
-  const set = (plant: Plant) => kindsFor(plant).some((kind) => plant.follows[kind])
-  const guideLabel = (plant: Plant) =>
-    !plant.guide
-      ? 'Use the care guide'
-      : kindsFor(plant).some((kind) => plant.follows[kind] === 'GUIDE')
-        ? 'Where these numbers come from'
-        : 'See the care guide'
   return (
     <>
-      {heading}
-      <DateLine
-        due={next.water}
-        job={next.fertilizer ? 'WATER' : 'CHANGE_WATER'}
-        together={together}
-      />
-      {next.fertilizer && (
-        <DateLine due={next.fertilizer} job="FERTILIZE" together={together} />
+      <ul className="flex flex-wrap gap-3 empty:hidden">
+        {jobsOf(next).map(({ job, due }) => (
+          <Tile key={job} due={due} job={job} together={together} />
+        ))}
+      </ul>
+      {forPot && (
+        <p className="-mt-2 text-[0.9375rem] text-muted">These dates are for the whole pot.</p>
       )}
       {needsSeason(together) && !season && (
         <Button className="justify-self-start" onClick={onSeason}>
@@ -205,18 +217,67 @@ export function NextUp(props: {
         </Button>
       )}
       {clash.length > 0 && (
-        <p className="border-t border-line pt-3">
+        <p>
           <strong className="block">These plants need different care</strong>
           {clash.includes('WATER')
-            ? 'Watering follows the one that needs it first, so the others could get too much. Check the soil before you water, or give them separate pots.'
+            ? 'Watering follows the one that needs it first. Check the soil before you water, or give them separate pots.'
             : 'Fertilizer follows the one that needs it first, so the others could get too much.'}
         </p>
       )}
-      <ul className="grid gap-3 border-t border-line pt-3">
-        {shown.map((plant, i) => (
-          <li key={plant.id} className="wrap-anywhere">
-            <div>
-              {(shown.length > 1 || together.length > 1) && (
+    </>
+  )
+}
+
+/** The reason behind each date. Nothing if there are none. */
+export function WhyDates({ next, together }: { next: NextCare; together: Plant[] }) {
+  const dated = jobsOf(next).flatMap(({ job, due }) => (due.on === null ? [] : [{ job, due }]))
+  if (dated.length === 0) return null
+  return (
+    <Fold as="h3" title="Why these dates">
+      <div className="grid gap-3">
+        {dated.map(({ job, due }) => (
+          <p key={job} className="wrap-anywhere">
+            <span className="block font-semibold">
+              {careStatus(due, job, onTheDay(due, job, plantOf(due, together)))}
+            </span>
+            <span className="block text-muted">{whyThen(due, job, together)}</span>
+          </p>
+        ))}
+      </div>
+    </Fold>
+  )
+}
+
+/** The numbers behind the dates, and where to change them. */
+export function Schedules(props: {
+  next: NextCare
+  /** Whose numbers can be changed here. */
+  shown: Plant[]
+  onSchedule: (plant: Plant) => void
+  onGuide: (plant: Plant) => void
+}) {
+  const { next, shown, onSchedule, onGuide } = props
+  if (isOutdoors(next) || shown.length === 0) return null
+  const names = numbered(shown.map(plantName))
+  const set = (plant: Plant) => kindsFor(plant).some((kind) => plant.follows[kind])
+  const [only, ...others] = shown
+  const water = only && (only.schedule.WATER ?? only.schedule.CHANGE_WATER)
+  const summary =
+    others.length > 0
+      ? `${shown.length} plants`
+      : !only || !set(only)
+        ? 'Not set'
+        : water
+          ? capital(every(water.days)) +
+            (water.winterDays && water.winterDays !== water.days ? `, ${water.winterDays} in winter` : '')
+          : 'No watering date'
+  return (
+    <>
+      <Fold as="h3" title="Schedule" value={summary} open={next.water.on === null && next.water.why === 'NO_NUMBER'}>
+        <ul className="grid gap-3">
+          {shown.map((plant, i) => (
+            <li key={plant.id} className="wrap-anywhere">
+              {others.length > 0 && (
                 <span className="block font-semibold">{plantName(plant)}</span>
               )}
               {set(plant) ? (
@@ -235,8 +296,6 @@ export function NextUp(props: {
               ) : (
                 <span className="block text-muted">No schedule yet.</span>
               )}
-            </div>
-            <div className="flex flex-wrap gap-x-4">
               <Button
                 look="quiet"
                 aria-label={`${set(plant) ? 'Change' : 'Set'} schedule for ${names[i]}`}
@@ -244,19 +303,18 @@ export function NextUp(props: {
               >
                 {set(plant) ? 'Change schedule' : 'Set schedule'}
               </Button>
-              {!inWater(plant) && (
-                <Button
-                  look="quiet"
-                  aria-label={`${guideLabel(plant)} for ${names[i]}`}
-                  onClick={() => onGuide(plant)}
-                >
-                  {guideLabel(plant)}
-                </Button>
-              )}
-            </div>
-          </li>
-        ))}
-      </ul>
+            </li>
+          ))}
+        </ul>
+      </Fold>
+      {/* In a shared pot, each plant's own details have its guide. */}
+      {only && others.length === 0 && !inWater(only) && (
+        <GoRow
+          title="Care guide"
+          value={only.guide ? capital(guide[only.guide].name) : 'Not chosen'}
+          onClick={() => onGuide(only)}
+        />
+      )}
     </>
   )
 }

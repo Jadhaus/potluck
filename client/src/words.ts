@@ -343,6 +343,17 @@ export function careStatus(due: Extract<Due, { on: string }>, job: ScheduleKind,
   return days < 14 ? `${verb} in about ${days} days` : `${verb} around ${dayWords(on)}`
 }
 
+/** The same day without the job's name, for under a heading that has it. */
+export function whenWords(due: Extract<Due, { on: string }>): string {
+  const on = askOn(due)
+  const days = Math.round((Date.parse(on) - Date.parse(today())) / (24 * 60 * 60 * 1000))
+  if (due.paused && days > 0) return 'Paused for winter'
+  if (days < 0) return 'Ready'
+  if (days === 0) return 'Today'
+  if (days === 1) return 'Tomorrow'
+  return days < 14 ? `In about ${days} days` : `Around ${dayWords(on)}`
+}
+
 /** The latest of each kind, newest first, as in "Watered 3 days ago". Custom care is only in the list. */
 export function lastCare(care: CareEntry[]): string[] {
   const latest = new Map<CareKind, CareEntry>()

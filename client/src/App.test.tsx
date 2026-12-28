@@ -508,7 +508,7 @@ describe('fixing mistakes', () => {
     await details('Ivy', 'Long pot')
     click('Edit')
     click('Cancel')
-    expect(await screen.findByRole('heading', { name: 'Where it has lived' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /^Where it has lived/ })).toBeInTheDocument()
     click('Edit')
     fireEvent.change(screen.getByLabelText('Species'), { target: { value: 'Hedera helix' } })
     click('Save changes')
@@ -752,7 +752,7 @@ describe('care', () => {
       ['Lavender', 1],
     ] as const) {
       await openDetails(name)
-      click('Log care')
+      click('Other care')
       expect(screen.queryAllByRole('checkbox', { name: 'Changed the soil' })).toHaveLength(count)
       click('Cancel')
       click('Close')
@@ -764,7 +764,7 @@ describe('care', () => {
     data['/api/containers/a'] = { ...pot('a', 'Long pot'), history: [], care: [] }
     render(<App />)
     await openDetails('Long pot')
-    click('Log care')
+    click('Other care')
     click('Save care')
     expect(await screen.findByRole('alert')).toHaveTextContent('Tick at least one')
     expect(posts).toEqual([])
@@ -799,7 +799,7 @@ describe('care', () => {
     sharedPot()
     render(<App />)
     await openDetails('Ivy', 'Long pot')
-    click('Log care')
+    click('Other care')
     expect(screen.queryByRole('checkbox', { name: 'Watered' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('checkbox', { name: 'Pruned' }))
     click('Log care for its pot')
@@ -877,6 +877,43 @@ describe('care', () => {
     click('Close')
     await ask('Big pot, empty')
     expect(screen.getByRole('dialog')).toHaveTextContent('with 2 care entries.')
+  })
+
+  it('waters from the details, and says there when it was not saved', async () => {
+    sharedPot()
+    data['/api/plants/1'] = data['saved']
+    render(<App />)
+    await openDetails('Ivy', 'Long pot')
+    refuse = { error: 'Try later.' }
+    click('Water the pot')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not saved. Try later.')
+    refuse = undefined
+    data['saved'] = [care('w', today(), inLongPot)]
+    data['/api/containers'] = [
+      { ...pot('a', 'Long pot'), lastWatering: care('w', today(), inLongPot) },
+    ]
+    click('Water the pot')
+    await said('Long pot watered.')
+    expect(posts[1]).toEqual({
+      path: '/api/care',
+      body: { to: [{ kind: 'CONTAINER', containerId: 'a' }], kinds: ['WATER'], on: today() },
+    })
+
+    // A second tap that day asks first.
+    await openDetails('Long pot')
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Watered today' }))
+    expect(screen.getByRole('button', { name: 'Undo watering' })).toBeInTheDocument()
+    expect(posts).toHaveLength(2)
+  })
+
+  it('offers an empty pot a plant instead of water', async () => {
+    sharedPot()
+    render(<App />)
+    await openDetails('Big pot, empty')
+    const sheet = within(screen.getByRole('dialog'))
+    expect(sheet.queryByRole('button', { name: 'Water' })).not.toBeInTheDocument()
+    fireEvent.click(sheet.getByRole('button', { name: 'Add a plant' }))
+    expect(screen.getByLabelText('Where')).toHaveValue('b')
   })
 })
 
@@ -1247,7 +1284,7 @@ describe('the care guide', () => {
         `14 days after ${dayWords('2026-01-01')}: Potluck's estimate for golden pothos in winter.`,
       ),
     ).toBeInTheDocument()
-    click(/^Where these numbers come from/)
+    click(/^Care guide/)
     await screen.findByRole('heading', { name: 'Care guide: Golden pothos' })
     expect(screen.getByText('About every 14 days in winter')).toBeInTheDocument()
     expect(screen.getAllByText(/^Potluck's estimate, based on /)).toHaveLength(2)
@@ -1305,7 +1342,8 @@ describe('the care guide', () => {
     expect(await sheet.findByText(/This is for Goldie\.$/)).toBeInTheDocument()
     expect(sheet.queryByText(/needs it first/)).not.toBeInTheDocument()
     // None of Fern's numbers are the guide's.
-    click('See the care guide for Fern')
+    click('Fern')
+    click(/^Care guide/)
     expect(screen.getByText(/You chose no watering date and no fertilizer date/)).toBeInTheDocument()
   })
 
@@ -1338,7 +1376,7 @@ describe('the care guide', () => {
     )
     render(<App />)
     await openSheet()
-    fireEvent.click(await screen.findByRole('button', { name: 'Use the care guide for Goldie' }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Care guide/ }))
     expect(screen.getByRole('combobox', { name: /^Care guide/ })).toHaveValue('golden-pothos')
     expect(screen.getByText(/Water about every 10 days/)).toBeInTheDocument()
     expect(screen.getByText('Your own watering choice stays as it is.')).toBeInTheDocument()

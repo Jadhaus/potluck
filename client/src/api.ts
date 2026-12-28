@@ -15,6 +15,7 @@ import {
   type ContainerPatch,
   type LocationInput,
   type MoveInput,
+  type MyPlantsInput,
   type PersonInput,
   type PlantInput,
   type PlantPatch,
@@ -103,6 +104,7 @@ export const api = {
   /** Who is signed in, or null if this Potluck has no sign-in. */
   me: () => call(meSchema, '/me'),
   rename: (name: string) => call(personSchema, '/me', { name }, 'PATCH'),
+  setMyPlants: (input: MyPlantsInput) => call(idOnly, '/me/plants', input, 'PATCH'),
   people: () => call(z.array(personSchema), '/people'),
   invite: (input: PersonInput) => call(personSchema, '/people', input),
   removePerson: (id: string) => call(idOnly, `/people/${id}`, undefined, 'DELETE'),

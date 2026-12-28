@@ -58,6 +58,7 @@ export const plantInclude = {
   placements: { orderBy: newestFirst, include: placementInclude },
   schedules: true,
   photos: { orderBy: photosNewestFirst, take: 1 },
+  owner: true,
 } satisfies Prisma.PlantInclude
 
 export const containerInclude = {
@@ -178,6 +179,8 @@ export function toPlant(row: PlantRow, care: CareRow[], next: Next): ApiPlant {
     guide: isGuideKey(row.guide) ? row.guide : null,
     photo: row.photos[0] ? toPhoto(row.photos[0]) : null,
     photoMonths: row.photoMonths,
+    // Nobody would see the plant's jobs as theirs once its owner is gone.
+    owner: row.owner && !row.owner.removedAt ? { id: row.owner.id, name: row.owner.name } : null,
     ...toSchedule(row),
     next: next ?? null,
   }

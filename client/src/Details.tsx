@@ -11,6 +11,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { api, ApiError, type Everything } from './api'
 import { idOf, nameOf, target, type Subject } from './care'
 import type { Saved } from './forms'
+import { useOwnerWords } from './owners'
 import { Icon } from './pictures'
 import { PhotoStrip } from './photos'
 import { NextUp, Schedules, WhyDates } from './schedule'
@@ -141,11 +142,12 @@ export function PlantDetails(
   const pot = everything.containers.find(({ id }) => id === potId)
   const together = pot ? plantsIn(pot.id, everything.plants) : [plant]
   const shared = together.length > 1
+  const ownerWords = useOwnerWords()
 
   return (
     <Frame
       {...props}
-      about={plant.nickname ? (plant.species ?? '') : ''}
+      about={[plant.nickname && plant.species, ownerWords([plant])].filter(Boolean).join('\u00a0· ')}
       water={{
         of: pot ? { pot } : { plant },
         words: shared ? 'Water the pot' : 'Water',
@@ -216,6 +218,7 @@ export function PotDetails(
   const state = useLoaded<ContainerDetail>(api.container, pot.id)
   const inside = plantsIn(pot.id, everything.plants)
   const names = nameAll(everything)
+  const ownerWords = useOwnerWords()
   const detail = typeof state === 'object' ? state : undefined
 
   return (
@@ -254,6 +257,7 @@ export function PotDetails(
                   >
                     {plantName(plant)}
                   </button>
+                  <span className="text-[0.9375rem] text-muted empty:hidden">{ownerWords([plant])}</span>
                   <Icon of="more" className="size-5 shrink-0 text-muted" />
                 </li>
               ))}

@@ -1,4 +1,4 @@
-import { nameInput, personInput, type Person as ApiPerson } from '@potluck/shared'
+import { myPlantsInput, nameInput, personInput, type Person as ApiPerson } from '@potluck/shared'
 import { Router, type Response } from 'express'
 import type { Person } from '../generated/prisma/client.js'
 import type { Database } from '../lib/database.js'
@@ -26,6 +26,17 @@ export function peopleRoutes(database: Database, signIn?: SignIn) {
   router.patch('/me', async (req, res) => {
     const { id } = signedIn(res)
     res.json(toPerson(await database.person.update({ where: { id }, data: nameInput.parse(req.body) })))
+  })
+
+  router.patch('/me/plants', async (req, res) => {
+    const { id } = signedIn(res)
+    const { add, remove } = myPlantsInput.parse(req.body)
+    await database.$transaction([
+      database.plant.updateMany({ where: { id: { in: add } }, data: { ownerId: id } }),
+      // Someone else may have taken one since the page loaded, and that stays theirs.
+      database.plant.updateMany({ where: { id: { in: remove }, ownerId: id }, data: { ownerId: null } }),
+    ])
+    res.json({ id })
   })
 
   router.get('/people', async (_req, res) => {

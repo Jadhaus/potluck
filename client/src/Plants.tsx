@@ -4,17 +4,22 @@ import type { Everything } from './api'
 import type { Subject } from './care'
 import type { Saved } from './forms'
 import { listItems, type Item } from './LogRoom'
+import { belongs, ChooseMine, useSharing, whoseWords, type Whose } from './owners'
 import type { Panel } from './Panel'
 import { latestPhoto } from './photos'
 import { Icon, Plate } from './pictures'
 import { nextWords } from './schedule'
-import { Button, card, wholeRow } from './ui'
+import { Button, card, Chip, Chips, wholeRow } from './ui'
 import { agoWords, capital, listPlants, nameAll, plantsIn, potFacts } from './words'
 
-/** What the list is narrowed to. No room means all of them, and '' is "No room set". */
+/**
+ * What the list is narrowed to: a room, or whose plants they are. No room means all of them, and
+ * '' is "No room set".
+ */
 export interface Find {
   text: string
   room?: string
+  whose?: Whose
 }
 
 const noRoom = { id: '', name: 'No room set' }
@@ -48,6 +53,9 @@ export function Plants(props: {
   const { everything, find, onFind, saved, trouble, open, onWater } = props
   const { containers, plants, locations } = everything
   const names = nameAll(everything)
+  const sharing = useSharing()
+  const whose = (sharing && find.whose) || 'ALL'
+  const isTheirs = (plants: Plant[]) => !sharing || belongs(plants, whose, sharing.me)
   const items = listItems(everything)
   const vacant = containers.filter(({ id }) => plantsIn(id, plants).length === 0)
 
@@ -86,9 +94,13 @@ export function Plants(props: {
   const shown = items
     .map((item) => ({ item, found: matching(item) }))
     .filter(({ item, found }) => found.length > 0 && isHere(item.room?.id))
+    .filter(({ item: { id, of } }) => isTheirs('pot' in of ? plantsIn(id, plants) : [of.plant]))
     .sort((a, b) => a.item.short.name.localeCompare(b.item.short.name))
   const shownVacant = vacant.filter(
-    (pot) => isHere(pot.location?.id) && matches(pot.name, 'empty pot', (pot.location ?? noRoom).name),
+    (pot) =>
+      whose === 'ALL' &&
+      isHere(pot.location?.id) &&
+      matches(pot.name, 'empty pot', (pot.location ?? noRoom).name),
   )
   const count = shown.length + shownVacant.length
 
@@ -225,20 +237,18 @@ export function Plants(props: {
       </section>
     )
 
-  const chip = (name: string, id: string | undefined) => (
-    <li key={id ?? 'all'} className="shrink-0">
-      <button
-        type="button"
-        aria-pressed={room?.id === id}
-        className={`min-h-11 rounded-full px-4 text-[0.9375rem] font-semibold ${
-          room?.id === id ? 'bg-action text-action-ink' : 'bg-card hover:bg-soft'
-        }`}
-        onClick={() => onFind({ ...find, room: id })}
-      >
+  const chip = (name: string, narrow: Omit<Find, 'text'>) => {
+    const current = room?.id === narrow.room && whose === (narrow.whose ?? 'ALL')
+    return (
+      <Chip key={name} pressed={current} onClick={() => onFind({ text: find.text, ...narrow })}>
         {name}
-      </button>
-    </li>
+      </Chip>
+    )
+  }
+  const chooseMine = (none: boolean) => (
+    <ChooseMine none={none} onChoose={(event) => open(event, { show: 'my-plants' })} />
   )
+  const noneMine = whose === 'MINE' && !plants.some((plant) => isTheirs([plant]))
 
   return (
     <>
@@ -259,18 +269,20 @@ export function Plants(props: {
               onChange={(event) => onFind({ ...find, text: event.target.value })}
             />
           </div>
-          {rooms.length > 1 && (
-            <ul aria-label="Show one room" className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1">
-              {chip('All', undefined)}
-              {rooms.map(({ id, name }) => chip(name, id))}
-            </ul>
+          {(sharing || rooms.length > 1) && (
+            <Chips label={sharing ? "Show whose, or one room" : 'Show one room'}>
+              {chip(whoseWords.ALL, {})}
+              {sharing && chip(whoseWords.MINE, { whose: 'MINE' })}
+              {sharing && chip(whoseWords.SHARED, { whose: 'SHARED' })}
+              {rooms.length > 1 && rooms.map(({ id, name }) => chip(name, { room: id }))}
+            </Chips>
           )}
           {/* Always here, so a screen reader hears it change. */}
           <p aria-live="polite" className="text-muted empty:hidden">
             {wanted.length > 0 && count > 0 && `${count} found`}
-            {count === 0 && `Nothing matches${room ? ` in ${room.name}` : ''}.`}
+            {count === 0 && !noneMine && `Nothing matches${room ? ` in ${room.name}` : ''}.`}
           </p>
-          {count === 0 && (
+          {count === 0 && !noneMine && (
             <Button
               className="justify-self-start"
               onClick={() => {
@@ -290,7 +302,7 @@ export function Plants(props: {
           id,
           name,
           rows.map(itemRow),
-          wanted.length === 0 && rows.length > 1 && (
+          wanted.length === 0 && whose === 'ALL' && rows.length > 1 && (
             <Button
               look="quiet"
               aria-label={`Log room: ${name}`}
@@ -302,6 +314,7 @@ export function Plants(props: {
         )
       })}
       {section('empty', 'Empty pots', shownVacant.map(vacantRow))}
+      {whose === 'MINE' && chooseMine(noneMine)}
     </>
   )
 }

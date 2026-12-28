@@ -4,11 +4,12 @@ import { api, ApiError, type Everything } from './api'
 import { target } from './care'
 import type { Saved } from './forms'
 import { listItems, type Item } from './LogRoom'
+import { belongs, ChooseMine, savedWhose, saveWhose, useSharing, whoseWords, type Whose } from './owners'
 import type { Panel } from './Panel'
 import { latestPhoto, needsPhoto } from './photos'
 import { Icon, Plate } from './pictures'
 import { taskWords } from './schedule'
-import { Button, card, Fold, wholeRow } from './ui'
+import { Button, card, Chip, Chips, Fold, wholeRow } from './ui'
 import { agoWords, askOn, careStatus, nameAll, plantName, plantsIn, potFacts, today } from './words'
 
 type Dated = Extract<Due, { on: string }>
@@ -150,18 +151,30 @@ export function Today(props: {
 }) {
   const { everything, open } = props
   const { ticks, troubles, toggle, bringBack } = props.ticks
-  const items = listItems(everything)
+  const sharing = useSharing()
+  const [chosen, setChosen] = useState(savedWhose)
+  const whose = sharing ? chosen : 'ALL'
+  const isTheirs = (item: Item) =>
+    !sharing || belongs(togetherIn(item, everything), whose, sharing.me)
+  const all = listItems(everything)
+  const items = all.filter(isTheirs)
   const tasks = listTasks(items)
   const day = today()
   const soon = new Date(Date.parse(day) + soonDays * dayMs).toISOString().slice(0, 10)
 
   // What was ticked stays where it was, even once the new list no longer has it.
-  const ticked = Object.values(ticks).map(({ task }) => task)
+  const ticked = Object.values(ticks)
+    .map(({ task }) => task)
+    .filter(({ item }) => items.some(({ id }) => id === item.id))
   const now = [
     ...tasks.filter(({ key, due }) => !ticks[key] && askOn(due) <= day),
     ...ticked,
   ]
   const left = now.filter(({ key }) => !ticks[key]).length
+  // Said out loud, so a shorter list never hides that something else needs care.
+  const elsewhere =
+    listTasks(all).filter(({ key, due }) => !ticks[key] && askOn(due) <= day).length - left
+  const noneMine = whose === 'MINE' && items.length === 0
   const next = tasks
     .filter(({ key, due }) => !ticks[key] && askOn(due) > day)
     .filter(({ due }) => askOn(due) <= soon || due.postponed?.on === day)
@@ -195,7 +208,9 @@ export function Today(props: {
   })
 
   const names = nameAll(everything)
-  const unseen = everything.plants.filter(needsPhoto)
+  const unseen = everything.plants.filter(
+    (plant) => needsPhoto(plant) && (!sharing || belongs([plant], whose, sharing.me)),
+  )
 
   const rooms = [...everything.locations.map(({ id, name }) => ({ id, name })), { id: '', name: 'No room set' }]
     .map((room) => {
@@ -331,16 +346,35 @@ export function Today(props: {
   )
   const list = 'divide-y divide-line'
 
+  const whoseChip = (value: Whose) => (
+    <Chip
+      key={value}
+      pressed={whose === value}
+      onClick={() => {
+        saveWhose(value)
+        setChosen(value)
+      }}
+    >
+      {whoseWords[value]}
+    </Chip>
+  )
+
   return (
     <>
-      <p className="-mt-4 text-muted">
+      {sharing && (
+        <div className="-mt-3 min-w-0">
+          <Chips label="Show whose plants">{(['ALL', 'MINE', 'SHARED'] as const).map(whoseChip)}</Chips>
+        </div>
+      )}
+      <p aria-live="polite" className={`${sharing ? '-mt-3' : '-mt-4'} text-muted`}>
         {left > 0
-          ? `${left} to do`
+          ? `${left} to do${elsewhere > 0 ? '.' : ''}`
           : ticked.length > 0
             ? 'All done for now.'
             : next.length > 0
             ? "Nothing to do now. Here's what's next."
             : 'Nothing to do now.'}
+        {elsewhere > 0 && ` ${elsewhere} more under All.`}
       </p>
 
       {rooms.map((room) => {
@@ -443,6 +477,9 @@ export function Today(props: {
             </Fold>
           )}
         </div>
+      )}
+      {whose === 'MINE' && (
+        <ChooseMine none={noneMine} onChoose={(event) => open(event, { show: 'my-plants' })} />
       )}
     </>
   )

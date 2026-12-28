@@ -67,6 +67,8 @@ export const plantPatch = z
     guide: guideKey.nullable(),
     /** How often to suggest a new photo. Null for never. */
     photoMonths: z.number().int().min(1).max(12).nullable(),
+    /** Null makes it shared. */
+    ownerId: id.nullable(),
   })
   .partial()
 export const moveInput = z.strictObject({ to: destination, on: day })
@@ -75,6 +77,7 @@ export const plantInput = z
     nickname: text(100).nullish(),
     species: text(200).nullish(),
     guide: guideKey.nullish(),
+    ownerId: id.nullish(),
     to: destination,
     on: day,
   })
@@ -263,6 +266,8 @@ export const plantSchema = plantSummary.extend({
   /** The latest one. */
   photo: photoSchema.nullable(),
   photoMonths: z.number().nullable(),
+  /** Whose it is, or null when it's shared. */
+  owner: z.object({ id, name: z.string() }).nullable(),
   schedule: scheduleSchema,
   follows: followsSchema,
   /** Its pot's, or its own if it has none. */

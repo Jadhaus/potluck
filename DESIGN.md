@@ -267,9 +267,11 @@ open when editing. Sizes have a unit next to them, and the device remembers it.
 An error sits right under its field, in warning red with a thicker red outline,
 and the field gets the focus. A problem with no field goes above the buttons.
 
+**Filters** are round, sit in one row that scrolls sideways, and only one is on at a time.
+
 **Search** is the one field with no label above: an icon and "Find a plant, pot or room" inside it.
-It matches the care guide's common names too. Under it, a row of round filters shows one room at a
-time and scrolls sideways. Lists of 5 or fewer have neither.
+It matches the care guide's common names too. Under it, filters show whose plants, or one
+room. Lists of 5 or fewer have neither.
 
 ### Sheets
 
@@ -381,6 +383,18 @@ Plate and name, one line of facts, then the water button. One card per room, in 
   below, or by its plant's name when it has none of its own.
 - Empty pots come last, in a card of their own, with a button to add a plant.
 - **Log room** sits beside a room's name when it has two or more rows. Everything starts ticked.
+
+### Whose plants
+
+- A plant is one person's, or **Shared**, which is how every plant starts. It only narrows lists:
+  anyone can log care for any plant.
+- **All**, **Mine** and **Shared** sit at the top of Today, and before the rooms in Plants. Today
+  remembers the last one on that device. A pot is in the list of everyone with a plant in it.
+- When Today is narrowed, it says how much more is under All, so nothing is missed.
+- **Mine** starts with a way to pick many plants at once. "Tick all" for a room leaves out what's
+  already someone else's.
+- Details say "Yours", "Sam's" or "Shared". Rows in a list don't.
+- With no sign-in, or only one person, none of this shows.
 
 ### Progress photos
 

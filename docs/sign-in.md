@@ -23,7 +23,11 @@ With none of them set there's no sign-in, and the server only listens to its own
 2. In Potluck, choose **Signed in as …**, then **Invite someone**, and enter the same address.
 3. Send them Potluck's address. It doesn't send emails.
 
-Removing someone in Potluck shuts them out straight away. The care they logged stays, with their name.
+Removing someone in Potluck shuts them out straight away. The care they logged stays, with their name. Their plants count as shared, and are theirs again if they're invited back.
+
+## Whose plants
+
+Once there are two people, each plant can be someone's or shared, and each person can see just their own. All plants start shared. In **Today**, choose **Mine**, then **Choose my plants**. Everyone can still see and care for every plant.
 
 ## How it's checked
 

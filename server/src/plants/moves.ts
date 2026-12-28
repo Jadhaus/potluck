@@ -20,6 +20,12 @@ export async function checkLocation(tx: Prisma.TransactionClient, id: string | n
   }
 }
 
+export async function checkOwner(tx: Prisma.TransactionClient, id: string | null | undefined) {
+  if (id && !(await tx.person.findFirst({ where: { id, removedAt: null } }))) {
+    throw new RequestError(400, "That person isn't on the list.", 'ownerId')
+  }
+}
+
 /** The columns for a place, once it's known to exist. */
 async function checkPlace(tx: Prisma.TransactionClient, to: Destination) {
   const containerId = to.kind === 'CONTAINER' ? to.containerId : null
@@ -66,10 +72,11 @@ async function findStay(tx: Prisma.TransactionClient, plantId: string, id: strin
 }
 
 /** Adds a plant and records where it starts. Returns its id. */
-export function addPlant(database: Database, { nickname, species, guide, to, on }: PlantInput) {
+export function addPlant(database: Database, { to, on, ...about }: PlantInput) {
   checkNotFuture(on)
   return database.$transaction(async (tx) => {
-    const plant = await tx.plant.create({ data: { id: shortId(), nickname, species, guide } })
+    await checkOwner(tx, about.ownerId)
+    const plant = await tx.plant.create({ data: { id: shortId(), ...about } })
     await place(tx, plant.id, to, on)
     return plant.id
   })

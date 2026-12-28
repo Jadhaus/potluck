@@ -23,6 +23,7 @@ beforeEach(() => {
     guide: null,
     photo: photos[0]!,
     photoMonths: null,
+    owner: null,
     schedule: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
     follows: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
     next: null,

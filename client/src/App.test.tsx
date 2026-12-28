@@ -33,6 +33,7 @@ const plant = (id: string, nickname: string, inside: Container | null): Plant =>
   guide: null,
   photo: null,
   photoMonths: null,
+  owner: null,
   schedule: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
   follows: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
   next: null,

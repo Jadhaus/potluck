@@ -12,6 +12,7 @@ import {
   plantInput,
   plantPatch,
   poleSchedulePatch,
+  parentsInput,
   postponeInput,
   potUpInput,
   propagationPatch,
@@ -28,7 +29,15 @@ import { personOf } from '../people/signIn.js'
 import { addContainer, editContainer, editPlant } from './changes.js'
 import { correctCare, logCare, removeCare, wateredOn } from './care.js'
 import { bringBack, postpone } from './postpone.js'
-import { addCuttings, bringPlantBack, endPlant, potUp, removePropagation, setPropagation } from './propagation.js'
+import {
+  addCuttings,
+  bringPlantBack,
+  changeParents,
+  endPlant,
+  potUp,
+  removePropagation,
+  setPropagation,
+} from './propagation.js'
 import { checkSoil, removeSoilCheck, startOver } from './soil.js'
 import { readSeason, setPoleSchedule, setSchedule, setSeason } from './schedule.js'
 import { addPlant, correctStay, movePlant, removeContainer, removePlant, removeStay } from './moves.js'
@@ -124,6 +133,12 @@ export function plantRoutes(database: Database, files: PhotoFiles) {
   router.delete('/plants/:id/propagation', async (req, res) => {
     const { id } = req.params
     await removePropagation(database, id)
+    res.json(await plantDetail(database, id))
+  })
+
+  router.put('/plants/:id/parents', async (req, res) => {
+    const { id } = req.params
+    await changeParents(database, id, parentsInput.parse(req.body))
     res.json(await plantDetail(database, id))
   })
 

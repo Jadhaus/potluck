@@ -380,6 +380,18 @@ Never fold away a warning, or a question that has to be answered before there's 
 - Potting up asks for a place and a day, and nothing it already knows. The care guide takes over again.
 - What a cutting grows in decides its days, and the schedule says where each number comes from.
 
+- **What has worked** leads with counts, "3 of 4 worked", then how long roots took and how many that's
+  from. A percentage only shows from 10 tries. The most tried comes first, not the best, because one
+  lucky cutting isn't best. What's still growing isn't counted, and that's said.
+
+### Family
+
+A **Family** row in every plant's details, gone or not, opens one sheet with both directions: **Grown
+from** and **Grown from it**. Each generation is indented under the last, and every plant opens its own details.
+
+- A plant that died or left stays in, with what happened. A cross says who the other parent was.
+- Any plant can have parents, not only a cutting. Its own descendants aren't offered.
+
 ### Past plants
 
 - **Died or gone** asks what happened: it didn't make it, given away, sold or lost. It leaves the lists

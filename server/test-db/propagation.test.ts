@@ -273,6 +273,23 @@ describe('following one', () => {
   })
 })
 
+describe("a plant's parents", () => {
+  it('can be set for any plant, two for a cross, without making it a cutting', async () => {
+    const [one, other, seedling] = [
+      await addParent(),
+      await addParent({ nickname: 'Neon' }),
+      await addParent({ nickname: 'Seedling' }),
+    ]
+    const path = `/plants/${seedling.id}/parents`
+    const both = await send<PlantDetail>('put', path, { parentIds: [one.id, other.id] })
+    expect(both.parents.map(({ nickname }) => nickname).sort()).toEqual(['Goldie', 'Neon'])
+    expect(both.propagation).toBeNull()
+    await send('put', `/plants/${one.id}/parents`, { parentIds: [seedling.id] }, 409, 'parentId')
+    await send('put', path, { parentIds: [one.id, one.id] }, 400)
+    expect((await send<PlantDetail>('put', path, { parentIds: [] })).parents).toEqual([])
+  })
+})
+
 describe('a plant that is gone', () => {
   it('leaves the lists and its jar, and keeps its history', async () => {
     const parent = await addParent()

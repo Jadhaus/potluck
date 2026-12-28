@@ -7,7 +7,8 @@ import type { Panel } from './Panel'
 import { endedWords } from './past'
 import { latestPhoto } from './photos'
 import { Icon, Plate, Sprout } from './pictures'
-import { Button, card, Fold, wholeRow } from './ui'
+import { Button, card, Fold, GoRow, wholeRow } from './ui'
+import { countTries, workedWords } from './tries'
 import { nameAll, nearDay, plantName } from './words'
 
 const stages = [
@@ -118,6 +119,11 @@ export function Propagation(props: {
       )}
       {potted.length + gone.length > 0 && (
         <div className={`${card} ${list} py-0`}>
+          <GoRow
+            title="What has worked"
+            value={workedWords(countTries(everything).all)}
+            onClick={(event) => open(event, { show: 'results' })}
+          />
           {potted.length > 0 && (
             <Fold as="h2" title="Potted up" value={potted.length}>
               <ul className={list}>

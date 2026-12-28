@@ -31,6 +31,7 @@ import {
   type PoleSchedulePatch,
   type PostponeInput,
   type PotUpInput,
+  type ParentsInput,
   type PropagationPatch,
   type ReminderInput,
   type SchedulePatch,
@@ -145,6 +146,7 @@ export const api = {
     call(plantDetailSchema, `/plants/${id}/propagation`, input, 'PATCH'),
   removePropagation: (id: string) =>
     call(plantDetailSchema, `/plants/${id}/propagation`, undefined, 'DELETE'),
+  setParents: (id: string, input: ParentsInput) => call(plantDetailSchema, `/plants/${id}/parents`, input, 'PUT'),
   potUp: (id: string, input: PotUpInput) => call(plantDetailSchema, `/plants/${id}/pot-up`, input),
   /** Says a plant is gone. It's in `past` from then on. */
   endPlant: (id: string, input: EndingInput) =>

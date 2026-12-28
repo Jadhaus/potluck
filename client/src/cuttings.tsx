@@ -80,7 +80,7 @@ const options = (values: readonly string[], words: Record<string, string>) =>
 const elsewhere = 'ELSEWHERE'
 
 /** Which plant it was grown from. A plant that's gone can still have been. */
-function ParentField(props: {
+export function ParentField(props: {
   label: string
   name: string
   everything: Everything

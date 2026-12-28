@@ -5,6 +5,7 @@ import {
   type EndingInput,
   type PotUpInput,
   type PropagationMethod,
+  type ParentsInput,
   type PropagationPatch,
 } from '@potluck/shared'
 import type { Plant, Prisma, Propagation } from '../generated/prisma/client.js'
@@ -85,6 +86,14 @@ async function setParents(tx: Prisma.TransactionClient, childId: string, parentI
   }
   await tx.plantParent.deleteMany({ where: { childId } })
   await tx.plantParent.createMany({ data: parentIds.map((parentId) => ({ childId, parentId })) })
+}
+
+/** Corrects where any plant came from, cutting or not. */
+export function changeParents(database: Database, plantId: string, { parentIds }: ParentsInput) {
+  return database.$transaction(async (tx) => {
+    await lockPlant(tx, plantId)
+    await setParents(tx, plantId, parentIds)
+  })
 }
 
 /** Adds cuttings, each a plant of its own, and what they grow in if that's new. Returns their ids. */

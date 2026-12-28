@@ -76,7 +76,8 @@ It's working when:
   compare any two, and choose to be reminded to take a new one. Install it on a phone, and get one
   notification a day, at a time each person picks, with what their own and the shared plants need.
   Start cuttings from a plant, follow each one until it roots, and pot it up as a plant with its history
-  intact. Record that a plant died or left, and keep its photos and history.
+  intact. Compare what has worked by what cuttings grew in, by season and by parent, and see a plant's
+  ancestors and everything grown from it. Record that a plant died or left, and keep its photos and history.
   Download everything as one file, with spreadsheets and photos.
 - **v1:** accounts, care logging, seasonal schedules with reasons, photos, push
   notifications and MCP (#1).

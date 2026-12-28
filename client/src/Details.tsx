@@ -8,12 +8,12 @@ import type {
   Placement,
   Plant,
   PlantDetail,
-  PlantSummary,
 } from '@potluck/shared'
 import { useState, type ReactNode } from 'react'
 import { api, ApiError, type Everything } from './api'
 import { idOf, nameOf, target, type Subject } from './care'
 import { CuttingBlock, HowItStarted, isGrowing } from './cuttings'
+import { familyWords } from './family'
 import { wouldHelp } from './fit'
 import type { Saved } from './forms'
 import { Lived, useLoaded } from './lived'
@@ -132,7 +132,7 @@ export function PlantDetails(
     onCutting: () => void
     onStartCutting: () => void
     onEnd: () => void
-    onParent: (parent: PlantSummary) => void
+    onFamily: () => void
   },
 ) {
   const { plant, everything } = props
@@ -215,9 +215,7 @@ export function PlantDetails(
       {pot && props.onPot && (
         <GoRow title="Its pot" value={pot.name ?? describeContainer(pot)} onClick={props.onPot} />
       )}
-      {plant.parents.map((parent) => (
-        <GoRow key={parent.id} title="Grown from" value={plantName(parent)} onClick={() => props.onParent(parent)} />
-      ))}
+      <GoRow title="Family" value={familyWords(plant, everything)} onClick={props.onFamily} />
       {propagation && !growing && (
         <Fold as="h3" title="How it started" value={dayWords(propagation.startedOn)}>
           <HowItStarted plant={{ ...plant, propagation }} onEdit={props.onCutting} />

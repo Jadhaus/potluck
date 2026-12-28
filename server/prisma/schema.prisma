@@ -40,6 +40,9 @@ model Container {
   hasDrainage Boolean?
   /// Changes watering dates. `soil` is only a note.
   soilMix     SoilMix?
+  /// One of the home's own recipes. `soilMix` is always the one it dries like.
+  recipe      SoilRecipe?        @relation(fields: [recipeId], references: [id], onDelete: SetNull)
+  recipeId    String?
   soil        String?
   pole        MossPole?
   location    Location?          @relation(fields: [locationId], references: [id], onDelete: Restrict)
@@ -58,6 +61,30 @@ model Container {
   soilChecks  SoilCheck[]
 
   @@index([locationId])
+  @@index([recipeId])
+}
+
+/// A soil mix someone makes. Potluck's own recipes are in shared/src/soil.ts.
+model SoilRecipe {
+  id         String           @id
+  name       String           @unique
+  /// How fast it dries, which is all that changes dates.
+  mix        SoilMix
+  notes      String?
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+  parts      SoilRecipePart[]
+  containers Container[]
+}
+
+model SoilRecipePart {
+  recipe   SoilRecipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  recipeId String
+  position Int
+  name     String
+  parts    Int
+
+  @@id([recipeId, position])
 }
 
 /// The moss pole in a pot. It stays with the pot when plants move.

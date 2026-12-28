@@ -50,7 +50,7 @@ function add(name: string, owners: ((typeof kim) | null)[]) {
     ended: null,
     next,
   }))
-  containers.push({ ...pot, heightMm: null, hasDrainage: null, soil: null, soilMix: null, light: null, pole: null, plants: inside, lastWatering: null, next })
+  containers.push({ ...pot, heightMm: null, hasDrainage: null, soil: null, soilMix: null, recipe: null, light: null, pole: null, plants: inside, lastWatering: null, next })
   plants.push(...inside)
 }
 
@@ -77,6 +77,7 @@ beforeEach(() => {
         '/api/plants': plants,
         '/api/plants/past': [],
         '/api/season': null,
+        '/api/soil-recipes': [],
       }
       const detail = { ...plants.find(({ id }) => path.endsWith(id)), history: [], care: [] }
       return Response.json(path in all ? all[path] : detail)

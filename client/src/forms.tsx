@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ComponentProps } from 'react'
 import { api, ApiError, type Everything } from './api'
 import { GrowLightFields, missingFacts, readLight, WindowFields } from './fit'
 import { GuidePicker, NameFields, readGuide } from './guide'
+import { MixField, mixValue, readMix } from './mixes'
 import { OwnerField, readOwner } from './owners'
 import { PoleFields, readPole } from './pole'
 import { Button, Checkbox, Form, MoreDetails, SelectField, TextField } from './ui'
@@ -12,7 +13,6 @@ import {
   locationWords,
   nameAll,
   materialWords,
-  mixWords,
   pastPlace,
   plantName,
   plantsIn,
@@ -113,7 +113,7 @@ function options(words: Record<string, string>) {
 }
 
 /** A pot's width, in the unit this device used last. */
-function useWidth(mm: number | null) {
+export function useWidth(mm: number | null) {
   const [unit, setUnit] = useState(savedUnit)
   const shown = (unit: Unit) => (mm ? String(fromMm(mm, unit)) : '')
   const [value, setValue] = useState(shown(unit))
@@ -174,7 +174,7 @@ export function PotForm(
   const { everything, pot, startIn, onDone, onCancel } = props
   const location = useLocationPicker(everything.locations, pot ? pot.location : startIn)
   const width = useWidth(pot?.diameterMm ?? null)
-  const [mix, setMix] = useState<string>(pot?.soilMix ?? '')
+  const [mix, setMix] = useState(pot ? mixValue(pot) : '')
   const note = pot?.soil
   const light = pot && location.value === (pot.location?.id ?? '') ? pot.light : null
   const leftBehind = !light && Boolean(pot?.light)
@@ -196,7 +196,7 @@ export function PotForm(
       material: read(data, 'material') as Container['material'],
       diameterMm: width.mm(),
       hasDrainage: holes === null ? null : holes === 'yes',
-      soilMix: read(data, 'soilMix') as Container['soilMix'],
+      ...readMix(mix),
       soil: read(data, 'soil'),
       pole: readPole(data, pot?.pole ?? null, width.unit),
       locationId: await location.resolve(data),
@@ -236,20 +236,16 @@ export function PotForm(
           <option value="">Not sure</option>
           {options(materialWords)}
         </SelectField>
-        <SelectField
-          label="Soil"
-          name="soilMix"
+        <MixField
+          recipes={everything.recipes}
           hint={
             note && !mix
               ? `The soil note says “${note.length > 80 ? `${note.slice(0, 79).trimEnd()}…` : note}”. Pick the closest mix so watering dates can use it.`
               : 'Some mixes dry out faster, so this can move watering dates.'
           }
           value={mix}
-          onChange={(e) => setMix(e.target.value)}
-        >
-          <option value="">Not sure, or something else</option>
-          {options(mixWords)}
-        </SelectField>
+          onChange={setMix}
+        />
       </div>
       <MoreDetails open={pot !== undefined}>
         <TextField label="Name" name="name" maxLength={100} defaultValue={pot?.name ?? ''} />

@@ -13,7 +13,7 @@ import {
 } from '@potluck/shared'
 import { useState } from 'react'
 import { Checkbox, SelectField, TextField } from './ui'
-import { capital, lowerFirst, mixWords, savedUnit, sizeWords, windowWords } from './words'
+import { capital, lowerFirst, mixName, savedUnit, sizeWords, windowWords } from './words'
 
 type Light = NonNullable<Container['light']>
 type Fitted = Plant & { fit: NonNullable<Plant['fit']> }
@@ -37,8 +37,7 @@ function ruleWords(rule: FitRule, plant: Plant): string {
     return mm ? `${sizeWords(mm)} pot` : 'pot size'
   }
   if (rule.startsWith('MIX_')) {
-    const [name = ''] = mixWords[rule.slice(4) as SoilMix].split(',')
-    return lowerFirst(name)
+    return lowerFirst(mixName(rule.slice(4) as SoilMix))
   }
   if (rule.startsWith('LIGHT_')) return lightWords[rule.slice(6) as LightLevel]
   return rule === 'TERRACOTTA' ? 'terracotta' : 'fabric'

@@ -4,6 +4,7 @@ It's public, so it holds no one's own plants. In `shared/src`:
 
 - `guide.ts`: watering and fertilizer for houseplants
 - `garden.ts`: the same for garden plants
+- `soil.ts`: which mix suits each houseplant, and what goes in it
 - `place.ts`: light, warmth, humidity and safety for both
 - `sources.ts`: every page they use
 
@@ -175,3 +176,35 @@ Days in the growing season, then in winter. `fit.test.ts` checks the same ones.
 | Succulent, 4-inch plastic, regular mix, on a south sill | 21, 28 | 18, 24 |
 | Moth orchid, 5.5-inch plastic, moss instead of bark | 7, 10 | 11, 16 |
 | Boston fern, 3-inch terracotta, on a south sill | 4, 7 | 2, 4 |
+
+## Soil mixes
+
+`shared/src/soil.ts` suggests a mix when a pot gets new soil. **Which mix suits a plant** has a source
+like any other value. What goes in each mix does too, though not every page gives amounts.
+
+- **It starts from the plant's usual mix.** The pot and its care can move it one step between
+  moisture-holding, regular and chunky:
+
+| One step faster | One step slower |
+|---|---|
+| Soil checks say it stays damp | Soil checks say it dries out |
+| No drainage holes | Terracotta or fabric, under 135 mm (5.3 inches) wide |
+| Watered at 60% of its days or sooner | Watered at 160% of its winter days or later |
+
+- **Reasons that pull both ways cancel out,** by count. Soil checks beat how often it's watered.
+- **How often it's watered** is the middle wait of the last six, and needs at least four.
+- **Cactus mix and orchid bark never move,** and nothing moves to them. Wet roots kill those plants
+  sooner than dry ones.
+- **In a shared pot,** the plant that needs the fastest drying mix decides, for the same reason.
+- **A recipe of someone's own** says which mix it dries like. Only that changes dates.
+
+These steps are Potluck's estimates, and so are the amounts. They're for a round pot that narrows to
+70% at the bottom, is 90% as deep as it's wide unless its height is known, and has a little room at the
+rim. Roots take up space, so the screen says less is needed. `mixes.test.ts` checks these:
+
+| Width | Fills it |
+|---|---|
+| 4 inches | 0.5 litres |
+| 6 inches | 1.6 litres |
+| 8 inches | 3.7 litres |
+| 10 inches | 7.5 litres |

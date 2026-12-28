@@ -5,12 +5,13 @@ import { api, type Everything } from './api'
 import { accessWords, ClaudeForm, ConnectClaude } from './Claude'
 import { ExportForm } from './exporting'
 import { useHousehold, useMe } from './owners'
+import { SoilMixes } from './recipes'
 import { DailyReminder, reminderWords, useReminder } from './reminders'
 import { SeasonForm, seasonWords } from './schedule'
 import { Sheet } from './Sheet'
 import { Button, Form, GoRow, SheetActions, SignOut, TextField } from './ui'
 
-type Step = 'list' | 'people' | 'winter' | 'invite' | 'rename' | 'reminder' | 'claude' | 'connect' | 'export' | { remove: Person }
+type Step = 'list' | 'people' | 'winter' | 'invite' | 'rename' | 'reminder' | 'claude' | 'connect' | 'export' | 'mixes' | { remove: Person }
 
 /** "You and Sam", or how many there are when it's more than two. */
 function peopleWords(people: Person[], me: Person): string {
@@ -185,6 +186,10 @@ function SettingsSheet(props: {
     )
   }
 
+  if (step === 'mixes' && everything) {
+    return <SoilMixes key="mixes" everything={everything} reload={reload} onBack={() => go('list')} />
+  }
+
   if (typeof step === 'object') {
     const { id, name } = step.remove
     return (
@@ -287,6 +292,13 @@ function SettingsSheet(props: {
         )}
         {everything && (
           <GoRow title="Winter" value={seasonWords(everything.season)} onClick={() => go('winter')} />
+        )}
+        {everything && (
+          <GoRow
+            title="Soil mixes"
+            value={everything.recipes.length > 0 ? `${everything.recipes.length} of your own` : 'Recipes'}
+            onClick={() => go('mixes')}
+          />
         )}
         {me && (
           <GoRow

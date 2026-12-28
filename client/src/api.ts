@@ -6,6 +6,7 @@ import {
   containerSchema,
   locationSchema,
   photoSchema,
+  recipeSchema,
   meSchema,
   personSchema,
   reminderSchema,
@@ -13,6 +14,7 @@ import {
   plantSchema,
   seasonSchema,
   soilCheckSchema,
+  soilSuggestionSchema,
   type Already,
   type CareInput,
   type CarePatch,
@@ -21,6 +23,7 @@ import {
   type ContainerPatch,
   type CuttingsInput,
   type EndingInput,
+  type FreshSoilInput,
   type LocationInput,
   type MoveInput,
   type MyPlantsInput,
@@ -33,6 +36,7 @@ import {
   type PotUpInput,
   type ParentsInput,
   type PropagationPatch,
+  type RecipeInput,
   type ReminderInput,
   type SchedulePatch,
   type Season,
@@ -110,14 +114,15 @@ async function call<T>(
 
 export const api = {
   async everything() {
-    const [locations, containers, plants, past, season] = await Promise.all([
+    const [locations, containers, plants, past, season, recipes] = await Promise.all([
       call(z.array(locationSchema), '/locations'),
       call(z.array(containerSchema), '/containers'),
       call(z.array(plantSchema), '/plants'),
       call(z.array(plantSchema), '/plants/past'),
       call(seasonSchema.nullable(), '/season'),
+      call(z.array(recipeSchema), '/soil-recipes'),
     ])
-    return { locations, containers, plants, past, season }
+    return { locations, containers, plants, past, season, recipes }
   },
   /** Who is signed in, or null if this Potluck has no sign-in. */
   me: () => call(meSchema, '/me'),
@@ -181,6 +186,14 @@ export const api = {
     call(soilCheckSchema, `/containers/${potId}/soil-checks`, input),
   /** Takes back one that found it damp. */
   removeSoilCheck: (id: string) => call(idOnly, `/soil-checks/${id}`, undefined, 'DELETE'),
+  /** Which mix suits a pot. Null when nothing in it has a guide that says. */
+  soilSuggestion: (potId: string) => call(soilSuggestionSchema, `/containers/${potId}/soil-suggestion`),
+  /** Logs fresh soil, and saves what it is now. */
+  changeSoil: (potId: string, input: FreshSoilInput) =>
+    call(containerDetailSchema, `/containers/${potId}/fresh-soil`, input),
+  addRecipe: (input: RecipeInput) => call(recipeSchema, '/soil-recipes', input),
+  editRecipe: (id: string, input: RecipeInput) => call(recipeSchema, `/soil-recipes/${id}`, input, 'PUT'),
+  removeRecipe: (id: string) => call(idOnly, `/soil-recipes/${id}`, undefined, 'DELETE'),
   /** Forgets what a pot's soil checks taught. */
   startOver: (potId: string) => call(idOnly, `/containers/${potId}/soil-checks`, undefined, 'DELETE'),
   /** `on` is today, for a photo that doesn't say when it was taken. */

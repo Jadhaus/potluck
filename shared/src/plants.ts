@@ -3,6 +3,7 @@ import { fitRuleKeys, soilFeels, soilMixes, windowDistances, windows } from './f
 import { guideKeys } from './guide.js'
 import { poleJobs, poleMaterials } from './pole.js'
 import { propagationMedia, propagationMethods } from './propagation.js'
+import { sameIngredient, soilReasons } from './soil.js'
 
 export const environments = ['INDOOR', 'OUTDOOR'] as const
 export const containerTypes = [
@@ -69,6 +70,8 @@ const containerFields = {
   hasDrainage: z.boolean().nullable(),
   /** What kind of mix it is, which changes dates. `soil` is only a note. */
   soilMix: z.enum(soilMixes).nullable(),
+  /** One of the home's own recipes, which decides `soilMix`. Changing `soilMix` without it clears it. */
+  recipeId: id.nullable(),
   soil: text(500).nullable(),
   /** Null for none, which also forgets its schedule. */
   pole: pole.strict().nullable(),
@@ -78,6 +81,32 @@ const containerFields = {
 }
 export const containerPatch = z.strictObject(containerFields).partial()
 export const containerInput = containerPatch.required({ type: true })
+
+/** A soil recipe of the home's own. */
+export const recipeInput = z.strictObject({
+  name: text(100),
+  /** The mix it dries like, which is all that changes dates. */
+  mix: z.enum(soilMixes),
+  parts: z
+    .array(z.strictObject({ name: text(60), parts: z.number().int().min(1).max(100) }))
+    .min(1, 'Add at least one ingredient.')
+    .max(12)
+    .refine(
+      (parts) => parts.every((part, i) => parts.findIndex(({ name }) => sameIngredient(name, part.name)) === i),
+      'Put each ingredient in once.',
+    ),
+  notes: text(1000).nullable(),
+})
+
+/** New soil in a pot: logs the job, and what it is now. */
+export const freshSoilInput = z.strictObject({
+  on: day,
+  /** Null when it's something else, or nobody knows. */
+  soilMix: containerFields.soilMix,
+  recipeId: containerFields.recipeId,
+  /** Its width, if that wasn't known yet. */
+  diameterMm: sizeMm.optional(),
+})
 
 /** Where a plant goes: into a container, or into water or the ground. */
 export const destination = z.discriminatedUnion('kind', [
@@ -452,10 +481,29 @@ export const plantDetailSchema = plantSchema.extend({
   /** Newest first: its own, and its pots' while it was in them or, for a first plant, before it was added. */
   care: z.array(careEntrySchema),
 })
+export const recipeSchema = z.object({
+  id,
+  name: z.string(),
+  mix: z.enum(soilMixes),
+  parts: z.array(z.object({ name: z.string(), parts: z.number() })),
+  notes: z.string().nullable(),
+})
+/** The mix that suits a pot, or null when nothing in it has a guide that says. */
+export const soilSuggestionSchema = z
+  .object({
+    mix: z.enum(soilMixes),
+    plantId: id,
+    usual: z.enum(soilMixes),
+    why: z.array(z.enum(soilReasons)),
+    others: z.array(id),
+  })
+  .nullable()
+
 export const containerSchema = containerSummary.extend({
   heightMm: z.number().nullable(),
   hasDrainage: z.boolean().nullable(),
   soilMix: z.enum(soilMixes).nullable(),
+  recipe: z.object({ id, name: z.string() }).nullable(),
   soil: z.string().nullable(),
   light: light.nullable(),
   pole: pole
@@ -485,6 +533,9 @@ export type Container = z.infer<typeof containerSchema>
 export type ContainerSummary = z.infer<typeof containerSummary>
 export type ContainerDetail = z.infer<typeof containerDetailSchema>
 export type ContainerInput = z.infer<typeof containerInput>
+export type RecipeInput = z.infer<typeof recipeInput>
+export type Recipe = z.infer<typeof recipeSchema>
+export type FreshSoilInput = z.infer<typeof freshSoilInput>
 export type Destination = z.infer<typeof destination>
 export type Propagation = z.infer<typeof propagation>
 export type CuttingsInput = z.infer<typeof cuttingsInput>

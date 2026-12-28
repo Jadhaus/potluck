@@ -141,6 +141,9 @@ export function LogCare(
         </div>
       </fieldset>
       {kinds.includes('CUSTOM') && <CustomField label="What else did you do?" />}
+      {kinds.includes('FRESH_SOIL') && ('pot' in of || itsPot) && (
+        <p>This doesn't change which soil the pot has. New soil, in its details, does both and suggests a mix.</p>
+      )}
       {('pot' in of || itsPot) && (
         <p className="text-muted">
           {'pot' in of

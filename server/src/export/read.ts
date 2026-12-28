@@ -15,6 +15,8 @@ export function readEverything(database: Database) {
         Home: await tx.home.findMany(),
         Location: await tx.location.findMany({ orderBy: { createdAt: 'asc' } }),
         Container: await tx.container.findMany({ orderBy: { createdAt: 'asc' } }),
+        SoilRecipe: await tx.soilRecipe.findMany({ orderBy: { createdAt: 'asc' } }),
+        SoilRecipePart: await tx.soilRecipePart.findMany({ orderBy: [{ recipeId: 'asc' }, { position: 'asc' }] }),
         MossPole: await tx.mossPole.findMany(),
         PoleSchedule: await tx.poleSchedule.findMany(),
         Plant: await tx.plant.findMany({ orderBy: { createdAt: 'asc' } }),

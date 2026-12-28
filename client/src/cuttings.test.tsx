@@ -49,6 +49,7 @@ const newPot: ContainerDetail = {
   hasDrainage: null,
   soil: null,
   soilMix: null,
+  recipe: null,
   light: null,
   pole: null,
   location: kitchen,
@@ -105,6 +106,7 @@ beforeEach(() => {
         '/api/plants': plants,
         '/api/plants/past': past,
         '/api/season': null,
+        '/api/soil-recipes': [],
       }
       return Response.json(path in all ? all[path] : detail(path.split('/')[3] ?? ''))
     }),

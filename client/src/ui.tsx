@@ -86,6 +86,27 @@ export function Button({
   )
 }
 
+/** Round filters that narrow a list. They scroll sideways when there are too many to fit. */
+export const Chips = ({ label, children }: { label: string; children: ReactNode }) => (
+  <ul aria-label={label} className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1">
+    {children}
+  </ul>
+)
+export const Chip = (props: { pressed: boolean; onClick: () => void; children: ReactNode }) => (
+  <li className="shrink-0">
+    <button
+      type="button"
+      aria-pressed={props.pressed}
+      className={`min-h-11 rounded-full px-4 text-[0.9375rem] font-semibold ${
+        props.pressed ? 'bg-action text-action-ink' : 'bg-card hover:bg-soft'
+      }`}
+      onClick={props.onClick}
+    >
+      {props.children}
+    </button>
+  </li>
+)
+
 /** Cloudflare Access answers this address itself, on every site it guards. */
 export const SignOut = ({ children }: { children: ReactNode }) => (
   <a href="/cdn-cgi/access/logout" className={`inline-flex min-h-11 items-center font-semibold ${looks.quiet}`}>

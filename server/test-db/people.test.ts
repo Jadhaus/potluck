@@ -1,4 +1,4 @@
-import type { ContainerDetail, Person } from '@potluck/shared'
+import type { ContainerDetail, Person, Plant } from '@potluck/shared'
 import request from 'supertest'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../src/app.js'
@@ -119,12 +119,70 @@ describe('who did it', () => {
   })
 })
 
+describe('whose plants they are', () => {
+  const to = { kind: 'WATER', locationId: null }
+  const add = async (nickname: string, ownerId?: string): Promise<Plant> =>
+    (await as(owner).post('/api/plants').send({ nickname, to, on: '2026-01-01', ownerId }).expect(201)).body
+  const owners = async () => {
+    const { body } = await as(owner).get('/api/plants').expect(200)
+    return Object.fromEntries((body as Plant[]).map((plant) => [plant.nickname, plant.owner?.name ?? null]))
+  }
+
+  it('starts shared, and can be given to someone and back', async () => {
+    const sam = await invite('Sam', 'sam@example.com')
+    const fern = await add('Fern')
+    expect(fern.owner).toBeNull()
+    expect((await add('Ivy', sam.id)).owner).toEqual({ id: sam.id, name: 'Sam' })
+    const edit = (ownerId: string | null) =>
+      as('sam@example.com').patch(`/api/plants/${fern.id}`).send({ ownerId })
+    await edit(sam.id).expect(200)
+    expect(await owners()).toEqual({ Fern: 'Sam', Ivy: 'Sam' })
+    await edit(null).expect(200)
+    expect(await owners()).toEqual({ Fern: null, Ivy: 'Sam' })
+    const res = await edit('nobody').expect(400)
+    expect(res.body.field).toBe('ownerId')
+  })
+
+  it("claims many at once, and never lets go of someone else's", async () => {
+    const sam = await invite('Sam', 'sam@example.com')
+    const fern = await add('Fern')
+    const ivy = await add('Ivy')
+    const basil = await add('Basil', sam.id)
+    const change = (add: string[], remove: string[]) =>
+      as(owner).patch('/api/me/plants').send({ add, remove }).expect(200)
+    await change([fern.id, ivy.id], [])
+    expect(await owners()).toEqual({ Fern: 'owner', Ivy: 'owner', Basil: 'Sam' })
+    await change([], [ivy.id, basil.id])
+    expect(await owners()).toEqual({ Fern: 'owner', Ivy: null, Basil: 'Sam' })
+  })
+
+  it('lets anyone log care for any plant', async () => {
+    const sam = await invite('Sam', 'sam@example.com')
+    const { body: me } = await as(owner).get('/api/me')
+    const fern = await add('Fern', me.id)
+    const body = { to: [{ kind: 'PLANT', plantId: fern.id }], kinds: ['WATER'], on: '2026-03-01' }
+    const res = await as('sam@example.com').post('/api/care').send(body).expect(201)
+    expect(res.body[0].by).toEqual({ id: sam.id, name: 'Sam' })
+  })
+
+  it("shares someone's plants while they're removed, and gives them back after", async () => {
+    const sam = await invite('Sam', 'sam@example.com')
+    const fern = await add('Fern', sam.id)
+    await as(owner).delete(`/api/people/${sam.id}`).expect(200)
+    expect(await owners()).toEqual({ Fern: null })
+    await as(owner).patch(`/api/plants/${fern.id}`).send({ ownerId: sam.id }).expect(400)
+    await invite('Sam', 'sam@example.com')
+    expect(await owners()).toEqual({ Fern: 'Sam' })
+  })
+})
+
 describe('without sign-in', () => {
   it('works as before, with nobody to name and no list to change', async () => {
     const open = request(createApp({ database }))
     expect((await open.get('/api/me').expect(200)).body).toBeNull()
     await open.get('/api/plants').expect(200)
     await open.get('/api/people').expect(409)
+    await open.patch('/api/me/plants').send({ add: [], remove: [] }).expect(409)
     await open.post('/api/people').send({ name: 'Sam', email: 'sam@example.com' }).expect(409)
   })
 })

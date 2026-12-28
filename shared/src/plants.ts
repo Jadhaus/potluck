@@ -83,6 +83,8 @@ export const plantPatch = z
     nickname: text(100).nullable(),
     species: text(200).nullable(),
     guide: guideKey.nullable(),
+    /** Null makes it shared. */
+    ownerId: id.nullable(),
   })
   .partial()
 export const moveInput = z.strictObject({ to: destination, on: day })
@@ -91,6 +93,7 @@ export const plantInput = z
     nickname: text(100).nullish(),
     species: text(200).nullish(),
     guide: guideKey.nullish(),
+    ownerId: id.nullish(),
     to: destination,
     on: day,
   })
@@ -274,6 +277,8 @@ export const plantSchema = plantSummary.extend({
   /** For a plant with no pot: its own, or its last pot's. In a pot, see the container's. */
   lastWatering: careEntrySchema.nullable(),
   guide: guideKey.nullable(),
+  /** Whose it is, or null when it's shared. */
+  owner: z.object({ id, name: z.string() }).nullable(),
   schedule: scheduleSchema,
   follows: followsSchema,
   /**

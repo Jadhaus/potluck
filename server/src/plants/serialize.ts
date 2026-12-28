@@ -53,6 +53,7 @@ const care = {
 export const plantInclude = {
   placements: { orderBy: newestFirst, include: placementInclude },
   schedules: true,
+  owner: true,
 } satisfies Prisma.PlantInclude
 
 export const containerInclude = {
@@ -196,6 +197,8 @@ export function toPlant(row: PlantRow, care: CareRow[], next: Next, season: Seas
       : lastWatering(care.filter(({ kind }) => isWatering.kind.in.some((one) => one === kind))),
     // One this version doesn't know is the same as none.
     guide: isGuideKey(row.guide) ? row.guide : null,
+    // Nobody would see the plant's jobs as theirs once its owner is gone.
+    owner: row.owner && !row.owner.removedAt ? { id: row.owner.id, name: row.owner.name } : null,
     ...toSchedule(row, current?.container, season),
     next: next ?? null,
   }

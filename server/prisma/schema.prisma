@@ -112,6 +112,9 @@ model Plant {
   species    String?
   /// Its entry in the care guide (shared/src/guide.ts), as chosen by a person.
   guide      String?
+  /// Whose it is. Null when it's shared.
+  owner      Person?       @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  ownerId    String?
   createdAt  DateTime      @default(now())
   updatedAt  DateTime      @updatedAt
   placements Placement[]
@@ -238,10 +241,12 @@ model Person {
   name      String
   /// How the sign-in service knows them. Always lower case.
   email     String      @unique
-  /// Set when they're no longer let in. They're kept, so past care keeps its name.
+  /// Set when they're no longer let in. They're kept, so past care keeps its name. Their plants
+  /// count as shared until they're back.
   removedAt DateTime?
   createdAt DateTime    @default(now())
   care      CareEntry[]
+  plants    Plant[]
 }
 
 enum CareKind {

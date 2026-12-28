@@ -75,7 +75,7 @@ describe('telling pots and plants apart', () => {
     species: 'Epipremnum aureum',
     placement: stay(container),
     lastWatering: null,
-    guide: null,
+    guide: null, owner: null,
     schedule: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
     follows: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
     fit: null,

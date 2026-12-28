@@ -1,7 +1,8 @@
 import type { Person } from '@potluck/shared'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { api, signIn } from './api'
+import { HouseholdContext } from './owners'
 import { People } from './People'
 import { Sprout } from './pictures'
 import { Button, SignOut } from './ui'
@@ -11,6 +12,7 @@ const retryDelayMs = 2000
 /** Who is signed in, above the app. Shows nothing on a Potluck with no sign-in. */
 export function Account({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Person | null>(null)
+  const [people, setPeople] = useState<Person[]>([])
   const [ended, setEnded] = useState(false)
   const [refused, setRefused] = useState<string>()
   const [open, setOpen] = useState(false)
@@ -36,7 +38,12 @@ export function Account({ children }: { children: ReactNode }) {
     // The page can open before the server is ready, so keep trying.
     const attempt = (): Promise<unknown> =>
       api.me().then(
-        (person) => !stopped && setMe(person),
+        async (person) => {
+          const others = person ? await api.people().catch(() => []) : []
+          if (stopped) return
+          setMe(person)
+          setPeople(others)
+        },
         () => {
           if (!stopped) retry = setTimeout(attempt, retryDelayMs)
         },
@@ -47,6 +54,13 @@ export function Account({ children }: { children: ReactNode }) {
       signIn.removeEventListener('ended', onEnded)
       signIn.removeEventListener('refused', onRefused)
     }
+  }, [])
+
+  const household = useMemo(() => ({ me, people }), [me, people])
+  const loadPeople = useCallback(async () => {
+    const now = await api.people()
+    setPeople(now)
+    return now
   }, [])
 
   function close() {
@@ -101,8 +115,8 @@ export function Account({ children }: { children: ReactNode }) {
           </div>
         )}
       </header>
-      {children}
-      {me && open && <People me={me} onRenamed={setMe} onClose={close} />}
+      <HouseholdContext value={household}>{children}</HouseholdContext>
+      {me && open && <People me={me} load={loadPeople} onRenamed={setMe} onClose={close} />}
     </>
   )
 }

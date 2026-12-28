@@ -34,7 +34,7 @@ import {
 } from './answers.js'
 
 const instructions = `Potluck keeps track of the plants in one shared home.
-- Water, fertilizer and soil are logged on a pot, and count for every plant in it. Pruning, cleaning leaves and misting are logged on one plant. A plant with no pot gets everything on itself.
+- Water, fertilizer and soil are logged on a pot, and count for every plant in it. Pruning, cleaning leaves and misting are logged on one plant. WET_POLE, TIE_IN and EXTEND_POLE are for a pot's moss pole, and watering the pot doesn't count as wetting it. A plant with no pot gets everything on itself.
 - Say when something is ready or was last done. Never call it late or overdue.
 - A date is a day to check, not an order. When there's a "checkFirst", pass it on.
 - Give reasons only from what a tool returned. If something is unknown, say so.
@@ -81,7 +81,7 @@ export function claudeTools(database: Database, person: Person, log: Pick<Logger
     {
       title: "See what's due",
       description:
-        'What needs water or fertilizer today or soon, by room, and why. Also lists what has no date.',
+        'What needs water, fertilizer or moss pole care today or soon, by room, and why. Also lists what has no date.',
       inputSchema: z.strictObject({
         withinDays: z.number().int().min(0).max(60).default(0).describe('0 is only what is ready today.'),
         room,
@@ -106,13 +106,13 @@ export function claudeTools(database: Database, person: Person, log: Pick<Logger
           due: jobs
             .flatMap(({ place, job, due }) => {
               if (due.on === null || askOn(due) > last) return []
-              const why = explain(due, job, place.plants)
+              const why = explain(due, job, place)
               return [{ job, ready: askOn(due) <= day, ...about(place), ...why }]
             })
             .sort((a, b) => String(a.day).localeCompare(String(b.day))),
           noDate: jobs.flatMap(({ place, job, due }) =>
             due.on === null && due.why !== 'NOT_WANTED'
-              ? [{ job, name: place.name, room: place.room?.name, why: explain(due, job, place.plants).why }]
+              ? [{ job, name: place.name, room: place.room?.name, why: explain(due, job, place).why }]
               : [],
           ),
         }
@@ -166,7 +166,7 @@ export function claudeTools(database: Database, person: Person, log: Pick<Logger
           room: place?.room?.name,
           livesIn: plant.placement?.kind,
           sharesPotWith: place?.plants.filter(({ id }) => id !== plantId).map(toPlantAnswer),
-          next: place && jobsOf(place).map(({ job, due }) => ({ job, ...explain(due, job, place.plants) })),
+          next: place && jobsOf(place).map(({ job, due }) => ({ job, ...explain(due, job, place) })),
           care: plant.care.slice(0, careShown).map(toCareAnswer),
           careEntries: plant.care.length,
           livedIn: plant.history.map(({ kind, container, location, startedOn, endedOn, withClaude }) => ({
@@ -198,7 +198,7 @@ export function claudeTools(database: Database, person: Person, log: Pick<Logger
           ...toPot(pot),
           room: pot.location?.name,
           plants: place?.plants.map(toPlantAnswer),
-          next: place && jobsOf(place).map(({ job, due }) => ({ job, ...explain(due, job, place.plants) })),
+          next: place && jobsOf(place).map(({ job, due }) => ({ job, ...explain(due, job, place) })),
           care: pot.care.slice(0, careShown).map(toCareAnswer),
           careEntries: pot.care.length,
         }
@@ -333,7 +333,7 @@ export function claudeTools(database: Database, person: Person, log: Pick<Logger
     'update_pot',
     {
       title: 'Update a pot',
-      description: `Changes what is known about a pot, or which room it is in. Leave out anything that stays the same. A new room clears its light, unless you send the new light too. ${sizes}`,
+      description: `Changes what is known about a pot, or which room it is in. Leave out anything that stays the same. A new room clears its light, unless you send the new light too. Send a moss pole whole, with what is already known about it, or null if it was taken out. ${sizes}`,
       inputSchema: z.strictObject({ potId: id, ...containerPatch.shape }),
       annotations: edits,
     },
@@ -347,10 +347,10 @@ export function claudeTools(database: Database, person: Person, log: Pick<Logger
 }
 
 function toPot(pot: NonNullable<Place['pot']>) {
-  const { id, name, type, material, diameterMm, heightMm, hasDrainage, soilMix, soil, light, hasMossPole, location } = pot
+  const { id, name, type, material, diameterMm, heightMm, hasDrainage, soilMix, soil, light, pole, location } = pot
   return {
     potId: id,
-    ...{ name, type, material, diameterMm, heightMm, hasDrainage, soilMix, soil, light, hasMossPole },
+    ...{ name, type, material, diameterMm, heightMm, hasDrainage, soilMix, soil, light, pole },
     locationId: location?.id ?? null,
   }
 }

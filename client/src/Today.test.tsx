@@ -48,7 +48,7 @@ let already: { to: string; entry: CareEntry }[] | undefined
 /** A pot with one plant of its own. */
 function add(name: string, water: Due, fertilizer: Due = none, location: Container['location'] = kitchen) {
   const plant = { id: `${name}-plant`, nickname: `${name} ivy`, species: null }
-  const next = { water, fertilizer }
+  const next = { water, fertilizer, pole: null }
   const pot = { ...summary, id: name, name, location }
   containers.push({
     ...pot,
@@ -57,7 +57,7 @@ function add(name: string, water: Due, fertilizer: Due = none, location: Contain
     soil: null,
     soilMix: null,
     light: null,
-    hasMossPole: false,
+    pole: null,
     plants: [plant],
     lastWatering: null,
     next,
@@ -155,7 +155,7 @@ describe('Today', () => {
     add('Red', due(0))
     render(<App />)
     const tick = await screen.findByRole('button', { name: 'Blue watered' })
-    change('Blue', { lastWatering: watered(today()), next: { water: due(7), fertilizer: none } })
+    change('Blue', { lastWatering: watered(today()), next: { water: due(7), fertilizer: none, pole: null } })
     fireEvent.click(tick)
     fireEvent.click(tick) // A double tap.
     expect(tick).toHaveAttribute('aria-pressed', 'true')
@@ -173,7 +173,7 @@ describe('Today', () => {
     expect(screen.getByText('1 to do')).toBeInTheDocument()
     expect(screen.queryByText(/Done today/)).not.toBeInTheDocument()
 
-    change('Blue', { lastWatering: null, next: { water: due(-1), fertilizer: none } })
+    change('Blue', { lastWatering: null, next: { water: due(-1), fertilizer: none, pole: null } })
     fireEvent.click(tick)
     await said('Blue: undone.')
     expect(requests[1]).toMatchObject({ method: 'DELETE', path: '/api/care/entry' })
@@ -198,7 +198,7 @@ describe('Today', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Not saved. Try later.')
     refuse = undefined
     const postponed = { id: 'wait', on: today(), until: inDays(3) }
-    change('Blue', { next: { water: due(-2, { postponed }), fertilizer: none } })
+    change('Blue', { next: { water: due(-2, { postponed }), fertilizer: none, pole: null } })
     click('In 3 days')
     await said('Blue is back on')
     expect(requests[1]).toEqual({
@@ -210,7 +210,7 @@ describe('Today', () => {
     expect(screen.queryByRole('button', { name: 'Blue watered' })).not.toBeInTheDocument()
     expect(screen.getByText(/Water in about 3 days, put off/)).toBeInTheDocument()
 
-    change('Blue', { next: { water: due(-2), fertilizer: none } })
+    change('Blue', { next: { water: due(-2), fertilizer: none, pole: null } })
     click('Bring back Blue, water')
     expect(await screen.findByRole('button', { name: 'Blue watered' })).toBeInTheDocument()
     expect(requests[2]).toMatchObject({ method: 'DELETE', path: '/api/postponements/wait' })

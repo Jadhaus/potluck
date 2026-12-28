@@ -24,6 +24,7 @@ import {
   type PersonInput,
   type PlantInput,
   type PlantPatch,
+  type PoleSchedulePatch,
   type PostponeInput,
   type ReminderInput,
   type SchedulePatch,
@@ -137,6 +138,8 @@ export const api = {
     call(plantDetailSchema, `/plants/${id}`, input, 'PATCH'),
   setSchedule: (id: string, input: SchedulePatch) =>
     call(plantDetailSchema, `/plants/${id}/schedule`, input, 'PATCH'),
+  setPoleSchedule: (potId: string, input: PoleSchedulePatch) =>
+    call(containerDetailSchema, `/containers/${potId}/pole-schedule`, input, 'PATCH'),
   /** How Potluck knows when it's winter. */
   setSeason: (input: Season) => call(seasonSchema, '/season', input, 'PUT'),
   correctStay: (id: string, stayId: string, input: MoveInput) =>

@@ -8,6 +8,7 @@ import {
   moveInput,
   plantInput,
   plantPatch,
+  poleSchedulePatch,
   postponeInput,
   schedulePatch,
   seasonSchema,
@@ -21,7 +22,7 @@ import { personOf } from '../people/signIn.js'
 import { addContainer, editContainer, editPlant } from './changes.js'
 import { correctCare, logCare, removeCare, wateredOn } from './care.js'
 import { bringBack, postpone } from './postpone.js'
-import { readSeason, setSchedule, setSeason } from './schedule.js'
+import { readSeason, setPoleSchedule, setSchedule, setSeason } from './schedule.js'
 import { addPlant, correctStay, movePlant, removeContainer, removePlant, removeStay } from './moves.js'
 import { toCareEntry, toLocation } from './serialize.js'
 import { containerDetail, listContainers, listPlants, plantDetail } from './views.js'
@@ -59,6 +60,12 @@ export function plantRoutes(database: Database, files: PhotoFiles) {
 
   router.patch('/containers/:id', async (req, res) => {
     res.json(await editContainer(database, req.params.id, containerPatch.parse(req.body)))
+  })
+
+  router.patch('/containers/:id/pole-schedule', async (req, res) => {
+    const { id } = req.params
+    await setPoleSchedule(database, id, poleSchedulePatch.parse(req.body))
+    res.json(await containerDetail(database, id))
   })
 
   router.delete('/containers/:id', async (req, res) => {

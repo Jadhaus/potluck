@@ -7,10 +7,10 @@ import { fromDay } from './serialize.js'
 
 const dayMs = 24 * 60 * 60 * 1000
 
-export function checkNotFuture(day: string) {
+export function checkNotFuture(day: string, field = 'on') {
   // The person can be a day ahead of UTC, so allow one day.
   if (fromDay(day).getTime() > Date.now() + dayMs) {
-    throw new RequestError(400, "The date can't be in the future.", 'on')
+    throw new RequestError(400, "The date can't be in the future.", field)
   }
 }
 

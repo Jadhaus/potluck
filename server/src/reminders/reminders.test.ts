@@ -18,6 +18,8 @@ describe('summaryWords', () => {
     [needy('Fern'), 'Water Fern', 'Kitchen'],
     [needy('Fern', null, ['WATER', 'FERTILIZE']), 'Water and fertilize Fern', ''],
     [needy('Pothos', 'Hall', ['CHANGE_WATER']), 'Change the water for Pothos', 'Hall'],
+    [needy('Monty', 'Hall', ['TIE_IN']), 'Tie in new growth for Monty', 'Hall'],
+    [needy('Monty', 'Hall', ['WATER', 'WET_POLE', 'TIE_IN']), 'Water Monty, wet the pole and tie in new growth', 'Hall'],
   ])('names the job when there is one plant', (one, title, body) => {
     expect(summaryWords([one])).toEqual({ title, body })
   })
@@ -28,6 +30,12 @@ describe('summaryWords', () => {
       title: '4 to water, 1 to fertilize',
       body: 'Stray\nKitchen: Fern, Basil\nStudy: Ivy',
     })
+  })
+
+  it('counts moss poles apart from watering', () => {
+    const all = [needy('Ivy', 'Study', ['WATER', 'WET_POLE', 'TIE_IN']), needy('Fern'), needy('Monty', 'Study', ['WET_POLE'])]
+    expect(summaryWords(all)?.title).toBe('2 to water, 2 poles to care for')
+    expect(summaryWords(all.slice(0, 2))?.title).toBe('2 to water, 1 pole to care for')
   })
 
   it('counts by room when there are too many to name', () => {

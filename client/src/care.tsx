@@ -1,5 +1,6 @@
 import {
   plantCare,
+  poleJobs,
   potCare,
   type CareEntry,
   type CareInput,
@@ -33,7 +34,7 @@ export function nameOf(of: Subject, everything: Everything): string {
 
 /** A plant with no pot gets everything on itself. In water, there's no soil to care for. */
 function kindsFor(of: Subject): CareKind[] {
-  if ('pot' in of) return [...potCare, 'CUSTOM']
+  if ('pot' in of) return [...potCare, ...(of.pot.pole ? poleJobs : []), 'CUSTOM']
   if (of.plant.placement?.container) return [...plantCare, 'CUSTOM']
   if (of.plant.placement?.kind === 'GROUND') return [...potCare, ...plantCare, 'CUSTOM']
   return ['WATER', 'FERTILIZE', 'ROTATE', ...plantCare, 'CUSTOM']
@@ -73,6 +74,8 @@ export function LogCare(props: FormProps & { of: Subject; onLogPot?: () => void 
   const [kinds, setKinds] = useState<CareKind[]>([])
   const name = nameOf(of, everything)
   const me = useMe()
+  const itsPot =
+    'plant' in of && everything.containers.find(({ id }) => id === of.plant.placement?.container?.id)
   const seen = useRef<string[]>([])
 
   async function save(data: FormData) {
@@ -123,7 +126,10 @@ export function LogCare(props: FormProps & { of: Subject; onLogPot?: () => void 
       {kinds.includes('CUSTOM') && <CustomField label="What else did you do?" />}
       {onLogPot && (
         <div>
-          <p className="text-muted">Water, fertilizer and soil are logged on its pot.</p>
+          <p className="text-muted">
+            Water, fertilizer{itsPot && itsPot.pole ? ', soil and the moss pole' : ' and soil'} are
+            logged on its pot.
+          </p>
           <Button look="quiet" onClick={onLogPot}>
             Log care for its pot
           </Button>

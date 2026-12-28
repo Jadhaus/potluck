@@ -1,4 +1,4 @@
-import { askOn, type Due, type ScheduleKind } from '@potluck/shared'
+import { askOn, poleJobs, type Due, type JobKind, type PoleJob } from '@potluck/shared'
 import type { Database } from '../lib/database.js'
 import { nextCare } from '../plants/next.js'
 import type { Message } from './push.js'
@@ -8,7 +8,7 @@ export interface Needy {
   name: string
   /** Null when it isn't set. */
   room: string | null
-  jobs: ScheduleKind[]
+  jobs: JobKind[]
 }
 
 const mostNames = 4
@@ -16,7 +16,11 @@ const verbs = {
   WATER: 'water',
   FERTILIZE: 'fertilize',
   CHANGE_WATER: 'change the water for',
-} satisfies Record<ScheduleKind, string>
+  WET_POLE: 'wet the pole',
+  TIE_IN: 'tie in new growth',
+  EXTEND_POLE: 'extend the pole',
+} satisfies Record<JobKind, string>
+const isPoleJob = (job: JobKind): job is PoleJob => poleJobs.some((one) => one === job)
 
 function groupBy<T, K>(items: T[], keyOf: (item: T) => K): Map<K, T[]> {
   const groups = new Map<K, T[]>()
@@ -24,6 +28,8 @@ function groupBy<T, K>(items: T[], keyOf: (item: T) => K): Map<K, T[]> {
   return groups
 }
 
+const list = (words: string[]) =>
+  words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : (words[0] ?? '')
 const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1)
 
 /** One notification for everything, however much there is. Null when nothing needs care. */
@@ -31,13 +37,20 @@ export function summaryWords(all: Needy[]): Message | null {
   const [first] = all
   if (!first) return null
   if (all.length === 1) {
-    const jobs = first.jobs.map((job) => verbs[job]).join(' and ')
-    return { title: `${capital(jobs)} ${first.name}`, body: first.room ?? '' }
+    const care = list(first.jobs.filter((job) => !isPoleJob(job)).map((job) => verbs[job]))
+    const pole = list(first.jobs.filter(isPoleJob).map((job) => verbs[job]))
+    const title = care ? [`${care} ${first.name}`, pole].filter(Boolean).join(', ') : `${pole} for ${first.name}`
+    return { title: capital(title), body: first.room ?? '' }
   }
 
   const fertilize = all.filter(({ jobs }) => jobs.includes('FERTILIZE')).length
-  const water = all.filter(({ jobs }) => jobs.some((job) => job !== 'FERTILIZE')).length
-  const title = [water && `${water} to water`, fertilize && `${fertilize} to fertilize`]
+  const water = all.filter(({ jobs }) => jobs.some((job) => job !== 'FERTILIZE' && !isPoleJob(job))).length
+  const poles = all.filter(({ jobs }) => jobs.some(isPoleJob)).length
+  const title = [
+    water && `${water} to water`,
+    fertilize && `${fertilize} to fertilize`,
+    poles && `${poles} ${poles === 1 ? 'pole' : 'poles'} to care for`,
+  ]
     .filter(Boolean)
     .join(', ')
 
@@ -86,9 +99,10 @@ export async function needsCare(database: Database, personId: string, day: strin
     const due = next.get(at)
     if (!theirs || !due) return []
     const { container, location, kind } = together[0]!.stay
-    const jobs: ScheduleKind[] = []
+    const jobs: JobKind[] = []
     if (isDue(due.water, day)) jobs.push(kind === 'WATER' ? 'CHANGE_WATER' : 'WATER')
     if (isDue(due.fertilizer, day)) jobs.push('FERTILIZE')
+    jobs.push(...poleJobs.filter((job) => isDue(due.pole?.[job] ?? null, day)))
     if (jobs.length === 0) return []
 
     const [one, two] = together.map(({ plant }) => plant.nickname ?? plant.species ?? 'Plant')

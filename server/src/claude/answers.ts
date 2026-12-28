@@ -2,13 +2,16 @@ import {
   askOn,
   fitRules,
   guide,
+  poleGuide,
+  poleJobs,
   type Already,
   type CareEntry,
   type Container,
   type Due,
+  type JobKind,
   type Plant,
   type PlantSummary,
-  type ScheduleKind,
+  type PoleJob,
 } from '@potluck/shared'
 
 /** Today where the server is, which TZ sets. */
@@ -50,12 +53,17 @@ export function listPlaces(containers: Container[], plants: Plant[]): Place[] {
 }
 
 /** Each job a place has, with its date or why there's none. */
-export function jobsOf({ next }: Place): { job: ScheduleKind; due: Due }[] {
+export function jobsOf({ next }: Place): { job: JobKind; due: Due }[] {
   if (!next) return []
-  const { water, fertilizer } = next
+  const { water, fertilizer, pole } = next
   return [
     { job: fertilizer ? 'WATER' : 'CHANGE_WATER', due: water },
     ...(fertilizer ? [{ job: 'FERTILIZE' as const, due: fertilizer }] : []),
+    // A pole that doesn't hold water has no number for wetting it, because it doesn't need it.
+    ...(pole ? poleJobs : []).flatMap((job) => {
+      const due = pole?.[job]
+      return due && !(due.on === null && due.why === 'NO_NUMBER') ? [{ job, due }] : []
+    }),
   ]
 }
 
@@ -68,12 +76,15 @@ const noDateWords = {
   NOT_WANTED: 'Someone chose to have no dates for this',
 }
 
+const isPoleJob = (job: JobKind): job is PoleJob => poleJobs.some((one) => one === job)
+
 /** Everything a date was worked out from, so Claude can say why without guessing. */
-export function explain(due: Due, job: ScheduleKind, plants: Plant[]) {
+export function explain(due: Due, job: JobKind, { plants, pot }: Place) {
   if (due.on === null) return { day: null, why: noDateWords[due.why] }
   const plant = plants.find(({ id }) => id === due.plantId)
   const entry = plant?.guide ? guide[plant.guide] : undefined
-  const byGuide = plant?.follows[job] === 'GUIDE'
+  const byGuide = !isPoleJob(job) && plant?.follows[job] === 'GUIDE'
+  const byPotluck = isPoleJob(job) && !pot?.pole?.own.includes(job)
   return {
     day: askOn(due),
     countedFrom: due.last,
@@ -82,7 +93,11 @@ export function explain(due: Due, job: ScheduleKind, plants: Plant[]) {
     pausesInWinter: due.numbers.pausesInWinter,
     seasonUsed: due.season,
     pausedNow: due.paused,
-    numbersFrom: byGuide ? `Potluck's care guide for ${entry?.name}` : 'Set by someone here',
+    numbersFrom: byGuide
+      ? `Potluck's care guide for ${entry?.name}`
+      : byPotluck
+        ? `Potluck's estimate. ${poleGuide[job].note}`
+        : 'Set by someone here',
     // In a shared pot, the plant that needs it first sets the date.
     forPlant: plants.length > 1 && plant ? nameOf(plant) : undefined,
     plantsNotCounted: due.uncounted.length

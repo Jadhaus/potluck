@@ -1,8 +1,9 @@
-import type { ContainerInput, ContainerPatch, PlantPatch } from '@potluck/shared'
+import { poleJobs, type ContainerInput, type ContainerPatch, type PlantPatch } from '@potluck/shared'
 import type { Database } from '../lib/database.js'
 import { RequestError } from '../lib/errors.js'
 import { shortId } from '../lib/shortId.js'
-import { checkLocation, checkOwner } from './moves.js'
+import { checkLocation, checkNotFuture, checkOwner } from './moves.js'
+import { fromDay } from './serialize.js'
 import { containerDetail, plantDetail } from './views.js'
 
 /** A pot's light is one thing to the app and three columns in the database. */
@@ -12,19 +13,44 @@ function toColumns<T extends { light?: ContainerInput['light'] }>({ light, ...re
   return { ...rest, window, windowDistance: distance, growLightHours }
 }
 
-export async function addContainer(database: Database, input: ContainerInput) {
+/** A pot's moss pole, as its own row. Its schedule stays, unless the pole is gone. */
+function poleRow(pole: NonNullable<ContainerInput['pole']>) {
+  if (pole.addedOn) checkNotFuture(pole.addedOn, 'addedOn')
+  return { ...pole, addedOn: pole.addedOn && fromDay(pole.addedOn) }
+}
+
+export async function addContainer(database: Database, { pole, ...input }: ContainerInput) {
   await checkLocation(database, input.locationId)
-  const { id } = await database.container.create({ data: { id: shortId(), ...toColumns(input) } })
+  const { id } = await database.container.create({
+    data: {
+      id: shortId(),
+      ...toColumns(input),
+      ...(pole && { pole: { create: poleRow(pole) } }),
+    },
+  })
   return containerDetail(database, id)
 }
 
-export async function editContainer(database: Database, id: string, patch: ContainerPatch) {
+export async function editContainer(database: Database, id: string, { pole, ...patch }: ContainerPatch) {
   const before = await containerDetail(database, id)
   await checkLocation(database, patch.locationId)
   const moved = patch.locationId !== undefined && patch.locationId !== (before.location?.id ?? null)
   // The light was the old spot's, so it can't come along unless someone says so.
   const data = toColumns(moved ? { light: null, ...patch } : patch)
-  await database.container.update({ where: { id }, data })
+  const row = pole && poleRow(pole)
+  await database.$transaction([
+    database.container.update({
+      where: { id },
+      data: { ...data, ...(row && { pole: { upsert: { create: row, update: row } } }) },
+    }),
+    ...(pole === null
+      ? [
+          database.mossPole.deleteMany({ where: { containerId: id } }),
+          // A new pole must not start out put off.
+          database.postponement.deleteMany({ where: { containerId: id, kind: { in: [...poleJobs] } } }),
+        ]
+      : []),
+  ])
   return containerDetail(database, id)
 }
 

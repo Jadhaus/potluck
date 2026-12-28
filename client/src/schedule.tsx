@@ -1,10 +1,14 @@
 import {
   askOn,
   guide,
+  poleJobs,
   type CareEntry,
   type Due,
+  type JobKind,
   type NextCare,
   type Plant,
+  type Pole,
+  type PoleJob,
   type ScheduleKind,
   type ScheduleNumbers,
   type Season,
@@ -58,7 +62,10 @@ const verbs = {
   WATER: 'Water',
   FERTILIZE: 'Fertilize',
   CHANGE_WATER: 'Change the water',
-} satisfies Record<ScheduleKind, string>
+  WET_POLE: 'Wet the pole',
+  TIE_IN: 'Tie in',
+  EXTEND_POLE: 'Extend the pole',
+} satisfies Record<JobKind, string>
 
 function numberWords(kind: ScheduleKind, numbers: ScheduleNumbers): string {
   const winter = numbers.pausesInWinter
@@ -91,12 +98,12 @@ function reason(due: Extract<Due, { on: string }>, whose: string): string {
 }
 
 /** Whose date it is in a shared pot, and which plants it couldn't take into account. */
-function whose(due: Extract<Due, { on: string }>, job: ScheduleKind, together: Plant[]): string {
-  if (together.length < 2) return ''
+function whose(due: Extract<Due, { on: string }>, job: JobKind, together: Plant[]): string {
+  if (together.length < 2 || due.plantId === null) return ''
   const name = (id: string) => plantName(together.find((plant) => plant.id === id) ?? together[0]!)
   if (due.uncounted.length === 0) {
     // Someone may have wanted no date for the others, so there's nothing to be first of.
-    const compared = together.some((plant) => plant.id !== due.plantId && plant.schedule[job])
+    const compared = together.some((plant) => plant.id !== due.plantId && plant.schedule[job as ScheduleKind])
     return ` This is for ${name(due.plantId)}${compared ? ', which needs it first' : ''}.`
   }
   const others = new Intl.ListFormat('en').format(due.uncounted.map(name))
@@ -114,15 +121,26 @@ function putOff({ postponed }: Extract<Due, { on: string }>): string {
 const plantOf = (due: Due, plants: Plant[]) =>
   due.on === null ? undefined : plants.find(({ id }) => id === due.plantId)
 
+const asPoleJob = (job: JobKind) => poleJobs.find((one) => one === job)
+
+const poleMore = {
+  WET_POLE: ' if it feels dry',
+  TIE_IN: ' new growth',
+  EXTEND_POLE: " if the plant's at the top",
+} satisfies Record<PoleJob, string>
+export const poleTask = (job: PoleJob) => ({ verb: verbs[job], more: poleMore[job] })
+
 /** What to check or use on the day, from the care guide. */
-function onTheDay(due: Extract<Due, { on: string }>, job: ScheduleKind, plant: Plant | undefined) {
+function onTheDay(due: Extract<Due, { on: string }>, job: JobKind, plant: Plant | undefined) {
   const dry = job === 'WATER' && dryEnough(plant, due.winterNow)
   const amount = job === 'FERTILIZE' && strength(plant)
   return dry ? ` if ${dry}` : amount ? `, at ${amount} strength` : ''
 }
 
 /** The instruction in as few words as it takes, such as "Water" and " if dry on top". */
-export function taskWords(due: Extract<Due, { on: string }>, job: ScheduleKind, plants: Plant[]) {
+export function taskWords(due: Extract<Due, { on: string }>, job: JobKind, plants: Plant[]) {
+  const poleJob = asPoleJob(job)
+  if (poleJob) return poleTask(poleJob)
   const more = onTheDay(due, job, plantOf(due, plants))
   return {
     verb: verbs[job],
@@ -130,9 +148,22 @@ export function taskWords(due: Extract<Due, { on: string }>, job: ScheduleKind, 
   }
 }
 
+/** Whose number a pole's job used. Undefined for any other job. */
+function poleOrigin(job: JobKind, pole: Pole | null | undefined): string | undefined {
+  const poleJob = asPoleJob(job)
+  if (!poleJob) return undefined
+  return pole?.own.includes(poleJob) ? '' : "Potluck's estimate for moss poles"
+}
+
 /** Why it's that day, whose number it is, and whether someone put it off. */
-export const whyThen = (due: Extract<Due, { on: string }>, job: ScheduleKind, together: Plant[]) =>
-  `${reason(due, origin(due, job, plantOf(due, together)))}${fitReason(due, plantOf(due, together))}${putOff(due)}${whose(due, job, together)}`
+export const whyThen = (
+  due: Extract<Due, { on: string }>,
+  job: JobKind,
+  together: Plant[],
+  /** The pot's, for its jobs. */
+  pole?: Pole | null,
+) =>
+  `${reason(due, poleOrigin(job, pole) ?? origin(due, job, plantOf(due, together)))}${fitReason(due, plantOf(due, together))}${putOff(due)}${whose(due, job, together)}`
 
 const missing = {
   OUTDOORS: '',
@@ -180,6 +211,9 @@ const jobsOf = ({ water, fertilizer }: NextCare): { job: ScheduleKind; due: Due 
   { job: fertilizer ? 'WATER' : 'CHANGE_WATER', due: water },
   ...(fertilizer ? [{ job: 'FERTILIZE' as const, due: fertilizer }] : []),
 ]
+/** A moss pole's jobs. None without one, or outdoors. */
+export const poleJobsOf = ({ pole }: NextCare) =>
+  pole ? poleJobs.map((job) => ({ job, due: pole[job] })) : []
 const isOutdoors = ({ water }: NextCare) => water.on === null && water.why === 'OUTDOORS'
 
 /** What's next for a pot or a plant, and anything that needs an answer or care. */
@@ -230,8 +264,10 @@ export function NextUp(props: {
 }
 
 /** The reason behind each date. Nothing if there are none. */
-export function WhyDates({ next, together }: { next: NextCare; together: Plant[] }) {
-  const dated = jobsOf(next).flatMap(({ job, due }) => (due.on === null ? [] : [{ job, due }]))
+export function WhyDates(props: { next: NextCare; together: Plant[]; pole: Pole | null }) {
+  const { next, together, pole } = props
+  const jobs: { job: JobKind; due: Due }[] = [...jobsOf(next), ...poleJobsOf(next)]
+  const dated = jobs.flatMap(({ job, due }) => (due.on === null ? [] : [{ job, due }]))
   if (dated.length === 0) return null
   return (
     <Fold as="h3" title="Why these dates">
@@ -241,7 +277,7 @@ export function WhyDates({ next, together }: { next: NextCare; together: Plant[]
             <span className="block font-semibold">
               {careStatus(due, job, onTheDay(due, job, plantOf(due, together)))}
             </span>
-            <span className="block text-muted">{whyThen(due, job, together)}</span>
+            <span className="block text-muted">{whyThen(due, job, together, pole)}</span>
           </p>
         ))}
       </div>
@@ -320,7 +356,7 @@ export function Schedules(props: {
   )
 }
 
-const DaysField = (props: { label: string; name: string; start?: number | null; required?: boolean }) => (
+export const DaysField = (props: { label: string; name: string; start?: number | null; required?: boolean }) => (
   <TextField
     label={props.label}
     name={props.name}
@@ -333,7 +369,7 @@ const DaysField = (props: { label: string; name: string; start?: number | null; 
     defaultValue={props.start ?? ''}
   />
 )
-const readDays = (data: FormData, name: string) => {
+export const readDays = (data: FormData, name: string) => {
   const days = read(data, name)
   return days === null ? null : Number(days)
 }

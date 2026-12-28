@@ -42,6 +42,10 @@ colors:
   tag-fertilize-ink: "#1f4d28"
   tag-fertilize-dark: "#1b3522"
   tag-fertilize-ink-dark: "#a5d6ae"
+  tag-pole: "#e6dcf6"
+  tag-pole-ink: "#4b2f7f"
+  tag-pole-dark: "#2e2645"
+  tag-pole-ink-dark: "#cbb9ee"
   tag-check: "#fadfbd"
   tag-check-ink: "#6b3900"
   tag-check-dark: "#3b2c18"
@@ -116,6 +120,10 @@ components:
     backgroundColor: "{colors.tag-fertilize}"
     textColor: "{colors.tag-fertilize-ink}"
     height: "24px"
+  tag-pole:
+    backgroundColor: "{colors.tag-pole}"
+    textColor: "{colors.tag-pole-ink}"
+    height: "24px"
   tag-check:
     backgroundColor: "{colors.tag-check}"
     textColor: "{colors.tag-check-ink}"
@@ -162,7 +170,8 @@ same colour, not a separate one.
 
 ### Tertiary
 
-- **Task colours** (`tag-*`): pale blue for Water, pale green for Fertilize. Apricot for Check is
+- **Task colours** (`tag-*`): pale blue for Water, pale green for Fertilize, pale
+  violet for a moss pole's three jobs, told apart by their icons. Apricot for Check is
   **planned** (#14).
 
 ### Neutral
@@ -295,10 +304,13 @@ What someone came for first, and everything else one tap away.
 1. A tile for each job, in its colours: the task mark's icon and verb, when, and what to check.
 2. **Water**, and **Other care** beside it. An empty pot has **Add a plant** instead of Water.
 3. The plants, if it's a pot.
-4. A row each for why these dates, the schedule, the care guide, history and past homes. The value
+4. A row each for the moss pole if there is one, why these dates, the schedule, the care guide, history and past homes. The value
    on the right often saves opening it. A down arrow opens in place, and a right arrow goes to
    another sheet.
 5. Edit, Move or Add a plant, and Close stay at the bottom. Remove is a quiet link at the end.
+
+The **moss pole** row says what it needs next, and holds its three jobs instead of tiles, so the pot's
+own stay first. It opens by itself while the pole has no dates.
 
 Never fold away a warning, or a question that has to be answered before there's a date.
 
@@ -334,6 +346,14 @@ Never fold away a warning, or a question that has to be answered before there's 
 - A shared pot follows the plant that needs it first. Say which one, and warn when another
   needs it half as often or less.
 - Paused in winter means no fertilizer date until winter is over, even if it was due before.
+
+### Moss poles
+
+- A pole belongs to the pot. Its jobs are never mixed up with watering: wetting the pole doesn't water
+  the pot, or the other way round.
+- In a row on Today: Water, Wet the pole, Fertilize, Tie in, Extend the pole.
+- Every number is Potluck's estimate, or someone's own. The pole's schedule sheet says what they're
+  based on.
 
 ### Care guide
 
@@ -423,7 +443,8 @@ Set from **Signed in as …**, because it's one person's own. The row shows its 
 
 - One notification a day, never one per plant, and none when nothing needs care. It counts jobs,
   then names up to four plants by room, or counts each room when there are more: "13 to water,
-  1 to fertilize", then "Kitchen (4), Study (10)". Never how long something has waited.
+  1 to fertilize, 2 poles to care for", then "Kitchen (4), Study (10)". Never how long something
+  has waited.
 - It covers that person's plants and the shared ones. What someone else already did isn't in it.
 - It arrives within two hours of the time chosen or not at all, so there are no other quiet hours to set.
 - Ask for permission only after **Turn on**. Where a browser can't do it, say what to do instead of

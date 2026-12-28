@@ -256,6 +256,30 @@ describe('making changes', () => {
     expect(await database.careEntry.findMany()).toMatchObject([{ id: byHand!.id }])
   })
 
+  it("sees and logs a moss pole's own jobs", async () => {
+    const { pot } = await pothos(0)
+    await allow(kim, 'CHANGE')
+    const call = await connect(kim)
+    const wet = { ...water(pot.id), kinds: ['WET_POLE'] }
+    expect((await call('log_care', wet)).text).toContain('no moss pole')
+
+    const pole = { material: 'MOSS', heightMm: 600, addedOn: day(10) }
+    expect((await call('update_pot', { potId: pot.id, pole })).data.saved.pole).toMatchObject(pole)
+    const { data } = await call('whats_due')
+    expect(data.due).toMatchObject([
+      { job: 'WET_POLE', potId: pot.id, ready: true, everyDays: 3, countedFrom: day(10) },
+    ])
+    expect(data.due[0].numbersFrom).toContain("Potluck's estimate")
+
+    expect((await call('log_care', wet)).data.saved).toMatchObject([{ did: 'WET_POLE', by: 'Kim' }])
+    expect((await call('whats_due')).data.due).toEqual([])
+
+    // A plain stake holds no water, so there's nothing to say about wetting it.
+    await call('update_pot', { potId: pot.id, pole: { ...pole, material: 'OTHER' } })
+    const jobs = (await call('get_pot', { potId: pot.id })).data.next.map(({ job }: { job: string }) => job)
+    expect(jobs).toEqual(['WATER', 'FERTILIZE', 'TIE_IN', 'EXTEND_POLE'])
+  })
+
   it('adds, updates and moves plants and pots, and marks where they lived', async () => {
     await allow(kim, 'CHANGE')
     const { plant, room } = await pothos()

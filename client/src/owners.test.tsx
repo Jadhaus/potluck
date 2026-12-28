@@ -21,7 +21,7 @@ const due: Due = {
   paused: false,
   winterNow: false,
 }
-const next = { water: due, fertilizer: { on: null, why: 'NOT_WANTED' } as const }
+const next = { water: due, fertilizer: { on: null, why: 'NOT_WANTED' } as const, pole: null }
 
 let me: typeof kim | null
 let people: (typeof kim)[]
@@ -47,7 +47,7 @@ function add(name: string, owners: ((typeof kim) | null)[]) {
     fit: null,
     next,
   }))
-  containers.push({ ...pot, heightMm: null, hasDrainage: null, soil: null, soilMix: null, light: null, hasMossPole: false, plants: inside, lastWatering: null, next })
+  containers.push({ ...pot, heightMm: null, hasDrainage: null, soil: null, soilMix: null, light: null, pole: null, plants: inside, lastWatering: null, next })
   plants.push(...inside)
 }
 

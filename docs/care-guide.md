@@ -222,3 +222,9 @@ rim. Roots take up space, so the screen says less is needed. `mixes.test.ts` che
 | 6 inches | 1.6 litres |
 | 8 inches | 3.7 litres |
 | 10 inches | 7.5 litres |
+
+## The next pot
+
+Moving a plant that has its pot to itself suggests an empty one (`nextPot` in `shared/src/supplies.ts`).
+The University of Illinois says 2 inches wider, with drainage holes. Potluck takes the closest to that,
+from about 1 to 2½ inches wider, and leaves out pots known to have no holes.

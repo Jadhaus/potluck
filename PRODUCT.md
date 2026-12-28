@@ -71,7 +71,8 @@ It's working when:
   houseplants and 6 garden plants: watering, fertilizer, light, warmth, humidity, and whether each is
   harmful to people or to cats and dogs. See every plant by who it's harmful to, with the source.
   For new soil, see which mix suits a pot, why, and how much of each ingredient to use, and save
-  recipes of your own. Each person can sign in with their own account, and care shows who logged it. If someone
+  recipes of your own. Keep a list of soil ingredients, fertilizer and empty pots, with what to buy, so
+  recipes say what's missing and moving a plant suggests a pot that fits. Each person can sign in with their own account, and care shows who logged it. If someone
   already watered or fertilized a plant that day, the app says who and asks before saving another.
   A pot's moss pole has its own dates for wetting it, tying in new growth and extending it.
   Each plant is someone's or shared, and lists narrow to mine or shared. Add photos of a plant,

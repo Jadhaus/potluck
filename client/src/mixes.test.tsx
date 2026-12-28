@@ -1,4 +1,4 @@
-import type { Container, ContainerDetail, Plant, Recipe, SoilSuggestion } from '@potluck/shared'
+import type { Container, ContainerDetail, Plant, Recipe, SoilSuggestion, Supply } from '@potluck/shared'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { App } from './App'
@@ -64,6 +64,7 @@ const makePlant = (id: string, nickname: string, pot: Container): Plant => ({
 let pots: Container[]
 let plants: Plant[]
 let recipes: Recipe[]
+let supplies: Supply[]
 let suggestion: SoilSuggestion | null
 let sent: { method: string; path: string; body: unknown }[]
 
@@ -77,6 +78,7 @@ beforeEach(() => {
   pots = [{ ...clay, plants: [ivy] }, makePot('b', 'Big pot')]
   plants = [ivy]
   recipes = []
+  supplies = []
   suggestion = { mix: 'CHUNKY', plantId: '1', usual: 'STANDARD', why: ['NO_DRAINAGE'], others: [] }
   sent = []
   vi.stubGlobal(
@@ -90,6 +92,13 @@ beforeEach(() => {
           return Response.json({ ...plants[0], photos: [], history: [], care: [] })
         }
         if (path.includes('/containers/')) return Response.json(inside(pots.find(({ id }) => path.includes(`/${id}/`))!))
+        if (path.startsWith('/api/supplies')) {
+          const input = JSON.parse(String(body)) as Partial<Supply>
+          const before = supplies.find(({ id }) => path.endsWith(`/${id}`))
+          const saved = { id: `new-${supplies.length}`, notes: null, ...before, ...input } as Supply
+          supplies = [...supplies.filter((one) => one !== before), saved]
+          return Response.json(saved)
+        }
         if (method === 'DELETE') {
           recipes = []
           return Response.json({ id: 'r' })
@@ -105,6 +114,7 @@ beforeEach(() => {
         '/api/plants/past': [],
         '/api/season': null,
         '/api/soil-recipes': recipes,
+        '/api/supplies': supplies,
       }
       if (path in all) return Response.json(all[path])
       const pot = pots.find(({ id }) => path === `/api/containers/${id}`)
@@ -209,4 +219,56 @@ it('keeps recipes under Settings: add from one of ours, then remove', async () =
   click('Remove recipe')
   expect(await screen.findByText('My mix removed.')).toBeInTheDocument()
   expect(screen.getByText(/^None yet\./)).toBeInTheDocument()
+})
+
+const have = (name: string, level: Supply['level'] = 'ENOUGH'): Supply => ({ id: name, name, kind: 'SOIL', level, notes: null })
+
+it("says what's missing for a recipe, once supplies are kept", async () => {
+  supplies = [have('potting mix', 'LOW'), have('Perlite', 'OUT')]
+  await newSoil()
+  const row = (name: string) => screen.getByText(name, { selector: 'li > span' }).closest('li')
+  expect(row('Potting mix')).toHaveTextContent('Running low')
+  expect(row('Orchid bark')).toHaveTextContent('Not in your supplies')
+  expect(row('Perlite')).toHaveTextContent('None left')
+  expect(screen.getByText('2 missing.')).toBeInTheDocument()
+})
+
+async function settings(row: RegExp) {
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Settings' }))
+  fireEvent.click(await screen.findByRole('button', { name: row }))
+}
+
+it('puts what a recipe is missing on the list to buy', async () => {
+  supplies = [have('Potting mix'), have('Perlite', 'OUT')]
+  await settings(/^Soil mixes/)
+  fireEvent.click(screen.getByRole('button', { name: 'Add to what to buy: Orchid bark' }))
+  expect(await screen.findByText('Orchid bark added to what to buy, in Supplies.')).toBeInTheDocument()
+  expect(sent.map(({ body }) => body)).toEqual([{ name: 'Orchid bark', kind: 'SOIL', level: 'OUT', notes: null }])
+})
+
+it('lists what to buy first, and moves it off the list with one tap', async () => {
+  supplies = [have('Coir'), have('Perlite', 'OUT')]
+  await settings(/^Supplies 1 to buy/)
+  const buy = screen.getByRole('heading', { name: 'To buy' }).closest('section')!
+  expect(buy).toHaveTextContent('Perlite None left')
+  const sheet = within(screen.getByRole('dialog'))
+  expect(sheet.getByRole('heading', { name: 'Empty pots' }).closest('section')).toHaveTextContent('Big pot')
+  click('Got more: Perlite')
+  await waitFor(() => expect(screen.getByText('Perlite is stocked up.')).toHaveFocus())
+  expect(sent[0]).toEqual({ method: 'PATCH', path: '/api/supplies/Perlite', body: { level: 'ENOUGH' } })
+  expect(screen.queryByRole('heading', { name: 'To buy' })).toBeNull()
+})
+
+it('suggests an empty pot that fits when moving', async () => {
+  pots = [{ ...pots[0]!, diameterMm: 152 }, { ...pots[1]!, diameterMm: 203 }]
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Clay pot' }))
+  if (!screen.queryByRole('button', { name: 'Move' })) click('Ivy')
+  click('Move')
+  expect(screen.getByText(/is empty and about 2 inches wider/)).toHaveTextContent('Big pot')
+  click('Use this pot')
+  expect(screen.getByLabelText('Where')).toHaveValue('b')
+  expect(screen.getByLabelText('Where')).toHaveFocus()
+  expect(screen.queryByRole('button', { name: 'Use this pot' })).toBeNull()
 })

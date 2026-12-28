@@ -18,6 +18,8 @@ import {
   potUpInput,
   propagationPatch,
   recipeInput,
+  supplyInput,
+  supplyPatch,
   schedulePatch,
   growthInput,
   seasonSchema,
@@ -32,6 +34,7 @@ import { personOf } from '../people/signIn.js'
 import { addContainer, editContainer, editPlant } from './changes.js'
 import { correctCare, logCare, removeCare, wateredOn } from './care.js'
 import { addRecipe, changeSoil, editRecipe, listRecipes, removeRecipe, soilFor } from './mixes.js'
+import { addSupply, editSupply, listSupplies, removeSupply } from './supplies.js'
 import { bringBack, postpone } from './postpone.js'
 import {
   addCuttings,
@@ -131,6 +134,22 @@ export function plantRoutes(database: Database, files: PhotoFiles) {
   router.delete('/soil-recipes/:id', async (req, res) => {
     await removeRecipe(database, req.params.id)
     res.json({ id: req.params.id })
+  })
+
+  router.get('/supplies', async (_req, res) => {
+    res.json(await listSupplies(database))
+  })
+
+  router.post('/supplies', async (req, res) => {
+    res.status(201).json(await addSupply(database, supplyInput.parse(req.body)))
+  })
+
+  router.patch('/supplies/:id', async (req, res) => {
+    res.json(await editSupply(database, req.params.id, supplyPatch.parse(req.body)))
+  })
+
+  router.delete('/supplies/:id', async (req, res) => {
+    res.json(await removeSupply(database, req.params.id))
   })
 
   router.delete('/soil-checks/:id', async (req, res) => {

@@ -108,6 +108,7 @@ beforeEach(() => {
         '/api/plants/past': past,
         '/api/season': null,
         '/api/soil-recipes': [],
+        '/api/supplies': [],
       }
       return Response.json(path in all ? all[path] : detail(path.split('/')[3] ?? ''))
     }),

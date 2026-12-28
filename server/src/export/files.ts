@@ -56,7 +56,7 @@ const placeWords = { CONTAINER: 'Pot', WATER: 'Water', GROUND: 'Ground' }
 
 /** The spreadsheets, by file name. */
 export function toSpreadsheets(everything: Everything): Record<string, string> {
-  const { Plant, Container, Placement, CareEntry, SoilCheck, MossPole, Schedule, PlantParent, Propagation, SoilRecipe, SoilRecipePart } = everything
+  const { Plant, Container, Placement, CareEntry, SoilCheck, MossPole, Schedule, PlantParent, Propagation, SoilRecipe, SoilRecipePart, Supply } = everything
   const name = namer(everything)
 
   const staysOf = new Map(Plant.map(({ id }) => [id, Placement.filter((stay) => stay.plantId === id)]))
@@ -173,6 +173,13 @@ export function toSpreadsheets(everything: Everything): Record<string, string> {
       Notes: ({ notes }) => notes,
       'Recipe ID': ({ id }) => id,
     }),
+    'supplies.csv': toCsv<Everything['Supply'][number]>(Supply, {
+      Name: ({ name }) => name,
+      Kind: ({ kind }) => words(kind),
+      Left: ({ level }) => ({ ENOUGH: 'Enough', LOW: 'Running low', OUT: 'None left' })[level],
+      Notes: ({ notes }) => notes,
+      'Supply ID': ({ id }) => id,
+    }),
     'soil-checks.csv': toCsv<Everything['SoilCheck'][number]>(SoilCheck, {
       Date: ({ checkedOn }) => day(checkedOn),
       Pot: ({ containerId }) => name.pot(containerId),
@@ -207,6 +214,7 @@ To read in a spreadsheet:
   cuttings.csv     plants grown from another, and when they rooted
   soil-checks.csv  how the soil felt
   soil-recipes.csv the soil mixes you added, in parts
+  supplies.csv     soil ingredients, fertilizer and what else you keep
 
 photos/            every photo, as Potluck keeps it: up to 1600 pixels
 potluck.json       all of the above and the rest, such as schedules, exactly as saved. For another app.

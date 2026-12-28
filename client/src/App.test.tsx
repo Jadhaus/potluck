@@ -61,6 +61,7 @@ beforeEach(() => {
     '/api/plants/past': [],
     '/api/season': null,
     '/api/soil-recipes': [],
+    '/api/supplies': [],
   }
   posts = []
   refuse = undefined

@@ -87,6 +87,29 @@ model SoilRecipePart {
   @@id([recipeId, position])
 }
 
+enum SupplyKind {
+  SOIL
+  FERTILIZER
+  OTHER
+}
+
+enum SupplyLevel {
+  ENOUGH
+  LOW
+  OUT
+}
+
+/// Something kept at home for the plants. Recipes find their ingredients here by name.
+model Supply {
+  id        String      @id
+  name      String      @unique
+  kind      SupplyKind
+  level     SupplyLevel
+  notes     String?
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+}
+
 /// The moss pole in a pot. It stays with the pot when plants move.
 model MossPole {
   container   Container      @relation(fields: [containerId], references: [id], onDelete: Cascade)

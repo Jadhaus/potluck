@@ -1,10 +1,11 @@
-import { ingredients, mixRecipes, soilChecked, soilMixes, type Part, type Recipe, type SoilMix } from '@potluck/shared'
+import { ingredients, mixRecipes, soilChecked, soilMixes, stockOf, type Part, type Recipe, type SoilMix } from '@potluck/shared'
 import { useEffect, useId, useRef, useState } from 'react'
 import { api, type Everything } from './api'
 import { read } from './forms'
 import { Sources, Value } from './guide'
 import { driesWords, Parts } from './mixes'
 import { Sheet } from './Sheet'
+import { knowsSoil, missingWords } from './supplies'
 import { Button, Fold, Form, SelectField, SheetActions, TextField } from './ui'
 import { mixName, mixWords } from './words'
 
@@ -19,9 +20,11 @@ export function SoilMixes(props: {
   onBack: () => void
 }) {
   const { everything, reload, onBack } = props
-  const { recipes } = everything
+  const { recipes, supplies } = everything
   const [step, setStep] = useState<Step>('list')
   const [done, setDone] = useState('')
+  const [problem, setProblem] = useState('')
+  const [saving, setSaving] = useState(false)
   const back = () => setStep('list')
   const potsWith = (id: string) => everything.containers.filter(({ recipe }) => recipe?.id === id).length
 
@@ -32,8 +35,34 @@ export function SoilMixes(props: {
     // Screen readers only announce a change to something that's already on the page.
     setTimeout(() => setDone(message), 100)
   }
+  /** What's out of stock is on the list already, so only what isn't in Supplies at all. */
+  function buy(parts: Part[]) {
+    const unlisted = parts.filter(({ name }) => stockOf(name, supplies) === null)
+    if (!knowsSoil(supplies) || unlisted.length === 0) return null
+    const names = new Intl.ListFormat('en').format(unlisted.map(({ name }) => name))
+    async function add() {
+      setDone('')
+      setProblem('')
+      setSaving(true)
+      try {
+        for (const { name } of unlisted) await api.addSupply({ name, kind: 'SOIL', level: 'OUT', notes: null })
+        await finish(`${names} added to what to buy, in Supplies.`)
+      } catch {
+        await reload().catch(() => {})
+        setProblem("Couldn't add everything to Supplies. Try again.")
+      } finally {
+        setSaving(false)
+      }
+    }
+    return (
+      <Button className="my-1" disabled={saving} aria-label={`Add to what to buy: ${names}`} onClick={add}>
+        Add to what to buy
+      </Button>
+    )
+  }
   function go(next: Step) {
     setDone('')
+    setProblem('')
     setStep(next)
   }
 
@@ -86,6 +115,11 @@ export function SoilMixes(props: {
         <p role="status" className="font-semibold wrap-anywhere">
           {done}
         </p>
+        {problem && (
+          <p role="alert" className="font-semibold text-warning">
+            {problem}
+          </p>
+        )}
       </div>
       <section aria-labelledby="own-mixes">
         <h3 id="own-mixes" className="text-lg leading-[1.15]">
@@ -96,8 +130,9 @@ export function SoilMixes(props: {
         ) : (
           <div className="divide-y divide-line">
             {recipes.map((recipe) => (
-              <Fold key={recipe.id} as="h3" title={recipe.name}>
-                <Parts parts={recipe.parts} />
+              <Fold key={recipe.id} as="h3" title={recipe.name} value={missingWords(recipe.parts, supplies)}>
+                <Parts parts={recipe.parts} supplies={supplies} />
+                {buy(recipe.parts)}
                 {recipe.notes && <p className="wrap-anywhere">{recipe.notes}</p>}
                 <p className="text-muted">Dries like {mixName(recipe.mix).toLowerCase()}.</p>
                 <div className={actions}>
@@ -120,7 +155,8 @@ export function SoilMixes(props: {
         <div className="divide-y divide-line">
           {soilMixes.map((mix) => (
             <Fold key={mix} as="h3" title={mixName(mix)} value={driesWords(mix)}>
-              <Parts parts={mixRecipes[mix].parts} />
+              <Parts parts={mixRecipes[mix].parts} supplies={supplies} />
+              {buy(mixRecipes[mix].parts)}
               <ul className="mt-1">
                 <Value fact={mixRecipes[mix]}>Where this comes from</Value>
               </ul>

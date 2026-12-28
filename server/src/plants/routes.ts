@@ -1,6 +1,8 @@
 import {
   careDay,
   careInput,
+  cuttingsInput,
+  endingInput,
   plantCareInput,
   carePatch,
   containerInput,
@@ -11,6 +13,8 @@ import {
   plantPatch,
   poleSchedulePatch,
   postponeInput,
+  potUpInput,
+  propagationPatch,
   schedulePatch,
   seasonSchema,
   soilCheckInput,
@@ -24,11 +28,12 @@ import { personOf } from '../people/signIn.js'
 import { addContainer, editContainer, editPlant } from './changes.js'
 import { correctCare, logCare, removeCare, wateredOn } from './care.js'
 import { bringBack, postpone } from './postpone.js'
+import { addCuttings, bringPlantBack, endPlant, potUp, removePropagation, setPropagation } from './propagation.js'
 import { checkSoil, removeSoilCheck, startOver } from './soil.js'
 import { readSeason, setPoleSchedule, setSchedule, setSeason } from './schedule.js'
 import { addPlant, correctStay, movePlant, removeContainer, removePlant, removeStay } from './moves.js'
 import { toCareEntry, toLocation } from './serialize.js'
-import { containerDetail, listContainers, listPlants, plantDetail } from './views.js'
+import { containerDetail, listContainers, listPastPlants, listPlants, plantDetail } from './views.js'
 
 export function plantRoutes(database: Database, files: PhotoFiles) {
   const router = Router()
@@ -99,6 +104,45 @@ export function plantRoutes(database: Database, files: PhotoFiles) {
   router.post('/plants', async (req, res) => {
     const id = await addPlant(database, plantInput.parse(req.body))
     res.status(201).json(await plantDetail(database, id))
+  })
+
+  router.get('/plants/past', async (_req, res) => {
+    res.json(await listPastPlants(database))
+  })
+
+  router.post('/cuttings', async (req, res) => {
+    const ids = await addCuttings(database, cuttingsInput.parse(req.body))
+    res.status(201).json(await Promise.all(ids.map((id) => plantDetail(database, id))))
+  })
+
+  router.patch('/plants/:id/propagation', async (req, res) => {
+    const { id } = req.params
+    await setPropagation(database, id, propagationPatch.parse(req.body))
+    res.json(await plantDetail(database, id))
+  })
+
+  router.delete('/plants/:id/propagation', async (req, res) => {
+    const { id } = req.params
+    await removePropagation(database, id)
+    res.json(await plantDetail(database, id))
+  })
+
+  router.post('/plants/:id/pot-up', async (req, res) => {
+    const { id } = req.params
+    await potUp(database, id, potUpInput.parse(req.body), { personId: personOf(res)?.id })
+    res.json(await plantDetail(database, id))
+  })
+
+  router.put('/plants/:id/ending', async (req, res) => {
+    const { id } = req.params
+    await endPlant(database, id, endingInput.parse(req.body))
+    res.json(await plantDetail(database, id))
+  })
+
+  router.delete('/plants/:id/ending', async (req, res) => {
+    const { id } = req.params
+    await bringPlantBack(database, id)
+    res.json(await plantDetail(database, id))
   })
 
   router.get('/plants/:id', async (req, res) => {

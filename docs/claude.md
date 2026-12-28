@@ -10,10 +10,10 @@ In Potluck, choose **Settings**, then **Claude**:
 |---|---|
 | **Off** | Nothing. This is how everyone starts |
 | **Look only** | See plants, pots, rooms, care and people's names |
-| **Look and make changes** | Also log care and soil checks, and add, move and update plants and pots |
+| **Look and make changes** | Also log care and soil checks, add, move and update plants and pots, follow cuttings, and say a plant is gone |
 
 - It takes effect right away. Start a new chat so Claude notices.
-- Claude can't delete plants or pots, see email addresses or photos, change schedules, or invite people.
+- Claude can't delete plants or pots, bring back a plant that's gone, see email addresses or photos, change schedules, or invite people.
 - It can take back only care that the same person logged through it.
 - Care and moves made this way say "with Claude" in the history. Changes to a plant's or pot's facts, such as its name, aren't in the history, whoever makes them.
 - If something was already watered or fertilized that day, Claude is told who did it, and to ask before logging it again.

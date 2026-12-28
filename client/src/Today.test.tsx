@@ -81,6 +81,9 @@ function add(name: string, water: Due, fertilizer: Due = none, location: Contain
     schedule: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
     follows: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
     fit: null,
+    propagation: null,
+    parents: [],
+    ended: null,
     next,
   })
 }
@@ -111,6 +114,7 @@ beforeEach(() => {
         '/api/locations': [bedroom, kitchen],
         '/api/containers': containers,
         '/api/plants': plants,
+        '/api/plants/past': [],
         '/api/season': null,
       }
       return Response.json(all[path])

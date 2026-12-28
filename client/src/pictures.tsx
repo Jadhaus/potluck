@@ -54,6 +54,7 @@ export function Plate(props: { of: 'pot' | 'plant'; id: string; photo?: Photo | 
 const icons = {
   today: 'M5 6h14v14H5ZM5 10h14M9 3v4M15 3v4M9 15l2 2 4-4',
   plants: paths.plant,
+  propagation: 'M7 12h10l-1.2 9H8.2ZM12 17V8M12 9.5C8.5 9.5 6.5 7.5 6.5 4 10 4 12 6 12 9.5ZM12 8c0-3 2-5 5.5-5 0 3.5-2 5-5.5 5Z',
   water: 'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11Z',
   fertilize: 'M12 21V11M12 14c-5 0-7-3-7-7 5 0 7 3 7 7ZM12 11c0-4 2-7 7-7 0 5-2 7-7 7Z',
   // It asks a question.

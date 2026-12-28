@@ -19,6 +19,8 @@ import {
   type ClaudeAccess,
   type ContainerInput,
   type ContainerPatch,
+  type CuttingsInput,
+  type EndingInput,
   type LocationInput,
   type MoveInput,
   type MyPlantsInput,
@@ -28,6 +30,8 @@ import {
   type PlantPatch,
   type PoleSchedulePatch,
   type PostponeInput,
+  type PotUpInput,
+  type PropagationPatch,
   type ReminderInput,
   type SchedulePatch,
   type Season,
@@ -105,13 +109,14 @@ async function call<T>(
 
 export const api = {
   async everything() {
-    const [locations, containers, plants, season] = await Promise.all([
+    const [locations, containers, plants, past, season] = await Promise.all([
       call(z.array(locationSchema), '/locations'),
       call(z.array(containerSchema), '/containers'),
       call(z.array(plantSchema), '/plants'),
+      call(z.array(plantSchema), '/plants/past'),
       call(seasonSchema.nullable(), '/season'),
     ])
-    return { locations, containers, plants, season }
+    return { locations, containers, plants, past, season }
   },
   /** Who is signed in, or null if this Potluck has no sign-in. */
   me: () => call(meSchema, '/me'),
@@ -133,6 +138,18 @@ export const api = {
   addLocation: (input: LocationInput) => call(locationSchema, '/locations', input),
   addContainer: (input: ContainerInput) => call(containerDetailSchema, '/containers', input),
   addPlant: (input: PlantInput) => call(plantDetailSchema, '/plants', input),
+  /** Each is a plant of its own. */
+  addCuttings: (input: CuttingsInput) => call(z.array(plantDetailSchema), '/cuttings', input),
+  /** Also starts following a plant that wasn't. */
+  setPropagation: (id: string, input: PropagationPatch) =>
+    call(plantDetailSchema, `/plants/${id}/propagation`, input, 'PATCH'),
+  removePropagation: (id: string) =>
+    call(plantDetailSchema, `/plants/${id}/propagation`, undefined, 'DELETE'),
+  potUp: (id: string, input: PotUpInput) => call(plantDetailSchema, `/plants/${id}/pot-up`, input),
+  /** Says a plant is gone. It's in `past` from then on. */
+  endPlant: (id: string, input: EndingInput) =>
+    call(plantDetailSchema, `/plants/${id}/ending`, input, 'PUT'),
+  bringPlantBack: (id: string) => call(plantDetailSchema, `/plants/${id}/ending`, undefined, 'DELETE'),
   movePlant: (id: string, input: MoveInput) =>
     call(plantDetailSchema, `/plants/${id}/moves`, input),
   editContainer: (id: string, input: ContainerPatch) =>

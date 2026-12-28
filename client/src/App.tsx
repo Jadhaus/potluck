@@ -7,6 +7,7 @@ import type { Saved } from './forms'
 import { OpenPanel, type Panel } from './Panel'
 import { Icon, Sprout } from './pictures'
 import { Plants, rowOf, type Find } from './Plants'
+import { Propagation } from './Propagation'
 import { Settings } from './Settings'
 import { Today, useTicks } from './Today'
 import { Button } from './ui'
@@ -18,6 +19,7 @@ const savedMessageMs = 6000
 const tabs = [
   { name: 'Today', hash: '#today', icon: 'today' },
   { name: 'Plants', hash: '#plants', icon: 'plants' },
+  { name: 'Propagation', hash: '#propagation', icon: 'propagation' },
 ] as const
 
 /** The tab is in the address, so the back gesture and a saved link work. */
@@ -145,7 +147,8 @@ export function App() {
   }
 
   function show(result: Saved, now = everything) {
-    const rowId = now && rowOf(result.id, now)
+    // A cutting has a row of its own in Propagation, even in a shared jar.
+    const rowId = tab.name === 'Propagation' ? result.id : now && rowOf(result.id, now)
     flushSync(() => {
       setPanel(undefined)
       setSaved(result)
@@ -153,7 +156,9 @@ export function App() {
     // A search or a room could be hiding what was just saved.
     if (tab.name === 'Plants' && rowId && !document.getElementById(rowId)) flushSync(() => setFind({ text: '' }))
     // Show the new or changed item, or what's next to a removed one. If the list couldn't refresh, go back to the button.
-    const name = document.getElementById(rowId ?? result.id ?? '')
+    const row = document.getElementById(rowId ?? result.id ?? '')
+    // A folded list can't take focus.
+    const name = row?.closest('details:not([open])') ? null : row
     ;(name ?? backTo(opener.current))?.focus({ preventScroll: true })
     name?.closest('li')?.scrollIntoView({ block: 'nearest' })
   }
@@ -215,6 +220,16 @@ export function App() {
             Add
           </Button>
         )}
+        {everything && !empty && tab.name === 'Propagation' && (
+          <Button
+            look="primary"
+            className="flex items-center gap-1.5 pl-3"
+            onClick={(event) => open(event, { show: 'add-cutting' })}
+          >
+            <Icon of="add" className="size-5" />
+            Add a cutting
+          </Button>
+        )}
       </header>
 
       {failed ? (
@@ -263,6 +278,10 @@ export function App() {
           open={open}
           onWater={(of) => void water(of)}
         />
+      )}
+
+      {everything && !empty && tab.name === 'Propagation' && (
+        <Propagation everything={everything} saved={saved} open={open} />
       )}
 
       {/* Always here, because screen readers only announce changes to something they know about. */}

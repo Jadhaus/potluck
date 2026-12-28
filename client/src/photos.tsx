@@ -1,7 +1,7 @@
 import type { Photo, Plant, PlantDetail } from '@potluck/shared'
 import { useId, useState, type ChangeEvent } from 'react'
 import { api, ApiError } from './api'
-import { useLoaded } from './Details'
+import { useLoaded } from './lived'
 import { DayField, read } from './forms'
 import { Icon, photoUrl } from './pictures'
 import { Sheet } from './Sheet'

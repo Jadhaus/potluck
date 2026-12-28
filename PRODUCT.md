@@ -75,6 +75,8 @@ It's working when:
   Each plant is someone's or shared, and lists narrow to mine or shared. Add photos of a plant,
   compare any two, and choose to be reminded to take a new one. Install it on a phone, and get one
   notification a day, at a time each person picks, with what their own and the shared plants need.
+  Start cuttings from a plant, follow each one until it roots, and pot it up as a plant with its history
+  intact. Record that a plant died or left, and keep its photos and history.
   Download everything as one file, with spreadsheets and photos.
 - **v1:** accounts, care logging, seasonal schedules with reasons, photos, push
   notifications and MCP (#1).

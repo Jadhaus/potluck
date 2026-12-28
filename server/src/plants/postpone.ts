@@ -3,7 +3,7 @@ import type { Database } from '../lib/database.js'
 import { RequestError } from '../lib/errors.js'
 import { shortId } from '../lib/shortId.js'
 import { checkNotFuture } from './moves.js'
-import { fromDay, toDay } from './serialize.js'
+import { fromDay, isJar, toDay, togetherInclude } from './serialize.js'
 
 type Postponed = { id: string; on: string; until: string | null; damp: false }
 
@@ -30,12 +30,19 @@ export async function postpone(database: Database, { to, job, on, until }: Postp
   return database.$transaction(async (tx) => {
     if (to.kind === 'CONTAINER') {
       const { containerId } = to
-      const pot = await tx.container.findUnique({ where: { id: containerId }, include: { pole: true } })
+      const pot = await tx.container.findUnique({
+        where: { id: containerId },
+        include: { pole: true, placements: togetherInclude },
+      })
       if (!pot) throw new RequestError(404, "That pot doesn't exist.")
       if (!pot.pole && poleJobs.some((one) => one === job)) {
         throw new RequestError(409, 'That pot has no moss pole any more. Reload the page.')
       }
-      if (job === 'CHANGE_WATER') {
+      const jar = isJar({ kind: 'CONTAINER', container: pot })
+      if (jar && job !== 'CHANGE_WATER' && !poleJobs.some((one) => one === job)) {
+        throw new RequestError(409, 'That jar only has its water changed. Reload the page.')
+      }
+      if (!jar && job === 'CHANGE_WATER') {
         throw new RequestError(400, 'Only a plant in water has its water changed.', 'job')
       }
       const { id } = await tx.postponement.upsert({

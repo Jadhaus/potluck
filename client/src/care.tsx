@@ -35,6 +35,8 @@ export function nameOf(of: Subject, everything: Everything): string {
 /** A plant's form has its pot's care too. In water, there's no soil to care for. */
 function kindsFor(of: Subject, itsPot: Container | undefined): CareKind[] {
   const pot = 'pot' in of ? of.pot : itsPot
+  // A jar of cuttings has no soil.
+  if (pot && pot.next?.fertilizer === null) return ['WATER', 'ROTATE', ...('pot' in of ? [] : plantCare), 'CUSTOM']
   if (pot) return [...potCare, ...(pot.pole ? poleJobs : []), ...('pot' in of ? [] : plantCare), 'CUSTOM']
   if ('pot' in of) return []
   if (of.plant.placement?.kind === 'GROUND') return [...potCare, ...plantCare, 'CUSTOM']

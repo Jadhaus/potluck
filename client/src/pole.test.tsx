@@ -55,6 +55,9 @@ function show(wet: Due, tie: Due, extend: Due) {
     schedule: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
     follows: { WATER: 'OFF', FERTILIZE: 'OFF', CHANGE_WATER: null },
     fit: null,
+    propagation: null,
+    parents: [],
+    ended: null,
     next,
   }
   render(<App />)
@@ -81,6 +84,7 @@ beforeEach(() => {
         '/api/locations': [],
         '/api/containers': [pot],
         '/api/plants': [plant],
+        '/api/plants/past': [],
         '/api/season': null,
         '/api/containers/a': detail,
       }

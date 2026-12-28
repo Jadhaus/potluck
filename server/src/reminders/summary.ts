@@ -108,11 +108,11 @@ export async function needsCare(database: Database, personId: string, day: strin
     )
     const due = next.get(at)
     if (!theirs || !due) return []
-    const { container, location, kind } = together[0]!.stay
+    const { container, location } = together[0]!.stay
     const jobs: Job[] = []
     if (isDue(due.water, day)) {
       const stillDamp = due.water?.on && due.water.postponed?.damp
-      jobs.push(stillDamp ? 'CHECK_SOIL' : kind === 'WATER' ? 'CHANGE_WATER' : 'WATER')
+      jobs.push(stillDamp ? 'CHECK_SOIL' : due.fertilizer ? 'WATER' : 'CHANGE_WATER')
     }
     if (isDue(due.fertilizer, day)) jobs.push('FERTILIZE')
     jobs.push(...poleJobs.filter((job) => isDue(due.pole?.[job] ?? null, day)))

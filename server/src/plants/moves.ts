@@ -1,5 +1,5 @@
 import type { Destination, MoveInput, PlantInput } from '@potluck/shared'
-import type { CareSource, Placement, Prisma } from '../generated/prisma/client.js'
+import type { CareSource, Placement, Prisma, Propagation } from '../generated/prisma/client.js'
 import type { Database } from '../lib/database.js'
 import { RequestError } from '../lib/errors.js'
 import { shortId } from '../lib/shortId.js'
@@ -37,7 +37,7 @@ async function checkPlace(tx: Prisma.TransactionClient, to: Destination) {
   return { kind: to.kind, containerId, locationId }
 }
 
-async function place(
+export async function place(
   tx: Prisma.TransactionClient,
   plantId: string,
   to: Destination,
@@ -50,6 +50,31 @@ async function place(
   })
 }
 
+type StageDays = Pick<Propagation, 'startedOn' | 'rootedOn' | 'readyOn' | 'pottedOn'>
+const stages = [
+  { field: 'startedOn', problem: "This can't be before it was started." },
+  { field: 'rootedOn', problem: "This can't be before its roots were showing." },
+  { field: 'readyOn', problem: "This can't be before it was ready to pot up." },
+  { field: 'pottedOn', problem: "This can't be before it was potted up." },
+] as const
+
+/**
+ * Refuses a stage from before an earlier one, and `end` from before any. `field` is what the form
+ * calls the day, when it asks for only one.
+ */
+export function checkStageDays(days: StageDays, field?: string, end?: Date) {
+  let latest: { day: Date; problem: string } | undefined
+  const all = [...stages, { field: 'on' as const, problem: '' }]
+  for (const stage of all) {
+    const day = stage.field === 'on' ? end : days[stage.field]
+    if (!day) continue
+    if (latest && day < latest.day) {
+      throw new RequestError(409, latest.problem, field ?? stage.field)
+    }
+    latest = { day, problem: stage.problem }
+  }
+}
+
 type Place = Pick<Placement, 'kind' | 'containerId' | 'locationId'>
 const samePlace = (a: Place | undefined, b: Place | undefined) =>
   a !== undefined &&
@@ -59,7 +84,7 @@ const samePlace = (a: Place | undefined, b: Place | undefined) =>
   a.locationId === b.locationId
 
 /** Locks the plant, so two changes to its history happen one after the other. */
-async function lockPlant(tx: Prisma.TransactionClient, id: string) {
+export async function lockPlant(tx: Prisma.TransactionClient, id: string) {
   const found = await tx.$queryRaw<unknown[]>`SELECT 1 FROM "Plant" WHERE id = ${id} FOR UPDATE`
   if (found.length === 0) throw new RequestError(404, "That plant doesn't exist.")
 }
@@ -92,28 +117,52 @@ export function addPlant(database: Database, { to, on, ...about }: PlantInput, s
 export function movePlant(
   database: Database,
   plantId: string,
+  move: MoveInput,
+  source?: CareSource,
+) {
+  checkNotFuture(move.on)
+  return database.$transaction(async (tx) => {
+    await lockPlant(tx, plantId)
+    await moveWithin(tx, plantId, move, source)
+    await potUpOutOfWater(tx, plantId, move)
+  })
+}
+
+/** A cutting in water that goes into a pot or the ground was potted up, whoever says it moved. */
+async function potUpOutOfWater(tx: Prisma.TransactionClient, plantId: string, { to, on }: MoveInput) {
+  const propagation = await tx.propagation.findUnique({ where: { plantId } })
+  if (!propagation || propagation.pottedOn || propagation.medium !== 'WATER' || to.kind === 'WATER') return
+  const pot =
+    to.kind === 'CONTAINER' && (await tx.container.findUnique({ where: { id: to.containerId } }))
+  if (pot && pot.type === 'GLASS') return
+  const pottedOn = fromDay(on)
+  checkStageDays({ ...propagation, pottedOn }, 'on')
+  await tx.propagation.update({ where: { plantId }, data: { pottedOn } })
+}
+
+/** The move itself, as part of something bigger. The plant is locked. */
+export async function moveWithin(
+  tx: Prisma.TransactionClient,
+  plantId: string,
   { to, on }: MoveInput,
   source?: CareSource,
 ) {
-  checkNotFuture(on)
-  return database.$transaction(async (tx) => {
-    await lockPlant(tx, plantId)
-
-    const current = await tx.placement.findFirst({ where: { plantId, endedOn: null } })
-    if (current) {
-      const same =
-        current.kind === to.kind &&
-        (to.kind === 'CONTAINER'
-          ? current.containerId === to.containerId
-          : current.locationId === to.locationId)
-      if (same) throw new RequestError(409, 'The plant is already there.', 'to')
-      if (fromDay(on) < current.startedOn) {
-        throw new RequestError(409, "The move can't be before the plant's last move.", 'on')
-      }
-      await tx.placement.update({ where: { id: current.id }, data: { endedOn: fromDay(on) } })
+  const plant = await tx.plant.findUniqueOrThrow({ where: { id: plantId } })
+  if (plant.endedOn) throw new RequestError(409, 'That plant is gone. Bring it back first.')
+  const current = await tx.placement.findFirst({ where: { plantId, endedOn: null } })
+  if (current) {
+    const same =
+      current.kind === to.kind &&
+      (to.kind === 'CONTAINER'
+        ? current.containerId === to.containerId
+        : current.locationId === to.locationId)
+    if (same) throw new RequestError(409, 'The plant is already there.', 'to')
+    if (fromDay(on) < current.startedOn) {
+      throw new RequestError(409, "The move can't be before the plant's last move.", 'on')
     }
-    await place(tx, plantId, to, on, source)
-  })
+    await tx.placement.update({ where: { id: current.id }, data: { endedOn: fromDay(on) } })
+  }
+  await place(tx, plantId, to, on, source)
 }
 
 /** Corrects where and when one stay started. The stay before it ends on the new day. */
@@ -143,6 +192,12 @@ export function correctStay(
     }
     if (before) await tx.placement.update({ where: { id: before.id }, data: { endedOn: startedOn } })
     await tx.placement.update({ where: { id }, data: { ...where, startedOn } })
+    // The move was its potting up, so that was on the new day too.
+    const propagation = await tx.propagation.findUnique({ where: { plantId } })
+    if (before && propagation?.pottedOn && +propagation.pottedOn === +stay.startedOn) {
+      checkStageDays({ ...propagation, pottedOn: startedOn }, 'on')
+      await tx.propagation.update({ where: { plantId }, data: { pottedOn: startedOn } })
+    }
   })
 }
 
@@ -162,6 +217,11 @@ export function removeStay(database: Database, plantId: string, id: string) {
         where: { id: before.id },
         data: { endedOn: (rejoined ?? stay).endedOn },
       })
+      // It never left what it was growing in, so it wasn't potted up either.
+      await tx.propagation.updateMany({
+        where: { plantId, pottedOn: stay.startedOn },
+        data: { pottedOn: null },
+      })
     }
   })
 }
@@ -172,7 +232,7 @@ export function removePlant(database: Database, id: string) {
   return database.$transaction(async (tx) => {
     await lockPlant(tx, id)
     if (await tx.plantParent.findFirst({ where: { parentId: id } })) {
-      throw new RequestError(409, "Other plants were grown from this one, so it can't be removed.")
+      throw new RequestError(409, "Other plants were grown from this one, so it can't be removed. If it's gone, say what happened to it instead.")
     }
     const photos = await tx.photo.findMany({ where: { plantId: id }, select: { id: true } })
     await tx.careEntry.deleteMany({ where: { plantId: id } })

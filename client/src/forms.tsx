@@ -272,17 +272,33 @@ export function PotForm(
   )
 }
 
-/** Picks a pot, water or the ground. */
-function useDestinationPicker(
+/** Picks a pot, water or the ground, or something else that's offered. */
+export function useDestinationPicker(
   everything: Everything,
-  { without, start, potId = '' }: { without?: string; start?: Placement; potId?: string } = {},
+  options: {
+    without?: string
+    start?: Placement
+    potId?: string
+    /** Other answers, for the form to handle. The first starts chosen. */
+    offer?: { value: string; label: string }[]
+    withoutWater?: boolean
+    /** Where a place with no pot, or a new pot, starts out. */
+    startIn?: Location | null
+    /** The offered answer that needs no location. */
+    noPlaceFor?: string
+  } = {},
 ) {
+  const { without, start, potId = '', offer = [], withoutWater, startIn, noPlaceFor } = options
   const { containers, plants, locations } = everything
   const names = nameAll(everything).pots
   const choices = containers.filter((container) => container.id !== without)
-  const [value, setValue] = useState(start ? (start.container?.id ?? start.kind) : potId)
-  const location = useLocationPicker(locations, start?.container ? null : start?.location)
-  const potless = value === 'WATER' || value === 'GROUND'
+  const [picked, setPicked] = useState(start ? (start.container?.id ?? start.kind) : potId)
+  const location = useLocationPicker(locations, start?.container ? null : (start?.location ?? startIn))
+  const potless = picked === 'WATER' || picked === 'GROUND'
+  // What's offered can change with the rest of the form.
+  const chosen = potless || choices.some(({ id }) => id === picked) || offer.some((one) => one.value === picked)
+  const value = chosen ? picked : (offer[0]?.value ?? '')
+  const offered = offer.find((one) => one.value === value)?.value
 
   const fields = (
     <>
@@ -291,11 +307,18 @@ function useDestinationPicker(
         name="to"
         required
         value={value}
-        onChange={(e) => setValue(e.target.value)}
+        onChange={(e) => setPicked(e.target.value)}
       >
-        <option value="" disabled>
-          Choose…
-        </option>
+        {offer.length === 0 && (
+          <option value="" disabled>
+            Choose…
+          </option>
+        )}
+        {offer.map(({ value, label }) => (
+          <option key={value} value={value}>
+            {label}
+          </option>
+        ))}
         {choices.length > 0 && (
           <optgroup label="Pots">
             {choices.map((container) => (
@@ -315,20 +338,20 @@ function useDestinationPicker(
           </optgroup>
         )}
         <optgroup label="No pot">
-          <option value="WATER">In water</option>
+          {!withoutWater && <option value="WATER">In water</option>}
           <option value="GROUND">In the ground</option>
         </optgroup>
       </SelectField>
-      {potless && location.fields}
+      {(potless || (offered && offered !== noPlaceFor)) && location.fields}
     </>
   )
 
   const resolve = async (data: FormData): Promise<Destination> =>
     potless
-      ? { kind: value, locationId: await location.resolve(data) }
+      ? { kind: picked, locationId: await location.resolve(data) }
       : { kind: 'CONTAINER', containerId: value }
 
-  return { fields, resolve }
+  return { fields, resolve, offered, locationId: location.resolve }
 }
 
 export const DayField = (props: {

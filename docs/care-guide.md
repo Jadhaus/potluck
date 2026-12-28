@@ -76,6 +76,25 @@ well as the pot. **None says how often, so every number is Potluck's estimate.**
 - Without a winter setting, nothing pauses.
 - After rereading every link, change `poleChecked`.
 
+## Cuttings
+
+`shared/src/propagation.ts` says how often to look after a cutting while it grows roots. What it grows in
+decides, not its kind of plant, so the care guide's days wait until it's potted up.
+
+| Growing in | Every | |
+|---|---|---|
+| Water | 7 days | fresh water. Montana State says weekly, and Iowa State once or twice a week |
+| Soil or perlite | 3 days | **Potluck's estimate** |
+| Moss | 4 days | **Potluck's estimate** |
+| LECA | 7 days | **Potluck's estimate** |
+| Something else | no number | the person sets one |
+
+- For everything but water, the sources say to keep it moist and not soaked, and not how often. The
+  number is a reminder to look, and the day says to water if the top is starting to dry.
+- A cutting is never fertilized, and winter, the pot and the light don't change its days.
+- Iowa State and Illinois say to pot up when the roots are about an inch long.
+- After rereading every link, change `propagationChecked`.
+
 ## Fitting the days to a pot
 
 `shared/src/fit.ts` changes the guide's watering days for the pot, its soil and its light. It never

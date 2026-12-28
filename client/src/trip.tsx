@@ -6,7 +6,7 @@ import { read } from './forms'
 import { listItems, type Item } from './LogRoom'
 import { Sheet } from './Sheet'
 import { listUndated } from './Today'
-import { Button, Checkbox, Fold, Form, SheetActions, TextField } from './ui'
+import { Button, Checkbox, Fold, Form, SheetActions, TextArea, TextField } from './ui'
 import { nearDay, today } from './words'
 
 const dayMs = 24 * 60 * 60 * 1000
@@ -74,7 +74,7 @@ function ByRoom({ rows }: { rows: { item: Item; words: string }[] }) {
   )
 }
 
-type Step = 'plan' | 'days' | 'log' | 'cancel'
+type Step = 'plan' | 'days' | 'log' | 'cancel' | 'sitter' | 'unsit'
 
 /** The days everyone is away, and what the plants need because of it. */
 export function Away(props: {
@@ -145,6 +145,55 @@ export function Away(props: {
         }}
       >
         <p>Its lists go away. Care you logged stays, and watering dates don't change.</p>
+      </Form>
+    )
+  }
+
+  if (step === 'sitter' && trip) {
+    const { sitter } = trip
+    return (
+      <Form
+        key="sitter"
+        title={sitter ? 'Notes for your sitter' : 'Make a sitter link'}
+        submit={sitter ? 'Save notes' : 'Make link'}
+        onCancel={() => go('plan')}
+        onSubmit={async (data) => {
+          await api.setSitter(trip.id, { notes: read(data, 'notes') ?? null })
+          await finish(sitter ? 'Notes saved.' : 'Link made. Send it to your sitter.')
+        }}
+      >
+        {!sitter && (
+          <p>
+            Anyone with the link can see and tick off this trip's watering, with plant names, photos and rooms. It
+            needs no account, shows nothing else, and stops the day after you're back.
+          </p>
+        )}
+        <TextArea
+          label="Notes"
+          name="notes"
+          maxLength={1000}
+          defaultValue={sitter?.notes ?? ''}
+          hint="Such as where the watering can is. Leave out door codes and your address."
+        />
+      </Form>
+    )
+  }
+
+  if (step === 'unsit' && trip) {
+    return (
+      <Form
+        key="unsit"
+        title="Turn off the sitter's link?"
+        submit="Turn off link"
+        danger
+        cancel="Keep it"
+        onCancel={() => go('plan')}
+        onSubmit={async () => {
+          await api.removeSitter(trip.id)
+          await finish('Link turned off.')
+        }}
+      >
+        <p>It stops working right away, for good. You can make a new one. What the sitter logged stays.</p>
       </Form>
     )
   }
@@ -228,6 +277,7 @@ export function Away(props: {
           <ByRoom rows={away.map(({ item, away }) => ({ item, words: awayWords(away) }))} />
         )}
       </section>
+      {trip.sitterReady && <SitterLink trip={trip} onNotes={() => go('sitter')} onOff={() => go('unsit')} />}
       <div className="divide-y divide-line border-y border-line">
         {undated.length > 0 && (
           <Fold as="h3" title="Potluck can't tell" value={undated.length} open={false}>
@@ -264,6 +314,62 @@ export function Away(props: {
         </Button>
       </SheetActions>
     </Sheet>
+  )
+}
+
+/** Where the plant sitter's link is made, sent and turned off. */
+function SitterLink({ trip, onNotes, onOff }: { trip: Trip; onNotes: () => void; onOff: () => void }) {
+  const [said, setSaid] = useState('')
+  const { sitter } = trip
+  const canShare = typeof navigator.share === 'function'
+
+  async function send(link: string) {
+    try {
+      if (canShare) await navigator.share({ title: 'Plant sitting', url: link })
+      else {
+        await navigator.clipboard.writeText(link)
+        setSaid('Link copied.')
+      }
+    } catch (err) {
+      // They closed the share menu.
+      if (err instanceof DOMException && err.name === 'AbortError') return
+      setSaid("Couldn't do that. Press and hold the link instead.")
+    }
+  }
+
+  return (
+    <section>
+      <h3 className="text-lg leading-[1.15]">Plant sitter</h3>
+      {sitter ? (
+        <>
+          <p className="mt-1 text-muted">
+            Anyone with this link can tick off this trip's watering, until the day you're back.
+          </p>
+          <a href={sitter.link} target="_blank" rel="noreferrer" className="mt-2 block text-[0.9375rem] break-all text-accent underline underline-offset-4">
+            {sitter.link}
+          </a>
+          <p role="status" className="font-semibold">
+            {said}
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-x-5">
+            <Button onClick={() => void send(sitter.link)}>{canShare ? 'Send link' : 'Copy link'}</Button>
+            <Button look="quiet" onClick={onNotes}>
+              {sitter.notes ? 'Change notes' : 'Add notes'}
+            </Button>
+            <Button look="quiet" onClick={onOff}>
+              Turn off link
+            </Button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="mt-1 text-muted">Someone looking after them? Give them a link to tick things off, with no account.</p>
+          <Button className="mt-2" onClick={onNotes}>
+            Make a sitter link
+          </Button>
+        </>
+      )}
+    </section>
   )
 }
 

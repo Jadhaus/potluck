@@ -23,6 +23,8 @@ const configSchema = z.object({
   // Claude's own way in, through an Access application of its own: both, or none for no Claude.
   CLAUDE_URL: optional(z.string().regex(/^https:\/\/[^/?#\s]+\/mcp$/)),
   CLAUDE_ACCESS_AUD: optional(z.string().min(1)),
+  // Where plant sitters open their link, with no sign-in: an address of its own, or none for no links.
+  SITTER_URL: optional(z.string().regex(/^(https:\/\/[^/?#\s]+|http:\/\/127\.0\.0\.1:\d+)$/)),
 }).superRefine((config, ctx) => {
   const { CLAUDE_URL, CLAUDE_ACCESS_AUD } = config
   if (Boolean(CLAUDE_URL) !== Boolean(CLAUDE_ACCESS_AUD)) {
@@ -31,6 +33,10 @@ const configSchema = z.object({
   // The same application for both would let Claude's sign-in past its own limits, into the whole API.
   if (CLAUDE_ACCESS_AUD && CLAUDE_ACCESS_AUD === config.ACCESS_AUD) {
     ctx.addIssue({ code: 'custom', path: ['CLAUDE_ACCESS_AUD'], message: 'Same as ACCESS_AUD' })
+  }
+  // Everything at the sitter's address skips sign-in, so nothing else can live there.
+  if (config.SITTER_URL && CLAUDE_URL && new URL(config.SITTER_URL).host === new URL(CLAUDE_URL).host) {
+    ctx.addIssue({ code: 'custom', path: ['SITTER_URL'], message: 'Same as CLAUDE_URL' })
   }
   const missing = accessSettings.filter((name) => !config[name])
   const nobodySignsIn = missing.length === accessSettings.length

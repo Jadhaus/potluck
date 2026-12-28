@@ -364,6 +364,8 @@ export const careEntrySchema = z.object({
   by: z.object({ id, name: z.string() }).nullable(),
   /** They asked Claude to log it. */
   withClaude: z.boolean(),
+  /** A plant sitter logged it, through their link. */
+  bySitter: z.boolean().optional(),
 })
 /** Sent when care is refused because it was already done that day: the latest for each. */
 export const alreadySchema = z.array(
@@ -614,8 +616,42 @@ export const tripSchema = z
         away: z.array(day),
       }),
     ),
+    /** The plant sitter's link, or null while there's none. */
+    sitter: z.object({ link: z.url(), notes: z.string().nullable() }).nullable(),
+    /** This Potluck has an address for sitters. */
+    sitterReady: z.boolean(),
   })
   .nullable()
+export const sitterInput = z.object({ notes: z.string().trim().max(1000).nullable() })
+/** All that a plant sitter's link shows. Nothing about who lives here, or any other plant. */
+export const sitSchema = z.object({
+  startsOn: day,
+  endsOn: day,
+  /** Where the plants are. Ticks count for this day. */
+  today: day,
+  notes: z.string().nullable(),
+  tasks: z.array(
+    z.object({
+      /** Of the pot, or of a plant with none. */
+      id,
+      job: z.enum(['WATER', 'CHANGE_WATER']),
+      pot: containerSummary.omit({ id: true, location: true }).nullable(),
+      room: z.string().nullable(),
+      plants: z.array(
+        z.object({ nickname: z.string().nullable(), species: z.string().nullable(), photo: id.nullable() }),
+      ),
+      /** How the soil should feel first, such as "the top inch is dry". */
+      when: z.string().nullable(),
+      /** What it got last time. */
+      amountMl: z.number().nullable(),
+      /** The days it needs water, from today on. */
+      days: z.array(day),
+      /** The entry a sitter logged today. */
+      done: id.nullable(),
+    }),
+  ),
+})
+export const sitDone = z.object({ id })
 
 /** The mix that suits a pot, or null when nothing in it has a guide that says. */
 export const soilSuggestionSchema = z
@@ -669,6 +705,8 @@ export type SupplyPatch = z.infer<typeof supplyPatch>
 export type Supply = z.infer<typeof supplySchema>
 export type TripInput = z.infer<typeof tripInput>
 export type Trip = NonNullable<z.infer<typeof tripSchema>>
+export type SitterInput = z.infer<typeof sitterInput>
+export type Sit = z.infer<typeof sitSchema>
 export type FreshSoilInput = z.infer<typeof freshSoilInput>
 export type Destination = z.infer<typeof destination>
 export type Propagation = z.infer<typeof propagation>

@@ -16,6 +16,7 @@ import { sendPush, type SendPush } from './reminders/push.js'
 import { reminderRoutes } from './reminders/routes.js'
 import { plantRoutes } from './plants/routes.js'
 import { tripRoutes } from './trips/routes.js'
+import { sitterSite } from './trips/sitter.js'
 
 interface AppOptions {
   database: Database
@@ -24,6 +25,8 @@ interface AppOptions {
   signIn?: SignIn
   /** How Claude gets in, as one person at a time. Without it, Claude can't. */
   claude?: ClaudeSignIn
+  /** Where sitters open their link. Everything there skips sign-in. Without it, there are no links. */
+  sitterUrl?: string
   /** The built client. Without it, only the API is served. */
   clientDir?: string
   /** Where photos are kept. */
@@ -37,6 +40,7 @@ export function createApp({
   logger = pino({ level: 'silent' }),
   signIn,
   claude,
+  sitterUrl,
   clientDir,
   photosDir = 'uploads',
   push = sendPush,
@@ -57,6 +61,13 @@ export function createApp({
   )
   app.use(express.json())
 
+  // Its own address gets the sitter's page and nothing else, before anything that needs a sign-in.
+  if (sitterUrl) {
+    const { host } = new URL(sitterUrl)
+    const site = sitterSite(database, files, clientDir)
+    app.use((req, res, next) => (req.headers.host === host ? site(req, res, next) : next()))
+  }
+
   app.get('/api/health', async (req, res) => {
     try {
       await pingDatabase(database)
@@ -73,7 +84,7 @@ export function createApp({
   app.use('/api', reminderRoutes(database, push))
   app.use('/api', photoRoutes(database, files))
   app.use('/api', exportRoutes(database, files))
-  app.use('/api', tripRoutes(database))
+  app.use('/api', tripRoutes(database, sitterUrl))
   app.use('/api', plantRoutes(database, files))
 
   app.use('/api', (_req, res) => {

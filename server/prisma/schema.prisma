@@ -117,6 +117,10 @@ model Trip {
   startsOn  DateTime @db.Date
   /// The day they're back, when they can water again.
   endsOn    DateTime @db.Date
+  /// The secret in the plant sitter's link. Null while there's none, and never exported.
+  sitterKey   String? @unique
+  /// What everyone here wants the sitter to know.
+  sitterNotes String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
@@ -481,6 +485,8 @@ enum CareSource {
   ASSISTANT
   SENSOR
   IMPORT
+  /// A plant sitter, through their link. They have no account, so doneBy is null.
+  SITTER
 }
 
 /// One job someone put off, for a pot or for a plant with no pot. It's no care, so

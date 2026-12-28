@@ -175,6 +175,15 @@ export function TextField(all: Labelled & ComponentProps<'input'>) {
   )
 }
 
+export function TextArea(all: Labelled & ComponentProps<'textarea'>) {
+  const { label, optional = !all.required, hint, ...props } = all
+  return (
+    <Field label={label} optional={optional} hint={hint} name={props.name}>
+      {(control) => <textarea {...control} rows={4} className={`${field} py-2`} {...props} />}
+    </Field>
+  )
+}
+
 export function SelectField(all: Labelled & ComponentProps<'select'>) {
   const { label, optional = !all.required, hint, ...props } = all
   return (

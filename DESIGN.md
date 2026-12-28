@@ -420,6 +420,12 @@ Never fold away a warning, or a question that has to be answered before there's 
   says so.
 - From 3 days before, Today has a **Before you leave** row, and the plan gets **Log watering**, with everything
   ticked. It's worked out again each time it's opened, so it says it's a forecast.
+- **Plant sitter** is there only when this Potluck has an address for sitters. Before a link is made, the form
+  says who can use it and what it shows. Then: the link, **Send link** (or **Copy link**), notes, **Turn off link**.
+- The sitter's page has no tabs and no sign-in. Notes come first, then **Today** by room, then **Coming up** by
+  day. Its plates are larger (80px), because a sitter doesn't know the plants. A row says how the soil should
+  feel and the last amount, and ticking one never moves another.
+- It never names who lives here. History says "by the plant sitter".
 
 ### Cuttings
 

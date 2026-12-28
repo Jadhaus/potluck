@@ -44,6 +44,7 @@ import {
   type PropagationPatch,
   type RecipeInput,
   type ReminderInput,
+  type SitterInput,
   type TripInput,
   type SupplyInput,
   type SupplyPatch,
@@ -223,6 +224,9 @@ export const api = {
   removeSupply: (id: string) => call(idOnly, `/supplies/${id}`, undefined, 'DELETE'),
   /** Plans a trip, or moves the one that's planned. */
   setTrip: (input: TripInput) => call(tripSchema, '/trip', input, 'PUT'),
+  /** Makes the plant sitter's link, or changes its notes. */
+  setSitter: (id: string, input: SitterInput) => call(tripSchema, `/trips/${id}/sitter`, input, 'PUT'),
+  removeSitter: (id: string) => call(tripSchema, `/trips/${id}/sitter`, undefined, 'DELETE'),
   removeTrip: (id: string) => call(idOnly, `/trips/${id}`, undefined, 'DELETE'),
   /** Forgets what a pot's soil checks taught. */
   startOver: (potId: string) => call(idOnly, `/containers/${potId}/soil-checks`, undefined, 'DELETE'),

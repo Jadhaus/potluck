@@ -190,7 +190,7 @@ export function People(props: {
           ))}
         </ul>
       )}
-      <div className="border-y border-line">
+      <div className="divide-y divide-line border-y border-line">
         <GoRow title="Daily reminder" value={reminderWords(reminder)} onClick={() => go('reminder')} />
         {claude && (
           <GoRow title="Claude" value={accessWords(claude.access)} onClick={() => go('claude')} />

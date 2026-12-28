@@ -34,7 +34,7 @@ afterAll(() => database.$disconnect())
 
 describe('who gets in', () => {
   it('shows nothing to someone who is not signed in, except that the app is up', async () => {
-    for (const path of ['/me', '/people', '/plants', '/containers', '/locations', '/season', '/nope']) {
+    for (const path of ['/me', '/people', '/plants', '/containers', '/locations', '/season', '/export', '/nope']) {
       await request(app).get(`/api${path}`).expect(401)
     }
     await request(app).post('/api/care').send({}).expect(401)

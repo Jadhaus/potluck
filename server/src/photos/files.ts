@@ -1,4 +1,4 @@
-import { mkdir, rename, rm, writeFile } from 'node:fs/promises'
+import { access, mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import readExif from 'exif-reader'
 import sharp from 'sharp'
@@ -65,6 +65,7 @@ export function photoFiles(dir: string) {
   return {
     path,
     remove,
+    has: (id: string) => access(path(id, 'large')).then(() => true, () => false),
     async save(id: string, { large, small }: { large: Buffer; small: Buffer }) {
       await mkdir(root, { recursive: true })
       await write(path(id, 'large'), large)

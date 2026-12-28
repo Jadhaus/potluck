@@ -4,6 +4,7 @@ import { pino, type Logger } from 'pino'
 import { pinoHttp } from 'pino-http'
 import { ZodError } from 'zod'
 import { claudeRoutes, type ClaudeSignIn } from './claude/routes.js'
+import { exportRoutes } from './export/routes.js'
 import { type Database, pingDatabase } from './lib/database.js'
 import { AlreadyDone, RequestError } from './lib/errors.js'
 import { serveClient } from './lib/client.js'
@@ -70,6 +71,7 @@ export function createApp({
   app.use('/api', peopleRoutes(database, signIn, claude?.url))
   app.use('/api', reminderRoutes(database, push))
   app.use('/api', photoRoutes(database, files))
+  app.use('/api', exportRoutes(database, files))
   app.use('/api', plantRoutes(database, files))
 
   app.use('/api', (_req, res) => {

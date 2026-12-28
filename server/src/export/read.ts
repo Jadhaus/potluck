@@ -30,7 +30,8 @@ export function readEverything(database: Database) {
         Postponement: await tx.postponement.findMany(),
         Problem: await tx.problem.findMany({ orderBy: [{ foundOn: 'asc' }, { createdAt: 'asc' }] }),
         Treatment: await tx.treatment.findMany({ orderBy: [{ doneOn: 'asc' }, { createdAt: 'asc' }] }),
-        Trip: await tx.trip.findMany({ orderBy: { startsOn: 'asc' } }),
+        // A sitter's link opens without a sign-in, so its secret stays here.
+        Trip: await tx.trip.findMany({ orderBy: { startsOn: 'asc' }, omit: { sitterKey: true } }),
         Photo: await tx.photo.findMany({ orderBy: [{ takenOn: 'asc' }, { createdAt: 'asc' }] }),
         // Only what puts a name to care and plants. Emails are how people sign in.
         Person: await tx.person.findMany({ select: { id: true, name: true }, orderBy: { createdAt: 'asc' } }),

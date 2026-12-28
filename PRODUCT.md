@@ -76,6 +76,7 @@ It's working when:
   already watered or fertilized a plant that day, the app says who and asks before saving another.
   A pest or disease has a treatment of its own, with follow-ups until it's gone.
   Before a trip, see what to water on the way out and what will need water while everyone is away.
+  A plant sitter can tick that off from a link, with no account, and sees nothing else.
   A pot's moss pole has its own dates for wetting it, tying in new growth and extending it.
   Each plant is someone's or shared, and lists narrow to mine or shared. Add photos of a plant,
   compare any two, and choose to be reminded to take a new one. Install it on a phone, and get one

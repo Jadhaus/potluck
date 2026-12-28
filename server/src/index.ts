@@ -24,6 +24,7 @@ const app = createApp({
   database,
   signIn,
   claude,
+  sitterUrl: config.SITTER_URL,
   clientDir: config.CLIENT_DIR,
   photosDir: config.PHOTOS_DIR,
 })
@@ -34,7 +35,7 @@ const server = app.listen(config.API_PORT, config.API_HOST, (err) => {
     logger.fatal({ err }, 'could not start')
     process.exit(1)
   }
-  logger.info(`Potluck server on http://${config.API_HOST}:${config.API_PORT}, sign-in ${signIn ? 'on' : 'off'}, Claude ${claude ? 'on' : 'off'}`)
+  logger.info(`Potluck server on http://${config.API_HOST}:${config.API_PORT}, sign-in ${signIn ? 'on' : 'off'}, Claude ${claude ? 'on' : 'off'}, sitter links ${config.SITTER_URL ? 'on' : 'off'}`)
 })
 
 // They go to people, so there are none without sign-in.

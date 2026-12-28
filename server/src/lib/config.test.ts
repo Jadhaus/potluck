@@ -50,4 +50,13 @@ describe('loadConfig', () => {
     const same = { CLAUDE_URL: 'https://claude.example.com/mcp', CLAUDE_ACCESS_AUD: access.ACCESS_AUD }
     expect(() => loadConfig({ ...base, ...access, ...same })).toThrow('CLAUDE_ACCESS_AUD')
   })
+
+  it('only takes an address of its own for sitters', () => {
+    const sitter = { SITTER_URL: 'https://sitter.example.com' }
+    expect(loadConfig({ ...base, ...access, ...sitter })).toMatchObject(sitter)
+    expect(() => loadConfig({ ...base, ...access, SITTER_URL: 'http://sitter.example.com' })).toThrow('SITTER_URL')
+    expect(() => loadConfig({ ...base, ...access, SITTER_URL: 'https://sitter.example.com/sit' })).toThrow('SITTER_URL')
+    const claude = { CLAUDE_URL: 'https://sitter.example.com/mcp', CLAUDE_ACCESS_AUD: 'other' }
+    expect(() => loadConfig({ ...base, ...access, ...claude, ...sitter })).toThrow('SITTER_URL')
+  })
 })

@@ -9,7 +9,8 @@ export default defineConfig({
     // quietly start on a different address.
     port: 5174,
     strictPort: true,
-    proxy: { '/api': `http://127.0.0.1:${process.env.API_PORT ?? 3011}` },
+    // Keeps the address that was opened, which is how the server knows a sitter's.
+    proxy: { '/api': { target: `http://127.0.0.1:${process.env.API_PORT ?? 3011}`, changeOrigin: false } },
   },
   test: {
     environment: 'jsdom',

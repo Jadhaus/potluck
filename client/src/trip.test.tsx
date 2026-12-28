@@ -43,6 +43,8 @@ const planned = (startsOn: string): Trip => ({
   id: 't',
   startsOn,
   endsOn: inDays(20),
+  sitter: null,
+  sitterReady: false,
   waterings: [
     { id: 'a', before: 'DUE', away: [] },
     { id: 'b', before: 'EARLY', away: [inDays(8)] },
@@ -140,4 +142,27 @@ it('stays off Today until the trip is close, and says nothing about leaving once
   fireEvent.click(await screen.findByRole('button', { name: /Going away/ }))
   expect(screen.queryByRole('heading', { name: /Water before you leave/ })).toBeNull()
   expect(section("Needs water while you're away")).toHaveTextContent('Mint')
+})
+
+it("makes a sitter's link, and turns it off", async () => {
+  trip = { ...planned(inDays(1)), sitterReady: true }
+  const link = 'https://sitter.example.com/sit#secret'
+  vi.mocked(fetch).mockImplementation(((plain) => async (path, init) => {
+    if (!String(path).endsWith('/sitter')) return plain(path, init)
+    sent.push({ method: init!.method!, path: String(path), body: init?.body && JSON.parse(String(init.body)) })
+    const notes = init?.body ? (JSON.parse(String(init.body)) as { notes: string }).notes : null
+    trip = { ...trip!, sitter: init?.method === 'PUT' ? { link, notes } : null }
+    return Response.json(trip)
+  })(vi.mocked(fetch).getMockImplementation()!))
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: /Before you leave/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Make a sitter link' }))
+  fireEvent.change(screen.getByLabelText(/^Notes/), { target: { value: 'Under the sink' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Make link' }))
+  expect(await screen.findByRole('link', { name: link })).toBeVisible()
+  expect(sent[0]).toEqual({ method: 'PUT', path: '/api/trips/t/sitter', body: { notes: 'Under the sink' } })
+
+  fireEvent.click(screen.getByRole('button', { name: 'Turn off link' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Turn off link' }))
+  expect(await screen.findByRole('button', { name: 'Make a sitter link' })).toBeVisible()
 })

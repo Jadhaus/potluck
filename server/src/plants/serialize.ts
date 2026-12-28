@@ -156,6 +156,7 @@ export const toCareEntry = (row: CareRow): ApiCareEntry => ({
   loggedAt: row.createdAt.toISOString(),
   by: row.doneBy,
   withClaude: row.source === 'ASSISTANT',
+  ...(row.source === 'SITTER' && { bySitter: true }),
 })
 const lastWatering = ([latest]: CareRow[]) => (latest ? toCareEntry(latest) : null)
 

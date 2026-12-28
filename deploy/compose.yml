@@ -78,6 +78,8 @@ services:
       # Claude's own way in. Without both, Claude can't connect.
       CLAUDE_URL: ${CLAUDE_URL:-}
       CLAUDE_ACCESS_AUD: ${CLAUDE_ACCESS_AUD:-}
+      # Where plant sitters open their link, with no sign-in. Without it, there are no links.
+      SITTER_URL: ${SITTER_URL:-}
     volumes:
       - photos:/photos
     ports:

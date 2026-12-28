@@ -412,19 +412,20 @@ export function sinceWords({ on, loggedAt }: Pick<CareEntry, 'on' | 'loggedAt'>)
 }
 
 /** "by Sam, with Claude", so it's clear a chat logged it. */
-export const byWords = ({ by, withClaude }: Pick<CareEntry, 'by' | 'withClaude'>) =>
-  [by && `by ${by.name}`, withClaude && 'with Claude'].filter(Boolean).join(', ')
+export const byWords = ({ by, withClaude, bySitter }: Pick<CareEntry, 'by' | 'withClaude' | 'bySitter'>) =>
+  [by && `by ${by.name}`, withClaude && 'with Claude', bySitter && 'by the plant sitter'].filter(Boolean).join(', ')
 
 const doneTo = (kind: CareKind) => (kind === 'FERTILIZE' ? 'fertilized' : 'watered')
 
 /** "Watered 2 hours ago by Sam", without a name when it was me or isn't known. */
 export const recentWords = (entry: CareEntry, me: Person | null) =>
-  `${capital(doneTo(entry.kind))} ${sinceWords(entry)}${entry.by && entry.by.id !== me?.id ? ` by ${entry.by.name}` : ''}`
+  `${capital(doneTo(entry.kind))} ${sinceWords(entry)}${entry.bySitter ? ' by the plant sitter' : entry.by && entry.by.id !== me?.id ? ` by ${entry.by.name}` : ''}`
 
 /** "Sam already watered it 2 hours ago." */
 export function alreadyWords(entry: CareEntry, me: Person | null): string {
   const done = `already ${doneTo(entry.kind)}`
   const since = sinceWords(entry)
+  if (entry.bySitter) return `The plant sitter ${done} it ${since}.`
   if (!entry.by) return `It was ${done} ${since}.`
   return `${entry.by.id === me?.id ? 'You' : entry.by.name} ${done} it ${since}.`
 }

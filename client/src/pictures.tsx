@@ -16,21 +16,28 @@ export const photoUrl = ({ id }: Photo, size: 'large' | 'small') =>
   `/api/photos/${id}${size === 'small' ? '/small' : ''}`
 
 /** The latest photo, or a drawing until there is one. The name is always beside it. */
-export function Plate(props: { of: 'pot' | 'plant'; id: string; photo?: Photo | null }) {
-  const { of, id, photo } = props
+export function Plate(props: {
+  of: 'pot' | 'plant'
+  id: string
+  photo?: Photo | null
+  /** The picture itself, where a photo's address can't be opened. */
+  src?: string
+  large?: boolean
+}) {
+  const { of, id, photo, src = photo ? photoUrl(photo, 'small') : undefined, large } = props
   const [broken, setBroken] = useState<string>()
   return (
     <span
       aria-hidden
-      className={`size-12 shrink-0 rounded-full border-[2.5px] p-0.5 ${rimFor(id)}`}
+      className={`${large ? 'size-20' : 'size-12'} shrink-0 rounded-full border-[2.5px] p-0.5 ${rimFor(id)}`}
     >
-      {photo && broken !== photo.id ? (
+      {src && broken !== src ? (
         <img
-          src={photoUrl(photo, 'small')}
+          src={src}
           alt=""
           loading="lazy"
           className="size-full rounded-full object-cover dark:brightness-[.82]"
-          onError={() => setBroken(photo.id)}
+          onError={() => setBroken(src)}
         />
       ) : (
       <span className="grid size-full place-items-center rounded-full bg-soft text-leaf">

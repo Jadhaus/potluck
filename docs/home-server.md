@@ -108,7 +108,7 @@ In Potluck, choose **Settings**, then **Your data**. Anyone who can sign in can 
 | `photos` | Every photo, as Potluck keeps it: up to 1600 pixels |
 | `potluck.json` | Every record exactly as it's saved, for another app or a script |
 
-It leaves out email addresses, daily reminders, notification keys, and what Claude may do. It's a copy to keep or take elsewhere, not a backup: Potluck can't load it back in.
+It leaves out email addresses, daily reminders, notification keys, what Claude may do, and the secret in a [sitter's link](plant-sitters.md). It's a copy to keep or take elsewhere, not a backup: Potluck can't load it back in.
 
 ## Bring your plants from your computer
 

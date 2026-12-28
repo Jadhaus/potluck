@@ -411,13 +411,16 @@ export function claudeTools(database: Database, person: Person, log: Pick<Logger
         plantId: id,
         how: endingInput.shape.how,
         on,
+        cause: endingInput.shape.cause.describe(
+          'Only for one that died, and only if the person said or agreed. MOVE is shock from repotting or moving. Leave out if nobody knows.',
+        ),
         notes: endingInput.shape.notes.optional(),
       }),
       annotations: { ...edits, idempotentHint: false },
     },
-    ({ plantId, how, on, notes }) =>
+    ({ plantId, how, on, cause, notes }) =>
       answer(async () => {
-        await endPlant(database, plantId, endingInput.parse({ how, on: on ?? today(), notes: notes ?? null }))
+        await endPlant(database, plantId, endingInput.parse({ how, on: on ?? today(), cause, notes: notes ?? null }))
         return plantAnswer(await plantDetail(database, plantId))
       }),
   )

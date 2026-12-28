@@ -326,7 +326,7 @@ export function toPlant(
     parents: row.parents.map(({ parent }) => toPlantSummary(parent)),
     ended:
       row.ending && row.endedOn
-        ? { how: row.ending, on: toDay(row.endedOn), notes: row.endingNotes }
+        ? { how: row.ending, on: toDay(row.endedOn), cause: row.endingCause, notes: row.endingNotes }
         : null,
     ...toSchedule(row, current?.container, season, learned, mediumOf(row.propagation, current)),
     next: next ?? null,

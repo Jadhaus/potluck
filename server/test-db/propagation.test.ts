@@ -296,9 +296,9 @@ describe('a plant that is gone', () => {
     const [one, two] = await cut({ parentIds: [parent.id], count: 2, to: together })
     const ending = `/plants/${one?.id}/ending`
     await send('put', ending, { how: 'DIED', on: '2026-05-01', notes: null }, 409, 'on')
-    const gone = await send<PlantDetail>('put', ending, { how: 'DIED', on: '2026-06-20', notes: 'Went soft' })
+    const gone = await send<PlantDetail>('put', ending, { how: 'DIED', on: '2026-06-20', cause: 'TOO_MUCH_WATER', notes: 'Went soft' })
     expect(gone).toMatchObject({
-      ended: { how: 'DIED', on: '2026-06-20', notes: 'Went soft' },
+      ended: { how: 'DIED', on: '2026-06-20', cause: 'TOO_MUCH_WATER', notes: 'Went soft' },
       placement: null,
       history: [{ endedOn: '2026-06-20' }],
       next: null,
@@ -311,7 +311,9 @@ describe('a plant that is gone', () => {
     await potUp(one!.id, { to: inPot(await addPot()), on: '2026-07-01' }, 409)
 
     // The wrong day or the wrong plant can both be put right.
-    await send('put', ending, { how: 'GIVEN_AWAY', on: '2026-06-22', notes: null })
+    await send('put', ending, { how: 'GIVEN_AWAY', on: '2026-06-22', cause: 'PESTS', notes: null }, 400, 'cause')
+    const given = await send<PlantDetail>('put', ending, { how: 'GIVEN_AWAY', on: '2026-06-22', notes: null })
+    expect(given.ended).toMatchObject({ how: 'GIVEN_AWAY', cause: null })
     expect((await plantNow(one!.id)).history[0]?.endedOn).toBe('2026-06-22')
     expect(await send('delete', ending)).toMatchObject({ ended: null, placement: { endedOn: null } })
     expect(await get('/plants/past')).toEqual([])

@@ -408,7 +408,11 @@ from** and **Grown from it**. Each generation is indented under the last, and ev
 - **Died or gone** asks what happened: it didn't make it, given away, sold or lost. It leaves the lists
   and dates, and its photos and history stay in **Past plants**, a quiet link at the end of Plants.
   **It's still here, bring it back** undoes it.
-- Say what happened in plain words. Don't console, and don't ask why.
+- Say what happened in plain words. Don't console.
+- Only one that died has a **Likely cause**. It's optional, starts at "Not sure", and always reads "likely".
+- When 3 or more plants shared a cause in the last 2 years, **Past plants** starts with a line that says how
+  many of how many, then what in Potluck could help. It never says who cared for them. Old age and cuttings
+  that never got a pot aren't counted.
 - **Remove** is only for something added by mistake.
 
 ### Care guide

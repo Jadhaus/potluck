@@ -1,4 +1,5 @@
 import {
+  alreadySchema,
   careEntrySchema,
   containerDetailSchema,
   containerSchema,
@@ -9,6 +10,7 @@ import {
   plantDetailSchema,
   plantSchema,
   seasonSchema,
+  type Already,
   type CareInput,
   type CarePatch,
   type ContainerInput,
@@ -37,13 +39,15 @@ export class ApiError extends Error {
     message: string,
     /** The input it's about, if it's about one. */
     readonly field?: string,
+    /** What was already done that day, if that's why. */
+    readonly already?: Already,
   ) {
     super(message)
   }
 }
 
 const idOnly = z.object({ id: z.string() })
-const errorBody = z.object({ error: z.string(), field: z.string().optional() })
+const errorBody = z.object({ error: z.string(), field: z.string().optional(), already: alreadySchema.optional() })
 
 /** A file is sent as it is, and anything else as JSON. */
 async function call<T>(
@@ -86,7 +90,7 @@ async function call<T>(
     if (response.status === 403) {
       signIn.dispatchEvent(new CustomEvent('refused', { detail: problem?.error }))
     }
-    throw new ApiError(problem?.error ?? 'Something went wrong. Try again.', problem?.field)
+    throw new ApiError(problem?.error ?? 'Something went wrong. Try again.', problem?.field, problem?.already)
   }
   return schema.parse(data)
 }

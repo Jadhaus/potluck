@@ -1,11 +1,11 @@
-import type { CareEntry, Location } from '@potluck/shared'
-import { useEffect, useState } from 'react'
+import type { CareEntry, CareInput, Location } from '@potluck/shared'
+import { useEffect, useRef, useState } from 'react'
 import { api, ApiError, type Everything } from './api'
 import { target, type Subject } from './care'
 import { DayField, read, type FormProps } from './forms'
+import { useMe } from './owners'
 import { Checkbox, Form, SelectField } from './ui'
 import {
-  agoWords,
   careWords,
   describeContainer,
   listPlants,
@@ -13,6 +13,7 @@ import {
   nameAll,
   plantName,
   plantsIn,
+  recentWords,
   tellApartBelow,
   today,
 } from './words'
@@ -136,13 +137,61 @@ export function LogRoom(props: FormProps & { from?: { roomId: string; due?: stri
     picked[item.id] ?? (!already(item) && (!due || due.includes(item.id)))
   const ticked = room?.items.filter(isTicked) ?? []
 
+  const me = useMe()
+  const seen = useRef<string[]>([])
+  const [news, setNews] = useState<Record<string, CareEntry>>({})
+
+  /** Its last watering, counting any that only turned up when saving. */
+  function wateredWords({ id, lastWatering }: Item): string | null {
+    const newer = news[id]
+    const last = newer && (!lastWatering || newer.on >= lastWatering.on) ? newer : lastWatering
+    return last && recentWords(last, me)
+  }
+
+  /** Asks when someone else got to any of them since the list loaded. */
+  async function log(input: CareInput): Promise<void> {
+    try {
+      await api.logCare({ ...input, seen: seen.current })
+    } catch (err) {
+      if (!(err instanceof ApiError && err.already)) throw err
+      seen.current.push(...err.already.map(({ entry }) => entry.id))
+      const waterings = err.already.filter(({ entry }) => entry.kind !== 'FERTILIZE')
+      setNews((now) => ({
+        ...now,
+        ...Object.fromEntries(waterings.map(({ to, entry }) => [to, entry])),
+      }))
+      const unexpected = err.already.filter(({ to, entry }) => {
+        const item = items.find(({ id }) => id === to)
+        return entry.kind === 'FERTILIZE' || !item || !already(item)
+      })
+      // They were shown as watered, and ticked anyway.
+      if (unexpected.length === 0) return log(input)
+      const ids = new Set(unexpected.map(({ to }) => to))
+      const names = items.filter(({ id }) => ids.has(id)).map(({ name }) => name)
+      const [few, more] = [names.slice(0, 3), names.length - 3]
+      const which = new Intl.ListFormat('en').format(more > 0 ? [...few, `${more} more`] : few)
+      const one = names.length === 1
+      const [only, ...rest] = kinds
+      if (only && rest.length === 0) {
+        setPicked((now) => ({ ...now, ...Object.fromEntries([...ids].map((id) => [id, false])) }))
+        const done = lowerFirst(careWords[only])
+        throw new ApiError(
+          `${which} ${one ? 'was' : 'were'} already ${done} that day, so ${one ? "it's" : "they're"} unticked now. Check, then save again.`,
+        )
+      }
+      throw new ApiError(
+        `Some of this was already done that day for ${which}. Untick ${one ? 'it' : 'them'}, or save again to log it anyway.`,
+      )
+    }
+  }
+
   async function save(data: FormData) {
     if (kinds.length === 0) throw new ApiError('Tick at least one thing you did.')
     if (!room || ticked.length === 0) throw new ApiError('Tick at least one pot or plant.')
     if (lookup === 'busy') {
       throw new ApiError('Still checking what was already watered that day. Try again in a moment.')
     }
-    await api.logCare({
+    await log({
       to: ticked.map((item) => target(item.of)),
       kinds,
       on: read(data, 'on') ?? '',
@@ -207,10 +256,7 @@ export function LogRoom(props: FormProps & { from?: { roomId: string; due?: stri
               <Checkbox
                 key={item.id}
                 label={item.name}
-                hint={[
-                  item.inside,
-                  item.lastWatering && `Last watered ${agoWords(item.lastWatering.on)}`,
-                ]
+                hint={[item.inside, wateredWords(item)]
                   .filter(Boolean)
                   .join('\u00a0· ')}
                 name="items"

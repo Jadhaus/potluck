@@ -1,10 +1,10 @@
-import { potCare, type CareInput, type CareKind, type CarePatch } from '@potluck/shared'
+import { potCare, wateringKinds, type Already, type CareInput, type CareKind, type CarePatch } from '@potluck/shared'
 import type { Placement, Plant, Prisma } from '../generated/prisma/client.js'
 import type { Database } from '../lib/database.js'
-import { RequestError } from '../lib/errors.js'
+import { AlreadyDone, RequestError } from '../lib/errors.js'
 import { shortId } from '../lib/shortId.js'
 import { checkNotFuture } from './moves.js'
-import { careInclude, careNewestFirst, fromDay, isWatering } from './serialize.js'
+import { careInclude, careNewestFirst, fromDay, isWatering, toCareEntry } from './serialize.js'
 
 const isPotCare = (kind: CareKind) => (potCare as readonly CareKind[]).includes(kind)
 
@@ -121,6 +121,47 @@ async function checkTarget(
   return { plantId: plant.id }
 }
 
+/** Doing these twice in a day can harm a plant, so a second time has to be meant. */
+const onceADay: Partial<Record<CareKind, readonly CareKind[]>> = {
+  WATER: wateringKinds,
+  FERTILIZE: ['FERTILIZE'],
+}
+
+/** Refuses care that was already done that day, unless the person has seen that entry. */
+async function checkNotDone(
+  tx: Prisma.TransactionClient,
+  { to, kinds, seen = [] }: CareInput,
+  doneOn: Date,
+) {
+  const checked = kinds.flatMap((kind) => onceADay[kind] ?? [])
+  if (checked.length === 0) return
+  const pots = to.flatMap((one) => (one.kind === 'CONTAINER' ? one.containerId : []))
+  const plants = to.flatMap((one) => (one.kind === 'PLANT' ? one.plantId : []))
+  // Locked, so when two people save at once, the second one sees the first. In order, so they
+  // can't each wait for the other.
+  await tx.$queryRaw`SELECT 1 FROM "Container" WHERE id = ANY(${pots}) ORDER BY id FOR NO KEY UPDATE`
+  await tx.$queryRaw`SELECT 1 FROM "Plant" WHERE id = ANY(${plants}) ORDER BY id FOR NO KEY UPDATE`
+  const entries = await tx.careEntry.findMany({
+    where: {
+      doneOn,
+      kind: { in: checked },
+      OR: [{ containerId: { in: pots } }, { plantId: { in: plants } }],
+    },
+    orderBy: { createdAt: 'desc' },
+    include: careInclude,
+  })
+  const already = [...pots, ...plants].flatMap((id): Already =>
+    kinds.flatMap((kind) => {
+      const latest = entries.find(
+        (entry) =>
+          (entry.containerId ?? entry.plantId) === id && onceADay[kind]?.includes(entry.kind),
+      )
+      return latest && !seen.includes(latest.id) ? [{ to: id, entry: toCareEntry(latest) }] : []
+    }),
+  )
+  if (already.length > 0) throw new AlreadyDone(already)
+}
+
 /** Saves one entry for each kind on each target, and returns them. Saves all or nothing. */
 export function logCare(database: Database, input: CareInput, doneById?: string) {
   const { to, kinds, on, amountMl, customName, notes } = input
@@ -144,6 +185,7 @@ export function logCare(database: Database, input: CareInput, doneById?: string)
         })
       }
     }
+    await checkNotDone(tx, input, doneOn)
     await tx.careEntry.createMany({ data })
     return tx.careEntry.findMany({
       where: { id: { in: data.map(({ id }) => id) } },

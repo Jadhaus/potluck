@@ -1,3 +1,5 @@
+import type { Already } from '@potluck/shared'
+
 /** An error whose message is safe and useful to show to the person. */
 export class RequestError extends Error {
   constructor(
@@ -7,5 +9,12 @@ export class RequestError extends Error {
     readonly field?: string,
   ) {
     super(message)
+  }
+}
+
+/** Refuses care someone may not know was already done that day. */
+export class AlreadyDone extends RequestError {
+  constructor(readonly already: Already) {
+    super(409, 'This was already done that day.')
   }
 }

@@ -39,7 +39,7 @@ expected_photos() {
 # Adds new photos to the backup. The files never change, so the rest are already there.
 backup_photos() {
   mkdir -p "$REMOVED_PHOTOS"
-  chown "${BACKUP_OWNER:-0}" "$SAVED_PHOTOS" "$REMOVED_PHOTOS"
+  chown "$BACKUP_OWNER" "$SAVED_PHOTOS" "$REMOVED_PHOTOS"
   # Checked before anything is moved: an empty folder must not look like "all deleted".
   expected=$(expected_photos "$PGDATABASE") || fail "could not list the photos"
   for photo in $expected; do
@@ -54,7 +54,7 @@ backup_photos() {
     say "WARNING: photo $photo is missing, and no backup has it" >&2
   done
   for photo in $(photo_names "$PHOTOS"); do
-    [ -f "$SAVED_PHOTOS/$photo" ] || copy "$PHOTOS/$photo" "$SAVED_PHOTOS" "${BACKUP_OWNER:-0}" || fail "could not copy photo $photo"
+    [ -f "$SAVED_PHOTOS/$photo" ] || copy "$PHOTOS/$photo" "$SAVED_PHOTOS" "$BACKUP_OWNER" || fail "could not copy photo $photo"
   done
   for photo in $(photo_names "$SAVED_PHOTOS"); do
     # Marked with the time, to compare with the backups that are kept.
@@ -88,6 +88,7 @@ backup() {
   load "$partial" "$check" || fail "the backup could not be restored, so it was not kept"
   # After the database, so every photo it lists has already been written.
   backup_photos
+  chown "$BACKUP_OWNER" "$partial"
   mv "$partial" "$BACKUPS/$name"
   say "Saved $name and checked that it restores"
 

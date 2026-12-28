@@ -17,13 +17,14 @@ x-database-tools: &database-tools
     - ${BACKUP_DIR:-./backups}:/backups
     - photos:/photos
   environment:
-    PGHOST: postgres
+    PGHOST: potluck-postgres
     PGUSER: potluck
     PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in deploy/.env}
     PGDATABASE: potluck
     TZ: ${TZ:-UTC}
     BACKUP_TIME: ${BACKUP_TIME:-03:00}
     BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-30}
+    BACKUP_OWNER: ${BACKUP_OWNER:-0}
 
 services:
   postgres:
@@ -35,6 +36,11 @@ services:
       POSTGRES_DB: potluck
     volumes:
       - postgres_data:/var/lib/postgresql
+    networks:
+      default:
+        # A tunnel's network can hold another app's "postgres", so Potluck
+        # asks for its own by a name nothing else has.
+        aliases: [potluck-postgres]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U potluck -d potluck"]
       interval: 5s
@@ -53,7 +59,7 @@ services:
     <<: *app
     command: ["npx", "prisma", "migrate", "deploy"]
     environment: &app-environment
-      DATABASE_URL: postgresql://potluck:${POSTGRES_PASSWORD}@postgres:5432/potluck
+      DATABASE_URL: postgresql://potluck:${POSTGRES_PASSWORD}@potluck-postgres:5432/potluck
       TZ: ${TZ:-UTC}
     healthcheck: { disable: true }
     depends_on:

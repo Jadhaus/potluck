@@ -1,0 +1,91 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { Account } from './Account'
+import { api } from './api'
+
+const kim = { id: 'k', name: 'Kim', email: 'kim@example.com' }
+const sam = { id: 's', name: 'Sam', email: 'sam@example.com' }
+
+let answers: Record<string, () => Response>
+let sent: { path: string; method?: string; body?: string }[]
+
+beforeEach(() => {
+  sent = []
+  answers = {
+    'GET /api/me': () => Response.json(kim),
+    'GET /api/people': () => Response.json([kim, sam]),
+  }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (path: string, init: RequestInit) => {
+      if (init.method !== 'GET') sent.push({ path, method: init.method, body: init.body as string })
+      return answers[`${init.method} ${path}`]!()
+    }),
+  )
+})
+
+const show = () => render(<Account>The plants</Account>)
+async function openPeople() {
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: 'Signed in as Kim' }))
+  return screen.findByText('sam@example.com')
+}
+
+describe('Account', () => {
+  it('shows only the app when there is no sign-in', async () => {
+    answers['GET /api/me'] = () => Response.json(null)
+    show()
+    await waitFor(() => expect(fetch).toHaveBeenCalled())
+    expect(screen.getByText('The plants')).toBeInTheDocument()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('says why when someone is not on the list, in place of the app', async () => {
+    const error = "x@example.com isn't on this home's list."
+    answers['GET /api/me'] = () => Response.json({ error }, { status: 403 })
+    show()
+    expect(await screen.findByRole('alert')).toHaveTextContent(error)
+    expect(screen.queryByText('The plants')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Sign out/ })).toHaveAttribute('href', '/cdn-cgi/access/logout')
+  })
+
+  it("offers to sign in again when the login's own answer isn't JSON, and keeps the app", async () => {
+    show()
+    await screen.findByRole('button', { name: 'Signed in as Kim' })
+    answers['GET /api/plants/1'] = () => new Response('<html>', { status: 401 })
+    await expect(api.plant('1')).rejects.toThrow('Your sign-in has ended')
+    expect(await screen.findByRole('button', { name: 'Sign in again' })).toBeInTheDocument()
+    expect(screen.getByText('The plants')).toBeInTheDocument()
+  })
+
+  it('lists people, and only offers to remove the others', async () => {
+    await openPeople()
+    const list = within(screen.getByRole('list'))
+    expect(list.getByRole('button', { name: 'Remove Sam' })).toBeInTheDocument()
+    expect(list.queryByRole('button', { name: 'Remove Kim' })).not.toBeInTheDocument()
+  })
+
+  it('invites someone and says what happens next', async () => {
+    await openPeople()
+    fireEvent.click(screen.getByRole('button', { name: 'Invite someone' }))
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Ali' } })
+    fireEvent.change(screen.getByLabelText('Email they sign in with'), { target: { value: 'ali@example.com' } })
+    answers['POST /api/people'] = () =>
+      Response.json({ id: 'a', name: 'Ali', email: 'ali@example.com' }, { status: 201 })
+    fireEvent.click(screen.getByRole('button', { name: 'Invite' }))
+    expect(await screen.findByText(/Ali can now use Potluck/)).toBeInTheDocument()
+    expect(sent).toEqual([
+      { path: '/api/people', method: 'POST', body: JSON.stringify({ name: 'Ali', email: 'ali@example.com' }) },
+    ])
+  })
+
+  it('asks before removing someone', async () => {
+    await openPeople()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Sam' }))
+    expect(sent).toEqual([])
+    answers['DELETE /api/people/s'] = () => Response.json({ id: 's' })
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Sam' }))
+    expect(await screen.findByText(/Sam can't open Potluck any more/)).toBeInTheDocument()
+    expect(sent).toMatchObject([{ path: '/api/people/s', method: 'DELETE' }])
+  })
+})

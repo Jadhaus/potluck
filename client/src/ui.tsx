@@ -37,6 +37,13 @@ export function Button({
   )
 }
 
+/** Cloudflare Access answers this address itself, on every site it guards. */
+export const SignOut = ({ children }: { children: ReactNode }) => (
+  <a href="/cdn-cgi/access/logout" className={`inline-flex min-h-11 items-center font-semibold ${looks.quiet}`}>
+    {children}
+  </a>
+)
+
 const Problem = createContext<{ message: string; field?: string } | undefined>(undefined)
 
 /** A label, its control, and what's wrong with it if the server refused it. */

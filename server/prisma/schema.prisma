@@ -189,11 +189,27 @@ model CareEntry {
   customName  String?
   notes       String?
   source      CareSource @default(APP)
+  /// Who logged it. Null when nobody was signed in, as for everything before accounts.
+  doneBy      Person?    @relation(fields: [doneById], references: [id], onDelete: Restrict)
+  doneById    String?
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
 
   @@index([containerId, doneOn])
   @@index([plantId, doneOn])
+}
+
+/// Someone who may use this home's Potluck. One install is one household, so
+/// everyone here sees the same plants.
+model Person {
+  id        String      @id
+  name      String
+  /// How the sign-in service knows them. Always lower case.
+  email     String      @unique
+  /// Set when they're no longer let in. They're kept, so past care keeps its name.
+  removedAt DateTime?
+  createdAt DateTime    @default(now())
+  care      CareEntry[]
 }
 
 enum CareKind {

@@ -16,6 +16,7 @@ import { Router } from 'express'
 import type { Database } from '../lib/database.js'
 import { RequestError } from '../lib/errors.js'
 import { shortId } from '../lib/shortId.js'
+import { personOf } from '../people/signIn.js'
 import { careOfPlant, containerCare, correctCare, lastWateringOf, logCare, removeCare, wateredOn } from './care.js'
 import { nextCare } from './next.js'
 import { bringBack, postpone } from './postpone.js'
@@ -201,7 +202,7 @@ export function plantRoutes(database: Database) {
   })
 
   router.post('/care', async (req, res) => {
-    const saved = await logCare(database, careInput.parse(req.body))
+    const saved = await logCare(database, careInput.parse(req.body), personOf(res)?.id)
     res.status(201).json(saved.map(toCareEntry))
   })
 

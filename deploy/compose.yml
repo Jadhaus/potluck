@@ -64,7 +64,7 @@ services:
     init: true
     environment:
       <<: *app-environment
-      # Who may sign in, checked by the app (#7).
+      # Who may sign in, checked by the app. It won't start without these.
       ACCESS_TEAM_DOMAIN: ${ACCESS_TEAM_DOMAIN:-}
       ACCESS_AUD: ${ACCESS_AUD:-}
       OWNER_EMAIL: ${OWNER_EMAIL:-}

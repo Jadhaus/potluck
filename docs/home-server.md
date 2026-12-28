@@ -1,8 +1,6 @@
 # Running Potluck on a home server
 
-**Not ready for real use yet.** Potluck has no sign-in until [#7](https://github.com/Jadhaus/potluck/issues/7), so anyone who can open it can change everything. Until then, try it on the server itself, and don't point a web address at it.
-
-You need [Docker](https://www.docker.com/) with Compose, and Git.
+You need [Docker](https://www.docker.com/) with Compose, Git, and [sign-in through Cloudflare Access](sign-in.md). Potluck won't start here without sign-in, because anyone who could open it could change everything.
 
 ## Start it
 
@@ -18,13 +16,13 @@ Fill in `.env`, then:
 docker compose up -d --build --wait app backup
 ```
 
-Potluck is now at `http://127.0.0.1:3020`, on that machine only. It has its own database, separate from a development copy on the same computer.
+Potluck is now at `http://127.0.0.1:3020`, on that machine only. Opened there it can't tell who you are, so use the address you set up below. It has its own database, separate from a development copy on the same computer.
 
 Run every command below from the `deploy` folder.
 
 ## Open it on your phones
 
-Once sign-in exists, fill in the sign-in settings in `.env`, then have your Cloudflare Tunnel pass an HTTPS address on to port 3020, with Cloudflare Access in front of it. Phones need HTTPS to install Potluck and get notifications. If the tunnel runs in Docker, `127.0.0.1` means the tunnel itself, so put Potluck's `app` on the tunnel's Docker network and use `app:3011`.
+Have your Cloudflare Tunnel pass an HTTPS address on to port 3020, with Cloudflare Access in front of it. Phones need HTTPS to install Potluck and get notifications. If the tunnel runs in Docker, `127.0.0.1` means the tunnel itself, so put Potluck's `app` on the tunnel's Docker network and use `app:3011`.
 
 Keep the address and other home details in the tunnel's settings or `.env`. This repo is public.
 

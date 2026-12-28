@@ -18,7 +18,7 @@ import {
   type ScheduleKind,
   type ScheduleNumbers,
 } from '@potluck/shared'
-import type { CareEntry, Container, Location, Plant, Prisma, Schedule } from '../generated/prisma/client.js'
+import type { Container, Location, Plant, Prisma, Schedule } from '../generated/prisma/client.js'
 
 const newestFirst = [
   { startedOn: 'desc' },
@@ -36,6 +36,7 @@ export const careNewestFirst = [
 ] satisfies Prisma.CareEntryOrderByWithRelationInput[]
 export const careInclude = {
   container: { include: { location: true } },
+  doneBy: { select: { id: true, name: true } },
 } satisfies Prisma.CareEntryInclude
 
 export const isWatering = { kind: { in: [...wateringKinds] } } satisfies Prisma.CareEntryWhereInput
@@ -93,7 +94,7 @@ const toContainerSummary = (row: Container & { location: Location | null }): Con
   location: row.location && toLocation(row.location),
 })
 
-type CareRow = CareEntry & { container: (Container & { location: Location | null }) | null }
+type CareRow = Prisma.CareEntryGetPayload<{ include: typeof careInclude }>
 export const toCareEntry = (row: CareRow): ApiCareEntry => ({
   id: row.id,
   kind: row.kind,
@@ -102,6 +103,7 @@ export const toCareEntry = (row: CareRow): ApiCareEntry => ({
   amountMl: row.amountMl,
   customName: row.customName,
   notes: row.notes,
+  by: row.doneBy,
 })
 const lastWatering = ([latest]: CareRow[]) => (latest ? toCareEntry(latest) : null)
 

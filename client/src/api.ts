@@ -3,6 +3,8 @@ import {
   containerDetailSchema,
   containerSchema,
   locationSchema,
+  meSchema,
+  personSchema,
   plantDetailSchema,
   plantSchema,
   seasonSchema,
@@ -12,6 +14,7 @@ import {
   type ContainerPatch,
   type LocationInput,
   type MoveInput,
+  type PersonInput,
   type PlantInput,
   type PlantPatch,
   type PostponeInput,
@@ -19,6 +22,12 @@ import {
   type Season,
 } from '@potluck/shared'
 import { z } from 'zod'
+
+/**
+ * Says when the sign-in stops counting, whichever request finds out: 'ended' if it ran out, and
+ * 'refused', with the reason, if this person isn't let in.
+ */
+export const signIn = new EventTarget()
 
 /** An error whose message can be shown as it is. */
 export class ApiError extends Error {
@@ -45,20 +54,33 @@ async function call<T>(
   try {
     response = await fetch(
       `/api${path}`,
-      method === 'GET'
-        ? undefined
-        : {
-            method,
-            headers: body && { 'Content-Type': 'application/json' },
-            body: body && JSON.stringify(body),
-          },
+      {
+        method,
+        headers: {
+          // Has Cloudflare Access answer 401 when a sign-in has run out, not send us to its login page.
+          'X-Requested-With': 'XMLHttpRequest',
+          ...(body && { 'Content-Type': 'application/json' }),
+        },
+        body: body && JSON.stringify(body),
+      },
     )
-    data = await response.json()
+    // Its own answers aren't JSON.
+    const refused = response.status === 401 || response.status === 403
+    data = await response.json().catch((err: unknown) => {
+      if (!refused) throw err
+    })
   } catch {
     throw new ApiError("Can't reach the server. Check your connection and try again.")
   }
   if (!response.ok) {
     const problem = errorBody.safeParse(data).data
+    if (response.status === 401) {
+      signIn.dispatchEvent(new Event('ended'))
+      throw new ApiError('Your sign-in has ended. Reload the page to sign in again.')
+    }
+    if (response.status === 403) {
+      signIn.dispatchEvent(new CustomEvent('refused', { detail: problem?.error }))
+    }
     throw new ApiError(problem?.error ?? 'Something went wrong. Try again.', problem?.field)
   }
   return schema.parse(data)
@@ -74,6 +96,12 @@ export const api = {
     ])
     return { locations, containers, plants, season }
   },
+  /** Who is signed in, or null if this Potluck has no sign-in. */
+  me: () => call(meSchema, '/me'),
+  rename: (name: string) => call(personSchema, '/me', { name }, 'PATCH'),
+  people: () => call(z.array(personSchema), '/people'),
+  invite: (input: PersonInput) => call(personSchema, '/people', input),
+  removePerson: (id: string) => call(idOnly, `/people/${id}`, undefined, 'DELETE'),
   plant: (id: string) => call(plantDetailSchema, `/plants/${id}`),
   container: (id: string) => call(containerDetailSchema, `/containers/${id}`),
   addLocation: (input: LocationInput) => call(locationSchema, '/locations', input),

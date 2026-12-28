@@ -34,6 +34,7 @@ const watered = (on: string): CareEntry => ({
   amountMl: null,
   customName: null,
   notes: null,
+  by: null,
 })
 
 let containers: Container[]
@@ -88,7 +89,7 @@ beforeEach(() => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (path: string, init?: RequestInit) => {
-      if (init) {
+      if (init && init.method !== 'GET') {
         const body: unknown = init.body ? JSON.parse(String(init.body)) : undefined
         requests.push({ method: init.method ?? '', path, body })
         if (refuse) return Response.json({ error: refuse }, { status: 409 })

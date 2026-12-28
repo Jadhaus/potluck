@@ -22,7 +22,7 @@ finish() {
 trap finish EXIT
 
 step() { echo; echo "== $*"; }
-# Straight to the database, since the API will need a signed-in person.
+# Straight to the database, since the API needs a signed-in person.
 sql() { docker compose exec -T postgres psql -q -t -A -v ON_ERROR_STOP=1 -U potluck -c "$1"; }
 add_room() {
   sql "INSERT INTO \"Location\" (id, name, environment) VALUES ('$1', '$1', 'INDOOR')"
@@ -33,6 +33,7 @@ newest() { docker compose exec -T backup ls -1t /backups | head -1; }
 step "Starts, with a backup already made"
 docker compose up -d --build --wait app backup
 curl -fsS "$api/health"
+[ "$(curl -s -o /dev/null -w '%{http_code}' "$api/plants")" = 401 ]
 curl -fsS "http://127.0.0.1:$POTLUCK_PORT/" | grep -q '<div id="root">'
 
 step "Backs up"

@@ -184,6 +184,8 @@ export const careEntrySchema = z.object({
   amountMl: z.number().nullable(),
   customName: z.string().nullable(),
   notes: z.string().nullable(),
+  /** Who logged it, or null when nobody was signed in. */
+  by: z.object({ id, name: z.string() }).nullable(),
 })
 /** Putting off one job without logging any care. Saved for everyone, and over once the job is done. */
 export const postponeInput = z.strictObject({

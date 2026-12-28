@@ -6,19 +6,38 @@ import { ZodError } from 'zod'
 import { type Database, pingDatabase } from './lib/database.js'
 import { RequestError } from './lib/errors.js'
 import { serveClient } from './lib/client.js'
+import { peopleRoutes } from './people/routes.js'
+import { requirePerson, type SignIn } from './people/signIn.js'
 import { plantRoutes } from './plants/routes.js'
 
 interface AppOptions {
   database: Database
   logger?: Logger
+  /** Without it anyone who can reach the server is let in, so it must only listen to this computer. */
+  signIn?: SignIn
   /** The built client. Without it, only the API is served. */
   clientDir?: string
 }
 
-export function createApp({ database, logger = pino({ level: 'silent' }), clientDir }: AppOptions) {
+export function createApp({
+  database,
+  logger = pino({ level: 'silent' }),
+  signIn,
+  clientDir,
+}: AppOptions) {
   const app = express()
   app.disable('x-powered-by')
-  app.use(pinoHttp({ logger, redact: ['req.headers.authorization', 'req.headers.cookie'] }))
+  app.use(
+    pinoHttp({
+      logger,
+      redact: [
+        'req.headers.authorization',
+        'req.headers.cookie',
+        'req.headers["cf-access-jwt-assertion"]',
+        'req.headers["cf-access-authenticated-user-email"]',
+      ],
+    }),
+  )
   app.use(express.json())
 
   app.get('/api/health', async (req, res) => {
@@ -31,6 +50,9 @@ export function createApp({ database, logger = pino({ level: 'silent' }), client
     }
   })
 
+  // Everything below is for the household only.
+  if (signIn) app.use('/api', requirePerson(database, signIn))
+  app.use('/api', peopleRoutes(database, signIn))
   app.use('/api', plantRoutes(database))
 
   app.use('/api', (_req, res) => {

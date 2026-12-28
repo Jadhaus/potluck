@@ -21,7 +21,9 @@ COPY --from=build /app/server/dist server/dist
 COPY --from=build /app/client/dist client/dist
 COPY server/prisma.config.ts server/
 COPY server/prisma server/prisma
-ENV NODE_ENV=production API_HOST=0.0.0.0 CLIENT_DIR=/app/client/dist
+# A new photos volume takes its owner from here.
+RUN mkdir /photos && chown node:node /photos
+ENV NODE_ENV=production API_HOST=0.0.0.0 CLIENT_DIR=/app/client/dist PHOTOS_DIR=/photos
 USER node
 WORKDIR /app/server
 EXPOSE 3011

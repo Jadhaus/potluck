@@ -1,3 +1,6 @@
+import type { Photo } from '@potluck/shared'
+import { useState } from 'react'
+
 const paths = {
   pot: 'M5 8h14v4H5ZM6.5 12l1.5 8h8l1.5-8',
   plant: 'M5 19C4 10 9 4 20 4c0 11-6 16-15 15ZM5 19l8-8',
@@ -9,13 +12,27 @@ const rims = ['border-rim-blue', 'border-rim-pink', 'border-rim-green', 'border-
 const rimFor = (id: string) =>
   rims[[...id].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % rims.length]
 
-/** Stands in for a photo until there is one. The name is always beside it. */
-export function Plate({ of, id }: { of: 'pot' | 'plant'; id: string }) {
+export const photoUrl = ({ id }: Photo, size: 'large' | 'small') =>
+  `/api/photos/${id}${size === 'small' ? '/small' : ''}`
+
+/** The latest photo, or a drawing until there is one. The name is always beside it. */
+export function Plate(props: { of: 'pot' | 'plant'; id: string; photo?: Photo | null }) {
+  const { of, id, photo } = props
+  const [broken, setBroken] = useState<string>()
   return (
     <span
       aria-hidden
       className={`size-12 shrink-0 rounded-full border-[2.5px] p-0.5 ${rimFor(id)}`}
     >
+      {photo && broken !== photo.id ? (
+        <img
+          src={photoUrl(photo, 'small')}
+          alt=""
+          loading="lazy"
+          className="size-full rounded-full object-cover dark:brightness-[.82]"
+          onError={() => setBroken(photo.id)}
+        />
+      ) : (
       <span className="grid size-full place-items-center rounded-full bg-soft text-leaf">
         <svg
           viewBox="0 0 24 24"
@@ -29,6 +46,7 @@ export function Plate({ of, id }: { of: 'pot' | 'plant'; id: string }) {
           <path d={paths[of]} />
         </svg>
       </span>
+      )}
     </span>
   )
 }
@@ -42,6 +60,8 @@ const icons = {
   tick: 'm5 12 5 5L20 7',
   add: 'M12 5v14M5 12h14',
   search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM16 16l4 4',
+  camera: 'M4 8h4l1.5-3h5L16 8h4v11H4ZM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z',
+  image: 'M4 5h16v14H4ZM4 16l4.5-4.5L13 16l3-3 4 4M15 9h.01',
   settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5',
 }
 

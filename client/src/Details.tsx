@@ -2,6 +2,7 @@ import type {
   CareEntry,
   ContainerDetail,
   NextCare,
+  Photo,
   Placement,
   Plant,
   PlantDetail,
@@ -11,6 +12,7 @@ import { api, ApiError, type Everything } from './api'
 import { idOf, nameOf, target, type Subject } from './care'
 import type { Saved } from './forms'
 import { Icon } from './pictures'
+import { PhotoStrip } from './photos'
 import { NextUp, Schedules, WhyDates } from './schedule'
 import { Sheet } from './Sheet'
 import { Button, Fold, GoRow, SheetActions, wholeRow } from './ui'
@@ -29,7 +31,7 @@ import {
   today,
 } from './words'
 
-function useLoaded<T>(get: (id: string) => Promise<T>, id: string) {
+export function useLoaded<T>(get: (id: string) => Promise<T>, id: string) {
   const [state, setState] = useState<T | 'loading' | 'failed'>('loading')
   useEffect(() => {
     let current = true
@@ -117,6 +119,8 @@ export function PlantDetails(
     onMove: () => void
     onCorrect: (history: Placement[], stay: Placement) => void
     onRemove: (detail: PlantDetail) => void
+    onPhoto: (photo: Photo) => void
+    onPhotoAdded: (photo: Photo) => Promise<void>
   },
 ) {
   const { plant, everything } = props
@@ -155,6 +159,16 @@ export function PlantDetails(
       care={detail && <Care care={detail.care} where={whichPot} onCorrect={props.onCorrectCare} />}
       last={detail && lastCare(detail.care)[0]}
       onRemove={detail && (() => props.onRemove(detail))}
+      top={
+        detail && (
+          <PhotoStrip
+            plant={plant}
+            photos={detail.photos}
+            onOpen={props.onPhoto}
+            onAdded={props.onPhotoAdded}
+          />
+        )
+      }
     >
       {pot && props.onPot && (
         <GoRow title="Its pot" value={pot.name ?? describeContainer(pot)} onClick={props.onPot} />

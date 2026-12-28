@@ -15,6 +15,7 @@ x-database-tools: &database-tools
   volumes:
     - ./database.sh:/database.sh:ro
     - ${BACKUP_DIR:-./backups}:/backups
+    - photos:/photos
   environment:
     PGHOST: postgres
     PGUSER: potluck
@@ -68,6 +69,8 @@ services:
       ACCESS_TEAM_DOMAIN: ${ACCESS_TEAM_DOMAIN:-}
       ACCESS_AUD: ${ACCESS_AUD:-}
       OWNER_EMAIL: ${OWNER_EMAIL:-}
+    volumes:
+      - photos:/photos
     ports:
       # This machine only, for a tunnel or proxy to pass on over HTTPS.
       - "127.0.0.1:${POTLUCK_PORT:-3020}:3011"
@@ -90,3 +93,4 @@ services:
 
 volumes:
   postgres_data:
+  photos:

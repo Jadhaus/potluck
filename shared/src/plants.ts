@@ -65,6 +65,8 @@ export const plantPatch = z
     nickname: text(100).nullable(),
     species: text(200).nullable(),
     guide: guideKey.nullable(),
+    /** How often to suggest a new photo. Null for never. */
+    photoMonths: z.number().int().min(1).max(12).nullable(),
   })
   .partial()
 export const moveInput = z.strictObject({ to: destination, on: day })
@@ -239,6 +241,10 @@ const scheduleSchema = z.record(z.enum(scheduleKinds), numbers.nullable())
 /** Whose numbers those are. OFF means no date is wanted, and null that there's no number. */
 const followsSchema = z.record(z.enum(scheduleKinds), z.enum(['OWN', 'GUIDE', 'OFF']).nullable())
 
+/** A picture of a plant. The picture itself is at /api/photos/:id, or /api/photos/:id/small. */
+export const photoSchema = z.object({ id, on: day, width: z.number(), height: z.number() })
+export const photoDay = z.strictObject({ on: day })
+
 const stay = { startedOn: day, endedOn: day.nullable() }
 
 const placementSchema = z.object({
@@ -254,12 +260,17 @@ export const plantSchema = plantSummary.extend({
   /** For a plant with no pot: its own, or its last pot's. In a pot, see the container's. */
   lastWatering: careEntrySchema.nullable(),
   guide: guideKey.nullable(),
+  /** The latest one. */
+  photo: photoSchema.nullable(),
+  photoMonths: z.number().nullable(),
   schedule: scheduleSchema,
   follows: followsSchema,
   /** Its pot's, or its own if it has none. */
   next: nextCareSchema.nullable(),
 })
 export const plantDetailSchema = plantSchema.extend({
+  /** Newest first. */
+  photos: z.array(photoSchema),
   /** Newest first, including where it is now. */
   history: z.array(placementSchema),
   /** Newest first: its own, and its pots' while it was in them or, for a first plant, before it was added. */
@@ -293,6 +304,7 @@ export type Destination = z.infer<typeof destination>
 export type Placement = z.infer<typeof placementSchema>
 export type Plant = z.infer<typeof plantSchema>
 export type PlantSummary = z.infer<typeof plantSummary>
+export type Photo = z.infer<typeof photoSchema>
 export type PlantDetail = z.infer<typeof plantDetailSchema>
 export type PlantInput = z.infer<typeof plantInput>
 export type ContainerPatch = z.infer<typeof containerPatch>

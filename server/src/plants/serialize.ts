@@ -9,6 +9,7 @@ import {
   type ContainerSummary,
   type Location as ApiLocation,
   type NextCare,
+  type Photo as ApiPhoto,
   type Placement as ApiPlacement,
   type Plant as ApiPlant,
   type PlantDetail,
@@ -18,12 +19,17 @@ import {
   type ScheduleKind,
   type ScheduleNumbers,
 } from '@potluck/shared'
-import type { Container, Location, Plant, Prisma, Schedule } from '../generated/prisma/client.js'
+import type { Container, Location, Photo, Plant, Prisma, Schedule } from '../generated/prisma/client.js'
 
 const newestFirst = [
   { startedOn: 'desc' },
   { createdAt: 'desc' },
 ] satisfies Prisma.PlacementOrderByWithRelationInput[]
+
+export const photosNewestFirst = [
+  { takenOn: 'desc' },
+  { createdAt: 'desc' },
+] satisfies Prisma.PhotoOrderByWithRelationInput[]
 
 const placementInclude = {
   container: { include: { location: true } },
@@ -51,6 +57,7 @@ const care = {
 export const plantInclude = {
   placements: { orderBy: newestFirst, include: placementInclude },
   schedules: true,
+  photos: { orderBy: photosNewestFirst, take: 1 },
 } satisfies Prisma.PlantInclude
 
 export const containerInclude = {
@@ -92,6 +99,13 @@ const toContainerSummary = (row: Container & { location: Location | null }): Con
   material: row.material,
   diameterMm: row.diameterMm,
   location: row.location && toLocation(row.location),
+})
+
+export const toPhoto = ({ id, takenOn, width, height }: Photo): ApiPhoto => ({
+  id,
+  on: toDay(takenOn),
+  width,
+  height,
 })
 
 type CareRow = Prisma.CareEntryGetPayload<{ include: typeof careInclude }>
@@ -162,13 +176,21 @@ export function toPlant(row: PlantRow, care: CareRow[], next: Next): ApiPlant {
       : lastWatering(care.filter(({ kind }) => isWatering.kind.in.some((one) => one === kind))),
     // One this version doesn't know is the same as none.
     guide: isGuideKey(row.guide) ? row.guide : null,
+    photo: row.photos[0] ? toPhoto(row.photos[0]) : null,
+    photoMonths: row.photoMonths,
     ...toSchedule(row),
     next: next ?? null,
   }
 }
 
-export const toPlantDetail = (row: PlantRow, care: CareRow[], next: Next): PlantDetail => ({
+export const toPlantDetail = (
+  row: PlantRow,
+  care: CareRow[],
+  next: Next,
+  photos: Photo[],
+): PlantDetail => ({
   ...toPlant(row, care, next),
+  photos: photos.map(toPhoto),
   history: row.placements.map(toPlacement),
   care: care.map(toCareEntry),
 })

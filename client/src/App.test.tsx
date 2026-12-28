@@ -31,6 +31,8 @@ const plant = (id: string, nickname: string, inside: Container | null): Plant =>
   },
   lastWatering: null,
   guide: null,
+  photo: null,
+  photoMonths: null,
   schedule: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
   follows: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
   next: null,
@@ -62,7 +64,7 @@ function sharedPot() {
   const long = pot('a', 'Long pot')
   data['/api/containers'] = [long, pot('b', 'Big pot')]
   data['/api/plants'] = [plant('1', 'Ivy', long), plant('2', 'Fern', long), plant('3', 'Cutting', null)]
-  data['saved'] = { ...plant('1', 'Ivy', long), history: [], care: [] }
+  data['saved'] = { ...plant('1', 'Ivy', long), photos: [], history: [], care: [] }
 }
 
 /** Opens its row, or for a plant in a named or shared pot, that pot's row and then the plant. */
@@ -150,7 +152,7 @@ describe('App', () => {
     await openMove('Ivy', 'Long pot')
     fireEvent.change(screen.getByLabelText('Where'), { target: { value: 'b' } })
     const big = pot('b', 'Big pot')
-    data['saved'] = { ...plant('1', 'Ivy', big), history: [], care: [] }
+    data['saved'] = { ...plant('1', 'Ivy', big), photos: [], history: [], care: [] }
     data['/api/plants'] = [plant('1', 'Ivy', big)]
     fireEvent.click(screen.getByRole('button', { name: 'Move plant' }))
 
@@ -335,7 +337,7 @@ describe('finding a plant', () => {
     fireEvent.change(screen.getByLabelText('Nickname'), { target: { value: 'Sage' } })
     fireEvent.change(screen.getByLabelText('Where'), { target: { value: 'c' } })
     const sage = plant('7', 'Sage', (data['/api/containers'] as Container[])[2]!)
-    data['saved'] = { ...sage, history: [], care: [] }
+    data['saved'] = { ...sage, photos: [], history: [], care: [] }
     data['/api/plants'] = [...(data['/api/plants'] as Plant[]), sage]
     fireEvent.click(screen.getByRole('button', { name: 'Add plant' }))
     const saved = await screen.findByRole('button', { name: 'Pot with Basil and Sage' })
@@ -372,7 +374,7 @@ describe('adding several', () => {
     click('Cancel')
     click('Add a plant to it')
     type('Nickname', 'Ivy')
-    data['saved'] = { ...plant('1', 'Ivy', blue), history: [], care: [] }
+    data['saved'] = { ...plant('1', 'Ivy', blue), photos: [], history: [], care: [] }
     data['/api/plants'] = [plant('1', 'Ivy', blue)]
     click('Add plant')
 
@@ -407,7 +409,7 @@ describe('adding several', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Add a plant to Big pot' }))
     expect(screen.getByLabelText('Where')).toHaveValue('b')
     type('Nickname', 'Ivy')
-    data['saved'] = { ...plant('1', 'Ivy', pot('b', 'Big pot')), history: [], care: [] }
+    data['saved'] = { ...plant('1', 'Ivy', pot('b', 'Big pot')), photos: [], history: [], care: [] }
     data['/api/plants'] = [plant('1', 'Ivy', pot('b', 'Big pot'))]
     click('Add plant')
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Ivy added'))
@@ -471,7 +473,7 @@ describe('fixing mistakes', () => {
       { ...ivy.placement!, id: 's2', startedOn: '2026-03-01' },
       { ...plant('1', 'Ivy', pot('b', 'Big pot')).placement!, id: 's1', endedOn: '2026-03-01' },
     ]
-    data['/api/plants/1'] = data['saved'] = { ...ivy, history, care: [] }
+    data['/api/plants/1'] = data['saved'] = { ...ivy, photos: [], history, care: [] }
   }
 
   it('edits a pot without changing what was not touched', async () => {
@@ -577,6 +579,7 @@ describe('fixing mistakes', () => {
     data['/api/containers/a'] = {
       ...pot('a', 'Long pot'),
       care: [],
+      photos: [],
       history: [
         { id: 's', plant: plant('1', 'Ivy', null), startedOn: '2026-01-01', endedOn: null },
       ],
@@ -812,6 +815,7 @@ describe('care', () => {
     const ivy = plant('1', 'Ivy', pot('a', 'Long pot'))
     data['/api/plants/1'] = {
       ...ivy,
+      photos: [],
       history: [ivy.placement],
       care: [
         care('c1', '2026-03-05', { ...inLongPot, amountMl: 300 }),
@@ -856,11 +860,13 @@ describe('care', () => {
     const own = care('c3', '2026-03-01', { kind: 'PRUNE' })
     data['/api/plants/1'] = {
       ...ivy,
+      photos: [],
       history: [ivy.placement],
       care: [care('c1', '2026-03-05', inLongPot), own],
     }
     data['/api/containers/b'] = {
       ...pot('b', 'Big pot'),
+      photos: [],
       history: [],
       care: [care('c4', '2026-03-05'), care('c5', '2026-03-05')],
     }
@@ -1098,7 +1104,7 @@ describe('due dates', () => {
       { ...plant('2', 'Fern', long), ...owns(fern), next },
       { ...plant('3', 'Cutting', null), next: { water: due(-2), fertilizer: null } },
     ]
-    data['saved'] = { ...plant('1', 'Ivy', long), schedule: ivy, history: [], care: [] }
+    data['saved'] = { ...plant('1', 'Ivy', long), schedule: ivy, photos: [], history: [], care: [] }
     render(<App />)
   }
   const details = async (name = 'Long pot') => {
@@ -1207,7 +1213,7 @@ describe('the care guide', () => {
     data['/api/containers'] = [withPlant]
     data['/api/containers/a'] = { ...withPlant, history: [], care: [] }
     data['/api/plants'] = [one]
-    data['saved'] = { ...one, history: [], care: [] }
+    data['saved'] = { ...one, photos: [], history: [], care: [] }
   }
   const openSheet = async () => {
     await openDetails('Desk pot')
@@ -1354,7 +1360,7 @@ describe('the care guide', () => {
       next: { water: { on: null, why: 'NO_NUMBER' as const }, fertilizer: null },
     }
     data['/api/plants'] = [cutting]
-    data['/api/plants/1'] = data['saved'] = { ...cutting, history: [], care: [] }
+    data['/api/plants/1'] = data['saved'] = { ...cutting, photos: [], history: [], care: [] }
     render(<App />)
     await openDetails('Goldie')
     fireEvent.click(await screen.findByRole('button', { name: 'Set schedule for Goldie' }))
@@ -1370,6 +1376,8 @@ describe('the care guide', () => {
     home(
       pothos({
         guide: null,
+        photo: null,
+        photoMonths: null,
         schedule: { WATER: own, FERTILIZE: null, CHANGE_WATER: null },
         follows: { WATER: 'OWN', FERTILIZE: null, CHANGE_WATER: null },
       }),
@@ -1392,7 +1400,7 @@ describe('the care guide', () => {
 
   it('never keeps the old guide for a species it does not know', async () => {
     data['/api/plants'] = [{ ...pothos(), placement: plant('1', '', null).placement }]
-    data['/api/plants/1'] = { ...pothos(), history: [], care: [] }
+    data['/api/plants/1'] = { ...pothos(), photos: [], history: [], care: [] }
     data['saved'] = data['/api/plants/1']
     render(<App />)
     await openDetails('Goldie')

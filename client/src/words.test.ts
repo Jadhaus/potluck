@@ -74,6 +74,8 @@ describe('telling pots and plants apart', () => {
     placement: stay(container),
     lastWatering: null,
     guide: null,
+    photo: null,
+    photoMonths: null,
     schedule: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
     follows: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
     next: null,

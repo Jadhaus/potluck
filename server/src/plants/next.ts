@@ -29,7 +29,7 @@ const latestOfPots = async (database: Database) =>
       GROUP BY 1, 2`,
   )
 
-/** A plant's own care, and its pots' while it was in them, as in careOfPlant. */
+/** Follows the same rules as caredFor in care.ts, for every plant at once. */
 const latestOfPlants = async (database: Database) =>
   collect(
     await database.$queryRaw`
@@ -40,7 +40,21 @@ const latestOfPlants = async (database: Database) =>
         SELECT stay."plantId", care."kind", care."doneOn"
         FROM "Placement" stay
         JOIN "CareEntry" care ON care."containerId" = stay."containerId"
-          AND care."doneOn" >= stay."startedOn"
+          AND (
+            care."doneOn" >= stay."startedOn"
+            -- From before it was added: its first home, with no other plant there sooner.
+            OR NOT EXISTS (
+              SELECT 1 FROM "Placement" sooner
+              WHERE (
+                sooner."plantId" = stay."plantId"
+                AND (sooner."startedOn", sooner."createdAt") < (stay."startedOn", stay."createdAt")
+              ) OR (
+                sooner."containerId" = stay."containerId"
+                AND sooner."plantId" <> stay."plantId"
+                AND sooner."startedOn" < stay."startedOn"
+              )
+            )
+          )
           AND (stay."endedOn" IS NULL OR care."doneOn" <= stay."endedOn")
       ) AS "done"
       WHERE "kind" IN ('WATER', 'FLUSH', 'FERTILIZE')

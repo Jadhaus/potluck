@@ -149,7 +149,6 @@ const places = {
     light: {
       when: brightIndirect,
       ...stated(monsteraPenn, nybg('monstera')),
-      note: 'In winter it needs a brighter spot.',
     },
     warmth: { from: 60, to: 85, ...stated(monsteraPenn) },
     coldest: fromRating(59, monsteraRhs),
@@ -165,8 +164,11 @@ const places = {
     },
     coldest: asLowAs(50, nybg('spiderplant')),
     humidity: { level: 'AVERAGE', ...stated(spiderWisconsin) },
-    people: notToxic(poisonousIllinois),
-    pets: { is: 'UNKNOWN', note: "It's listed as non-toxic, but the list doesn't mention pets." },
+    people: { ...notToxic(poisonousIllinois), note: "The list doesn't say who for." },
+    pets: {
+      is: 'UNKNOWN',
+      note: "It's listed as non-toxic, but the list doesn't say if that includes cats and dogs.",
+    },
   },
   'snake-plant': {
     light: {
@@ -235,7 +237,14 @@ const places = {
     light: { when: brightIndirect, ...stated(rubberRhs, figsRhs) },
     coldest: { ...asLowAs(55, figsRhs), note: 'For indoor figs in general.' },
     humidity: { level: 'HUMID', ...stated(figsRhs), note: 'For indoor figs in general.' },
-    people: harmful(petsMaryland, figsRhs),
+    people: {
+      is: 'HARMFUL',
+      ...workedOut(
+        'One source calls it poisonous, in an article about pets. The other says the sap can irritate skin.',
+        petsMaryland,
+        figsRhs,
+      ),
+    },
     pets: harmful(petsMaryland),
   },
   'prayer-plant': {
@@ -244,7 +253,10 @@ const places = {
     coldest: asLowAs(55, nybg('prayerplant')),
     humidity: { level: 'HUMID', ...stated(nybg('prayerplant')), note: 'Well above 50%.' },
     people: notToxic(safeUconn, poisonousIllinois),
-    pets: { is: 'UNKNOWN', note: "It's listed as non-toxic, but the lists don't mention cats or dogs." },
+    pets: {
+      is: 'UNKNOWN',
+      note: "It's listed as non-toxic, but the lists don't say if that includes cats and dogs.",
+    },
   },
   calathea: {
     light: { when: brightIndirect, ...stated(calatheaRhs), note: 'In winter it needs a brighter spot.' },
@@ -270,7 +282,7 @@ const places = {
     light: { when: brightIndirect, ...stated(peperomiaRhs, nybg('watermelonpeperomia')) },
     warmth: { from: 65, to: 86, ...stated(peperomiaRhs) },
     coldest: asLowAs(55, nybg('watermelonpeperomia')),
-    humidity: { level: 'AVERAGE', ...stated(peperomiaRhs), note: 'Humid air is even better.' },
+    humidity: { level: 'HUMID', ...stated(peperomiaRhs), note: 'If possible.' },
     people: notToxic(safeUconn, poisonousIllinois),
     pets: {
       is: 'UNKNOWN',
@@ -315,7 +327,7 @@ const places = {
     differs: [{ ...heartsRhs, says: 'Its hardiness rating is for lows of 41 to 50 °F (5 to 10 °C).' }],
   },
   'ponytail-palm': {
-    light: { when: 'As much sun as you have', ...stated(ponytailWisconsin, ponytailRhs) },
+    light: { when: 'As much sun as possible', ...stated(ponytailWisconsin, ponytailRhs) },
     coldest: fromRating(50, ponytailRhs),
     humidity: dryForSucculents,
     people: unknown,
@@ -446,7 +458,7 @@ const places = {
     pets: unknown,
   },
   'desert-cactus': {
-    light: { when: 'As much sun as you have', ...stated(nybg('cactiindoors'), cactiRhs) },
+    light: { when: 'As much sun as possible', ...stated(nybg('cactiindoors'), cactiRhs) },
     coldest: { ...asLowAs(40, nybg('cactiindoors')), note: 'It likes to rest in a cool room in winter.' },
     humidity: { level: 'DRY', ...stated(nybg('cactiindoors'), cactiRhs) },
     people: unknown,
@@ -465,7 +477,7 @@ const places = {
     pets: unknown,
   },
   hosta: {
-    light: { when: 'Light shade', ...stated(hostaRhs, hostaIllinois), note: 'Yellow kinds like some sun.' },
+    light: { when: 'Partial shade', ...stated(hostaRhs, hostaIllinois), note: 'Yellow kinds like some sun.' },
     coldest: fromZone(3, hostaIllinois),
     people: unknown,
     pets: harmful(springPlantsPenn),

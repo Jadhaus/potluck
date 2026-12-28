@@ -33,7 +33,7 @@ const entries = {
     watering: {
       when: 'in long dry spells, once the soil is dry a finger deep',
       ...stated(droughtWisconsin),
-      note: 'This is for trees and shrubs in general. One planted this year or last needs it most.',
+      note: 'This is for trees and shrubs in general. Newly planted ones need it most.',
     },
     feeding: usuallyNone,
     differs: [],
@@ -94,7 +94,7 @@ const entries = {
     garden: true,
     name: 'tulip',
     names: ['tulip', 'garden tulip', 'tulipa', 'tulipa gesneriana'],
-    limits: 'For garden tulips. Some wild kinds need different care.',
+    limits: 'For garden tulips. Some wild kinds like it drier.',
     watering: {
       when: "while it's growing, after 2 or 3 weeks without rain",
       ...stated(tulipRhs),

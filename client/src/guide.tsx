@@ -3,30 +3,46 @@ import {
   guide,
   guideChecked,
   guideKeys,
+  houseplant,
   isGuideKey,
+  place,
   type Basis,
   type Container,
   type Due,
+  type GardenEntry,
+  type GuideEntry,
   type GuideFact,
   type GuideKey,
   type GuideSource,
   type JobKind,
   type Plant,
+  type Safety,
 } from '@potluck/shared'
 import { useState, type ReactNode } from 'react'
 import { fitChanges, missingFacts } from './fit'
 import { Sheet } from './Sheet'
-import { Button, SelectField, SheetActions, TextField } from './ui'
-import { capital, dayWords, every, plantName } from './words'
+import { Button, Fold, SelectField, SheetActions, TextField } from './ui'
+import { capital, dayWords, degrees, every, plantName } from './words'
 
 type Dated = Extract<Due, { on: string }>
 
 const leastCertain: Basis[] = ['ESTIMATE', 'WORKED_OUT', 'SOURCE']
 
+/** The guide with days that a plant uses. None for a garden plant's, which has no days. */
+export const guideOf = (plant: Plant | undefined) =>
+  plant?.guide ? houseplant(plant.guide) : undefined
+
+/** When to water a garden plant, such as "in long dry spells". */
+export function gardenWatering(plant: Plant | undefined): string | undefined {
+  const entry = plant?.guide && guide[plant.guide]
+  return entry && entry.garden ? entry.watering.when : undefined
+}
+
 /** Whose number a date used, such as "Potluck's estimate for hoya". Nothing if it's their own. */
 export function origin(due: Dated, kind: JobKind, plant: Plant | undefined): string {
-  if (!plant?.guide || (kind !== 'WATER' && kind !== 'FERTILIZE') || plant.follows[kind] !== 'GUIDE') return ''
-  const { name, water, winterWater, fertilizer, winterFertilizer } = guide[plant.guide]
+  const entry = guideOf(plant)
+  if (!entry || (kind !== 'WATER' && kind !== 'FERTILIZE') || plant?.follows[kind] !== 'GUIDE') return ''
+  const { name, water, winterWater, fertilizer, winterFertilizer } = entry
   const [growing, winter] = kind === 'WATER' ? [water, winterWater] : [fertilizer, winterFertilizer]
   const used =
     winter.days === null || due.season === 'GROWING' || due.season === 'ALL_YEAR'
@@ -48,17 +64,25 @@ export function origin(due: Dated, kind: JobKind, plant: Plant | undefined): str
 
 /** What the soil should be like before watering, such as "the surface is dry". */
 export function dryEnough(plant: Plant | undefined, winterNow: boolean): string | undefined {
-  if (!plant?.guide) return undefined
-  const { dryness, winterDryness } = guide[plant.guide]
+  const entry = guideOf(plant)
+  if (!entry) return undefined
+  const { dryness, winterDryness } = entry
   return ((winterNow && winterDryness) || dryness).when
 }
 
 /** How much fertilizer, such as "half". Only with the guide's own days, because it goes with them. */
 export const strength = (plant: Plant | undefined) =>
-  plant?.guide && plant.follows.FERTILIZE === 'GUIDE' ? guide[plant.guide].strength?.amount : undefined
+  plant?.follows.FERTILIZE === 'GUIDE' ? guideOf(plant)?.strength?.amount : undefined
+
+const lower = (words: string) => words.charAt(0).toLowerCase() + words.slice(1)
 
 function guideWords(key: GuideKey) {
-  const { water, winterWater, fertilizer, winterFertilizer, limits } = guide[key]
+  const entry: GuideEntry | GardenEntry = guide[key]
+  if (entry.garden) {
+    const { watering, feeding, limits } = entry
+    return [`Water ${watering.when}.`, `Fertilizer: ${lower(feeding.what)}.`, limits]
+  }
+  const { water, winterWater, fertilizer, winterFertilizer, limits } = entry
   const feeding =
     winterFertilizer.days === null ? 'paused in winter' : `${every(winterFertilizer.days)} in winter`
   return [
@@ -69,6 +93,10 @@ function guideWords(key: GuideKey) {
 }
 
 const byName = [...guideKeys].sort((a, b) => guide[a].name.localeCompare(guide[b].name, 'en'))
+const groups = [
+  { label: 'Houseplants', keys: byName.filter((key) => houseplant(key)) },
+  { label: 'Garden plants', keys: byName.filter((key) => !houseplant(key)) },
+]
 
 function GuideSelect(props: {
   value: GuideKey | null
@@ -89,10 +117,14 @@ function GuideSelect(props: {
         <option value="" disabled={required}>
           {required ? 'Choose…' : 'No guide'}
         </option>
-        {byName.map((key) => (
-          <option key={key} value={key}>
-            {capital(guide[key].name)}
-          </option>
+        {groups.map(({ label, keys }) => (
+          <optgroup key={label} label={label}>
+            {keys.map((key) => (
+              <option key={key} value={key}>
+                {capital(guide[key].name)}
+              </option>
+            ))}
+          </optgroup>
         ))}
       </SelectField>
       {/* Always here, so a match found while typing is announced. */}
@@ -187,13 +219,17 @@ const unique = (sources: GuideSource[]) => [
 const list = (sources: GuideSource[]) =>
   new Intl.ListFormat('en').format(unique(sources).map(({ name }) => name))
 
+const basisOf = ({ basis, sources, note }: GuideFact) =>
+  `${basisWords[basis]} ${list(sources)}.${note ? ` ${note}` : ''}`
+
+/** For a row whose value already says it. */
+const Origin = ({ fact }: { fact: GuideFact }) => <p className="text-muted">{basisOf(fact)}</p>
+
 export function Value({ fact, children }: { fact: GuideFact; children: ReactNode }) {
   return (
     <li>
       <span className="block font-semibold">{children}</span>
-      <span className="block text-muted">
-        {basisWords[fact.basis]} {list(fact.sources)}.{fact.note && ` ${fact.note}`}
-      </span>
+      <span className="block text-muted">{basisOf(fact)}</span>
     </li>
   )
 }
@@ -221,15 +257,120 @@ export const Sources = ({ of, checked }: { of: GuideSource[]; checked: string })
 
 const heading = 'text-lg leading-[1.15]'
 
-/** Where each number for a plant came from, and who says otherwise. */
-export function GuideSheet(props: {
-  plant: Plant & { guide: GuideKey }
-  /** The pot it's in, if any. */
-  pot: Container | undefined
-  onBack: () => void
-}) {
-  const { plant, pot, onBack } = props
-  const entry = guide[plant.guide]
+const humidities = {
+  DRY: 'Dry air is fine',
+  AVERAGE: 'Average',
+  HUMID: 'Likes it humid',
+}
+const safeties = {
+  HARMFUL: 'Harmful if eaten',
+  IRRITANT: 'Sap can irritate',
+  NOT_TOXIC: 'Listed as non-toxic',
+  UNKNOWN: 'Unknown if harmful',
+} satisfies Record<Safety['is'], string>
+
+/** The ASPCA doesn't allow copying its list, so Potluck only links to it. */
+const petList =
+  'https://www.aspca.org/pet-care/animal-poison-control/toxic-and-non-toxic-plants'
+
+/** "Not toxic" only counts for the plant its source names, and the guide may have been picked by hand. */
+function safetyFor(plant: Plant & { guide: GuideKey }, who: 'people' | 'pets'): Safety {
+  const safety = place[plant.guide][who]
+  if (safety.is !== 'NOT_TOXIC' || !plant.species) return safety
+  if (findGuide(plant.species, null) === plant.guide) return safety
+  return {
+    is: 'UNKNOWN',
+    note: `${capital(guide[plant.guide].name)} is listed as non-toxic, but this one is ${plant.species}.`,
+  }
+}
+
+function SafetyRow({ title, safety, link }: { title: string; safety: Safety; link?: ReactNode }) {
+  return (
+    <Fold as="h3" title={title} value={safeties[safety.is]}>
+      {safety.is === 'UNKNOWN' ? (
+        <>
+          <p>
+            {safety.note ?? "Potluck's sources don't say."} Treat it as harmful until you've checked.
+          </p>
+          {link}
+        </>
+      ) : (
+        <Origin fact={safety} />
+      )}
+    </Fold>
+  )
+}
+
+/** Where it does well and whether it's harmful. The answers show without opening anything. */
+function PlaceRows({ plant, garden }: { plant: Plant & { guide: GuideKey }; garden: boolean }) {
+  const { light, warmth, coldest, humidity } = place[plant.guide]
+  const coldWords = `${garden ? 'Down to' : 'Above'} ${degrees(coldest.f)}`
+  return (
+    <div className="divide-y divide-line border-y border-line">
+      <Fold as="h3" title="Light" value={light.when}>
+        <Origin fact={light} />
+      </Fold>
+      <Fold as="h3" title={garden ? 'Winter cold' : 'Warmth'} value={coldWords}>
+        <ul className="grid gap-3">
+          {warmth && <Value fact={warmth}>Likes {degrees(warmth.from, warmth.to)}</Value>}
+          <Value fact={coldest}>
+            {garden ? 'Lives through winters down' : 'Keep it above'}{' '}
+            {garden ? `to ${degrees(coldest.f)}` : degrees(coldest.f)}
+          </Value>
+        </ul>
+      </Fold>
+      {humidity && (
+        <Fold as="h3" title="Humidity" value={humidities[humidity.level]}>
+          <Origin fact={humidity} />
+        </Fold>
+      )}
+      <SafetyRow title="For people" safety={safetyFor(plant, 'people')} />
+      <SafetyRow
+        title="For cats and dogs"
+        safety={safetyFor(plant, 'pets')}
+        link={
+          <a
+            href={petList}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex min-h-11 items-center underline underline-offset-4"
+          >
+            Look it up at the ASPCA
+          </a>
+        }
+      />
+    </div>
+  )
+}
+
+/** The sources of the rows above. */
+function placeSources(plant: Plant & { guide: GuideKey }): GuideSource[] {
+  const { light, warmth, coldest, humidity, differs = [] } = place[plant.guide]
+  const safeties = [safetyFor(plant, 'people'), safetyFor(plant, 'pets')]
+  return [
+    ...[light, warmth, coldest, humidity].flatMap((fact) => fact?.sources ?? []),
+    ...safeties.flatMap((safety) => (safety.is === 'UNKNOWN' ? [] : safety.sources)),
+    ...differs,
+  ]
+}
+
+/** Watering and fertilizer for a garden plant, which has no days. */
+const GardenCare = ({ entry: { watering, feeding } }: { entry: GardenEntry }) => (
+  <>
+    <h3 className={heading}>Watering</h3>
+    <ul>
+      <Value fact={watering}>{capital(watering.when)}</Value>
+    </ul>
+    <h3 className={heading}>Fertilizer</h3>
+    <ul>
+      <Value fact={feeding}>{feeding.what}</Value>
+    </ul>
+  </>
+)
+
+/** The days for a houseplant in soil, what its pot changes, and whose they are. */
+function PotCare(props: { entry: GuideEntry; plant: Plant; pot: Container | undefined }) {
+  const { entry, plant, pot } = props
   const { dryness, winterDryness, water, winterWater, fertilizer, winterFertilizer } = entry
   const words = { WATER: 'watering', FERTILIZE: 'fertilizer' }
   const unused = (['WATER', 'FERTILIZE'] as const).flatMap((kind) => {
@@ -244,14 +385,9 @@ export function GuideSheet(props: {
     pot && pot.location?.environment !== 'OUTDOOR' && plant.follows.WATER === 'GUIDE'
       ? missingFacts(pot)
       : []
-  const facts = [
-    dryness, winterDryness, water, winterWater, fertilizer, winterFertilizer, entry.strength,
-    ...changes,
-  ].flatMap((fact) => fact?.sources ?? [])
 
   return (
-    <Sheet title={`Care guide: ${capital(entry.name)}`} onLeave={onBack}>
-      {entry.limits && <p>{entry.limits}</p>}
+    <>
       {unused.length > 0 && (
         <p>You chose {unused.join(' and ')} for this plant, so the guide's isn't used.</p>
       )}
@@ -313,12 +449,54 @@ export function GuideSheet(props: {
           <li className="text-muted">Its sources don't say how strong. Follow the label.</li>
         )}
       </ul>
-      {entry.differs.length > 0 && (
+    </>
+  )
+}
+
+const careSources = (entry: GuideEntry | GardenEntry, plant: Plant) =>
+  (entry.garden
+    ? [entry.watering, entry.feeding]
+    : [
+        entry.dryness, entry.winterDryness, entry.water, entry.winterWater,
+        entry.fertilizer, entry.winterFertilizer, entry.strength, ...fitChanges(plant),
+      ]
+  ).flatMap((fact) => fact?.sources ?? [])
+
+/** What the guide says about a plant, where each answer came from, and who says otherwise. */
+export function GuideSheet(props: {
+  plant: Plant & { guide: GuideKey }
+  /** The pot it's in, if any. */
+  pot: Container | undefined
+  onBack: () => void
+}) {
+  const { plant, pot, onBack } = props
+  const entry: GuideEntry | GardenEntry = guide[plant.guide]
+  const inWater = plant.placement?.kind === 'WATER'
+  // Its watering and fertilizer advice is for soil.
+  const differs = [...(inWater ? [] : entry.differs), ...(place[plant.guide].differs ?? [])]
+  const sources = [
+    ...placeSources(plant),
+    ...(inWater ? [] : careSources(entry, plant)),
+    ...differs,
+  ]
+
+  return (
+    <Sheet title={`Care guide: ${capital(entry.name)}`} onLeave={onBack}>
+      {entry.limits && <p>{entry.limits}</p>}
+      <PlaceRows plant={plant} garden={entry.garden === true} />
+      {inWater ? (
+        <p>The guide's watering and fertilizer advice is for soil, so it isn't used here.</p>
+      ) : entry.garden ? (
+        <GardenCare entry={entry} />
+      ) : (
+        <PotCare entry={entry} plant={plant} pot={pot} />
+      )}
+      {differs.length > 0 && (
         <>
           <h3 className={heading}>Others say</h3>
           <ul className="grid gap-3">
-            {entry.differs.map(({ url, name, says }) => (
-              <li key={url}>
+            {differs.map(({ url, name, says }) => (
+              <li key={`${url} ${says}`}>
                 <span className="block font-semibold">{name}</span>
                 <span className="block text-muted">{says}</span>
               </li>
@@ -327,7 +505,7 @@ export function GuideSheet(props: {
         </>
       )}
       <h3 className={heading}>Read the sources</h3>
-      <Sources of={[...facts, ...entry.differs]} checked={guideChecked} />
+      <Sources of={sources} checked={guideChecked} />
       <SheetActions>
         <Button onClick={onBack}>Back</Button>
       </SheetActions>

@@ -1405,6 +1405,87 @@ describe('the care guide', () => {
     )
   })
 
+  /** A plant on its own, in the ground or in water. */
+  function alone(kind: 'GROUND' | 'WATER', more: Partial<Plant>) {
+    const none = { WATER: null, FERTILIZE: null, CHANGE_WATER: null }
+    const why = kind === 'GROUND' ? ('OUTDOORS' as const) : ('NO_NUMBER' as const)
+    const one: Plant = {
+      ...pothos({ nickname: 'Sunny', schedule: none, follows: none, ...more }),
+      next: {
+        water: { on: null, why },
+        fertilizer: kind === 'GROUND' ? { on: null, why } : null,
+        pole: null,
+      },
+    }
+    one.placement = { ...one.placement!, kind, container: null, location: null }
+    data['/api/containers'] = []
+    data['/api/plants'] = [one]
+    data['/api/plants/1'] = { ...one, photos: [], history: [], care: [] }
+  }
+  const row = (words: string) =>
+    screen
+      .getByRole('heading', { name: (name) => name.replaceAll('\u00a0', ' ') === words })
+      .closest('details')!
+
+  it('says where a plant does well and whether it can hurt anyone', async () => {
+    home(pothos())
+    render(<App />)
+    await openSheet()
+    click(/^Care guide/)
+    await screen.findByRole('heading', { name: 'Care guide: Golden pothos' })
+    // Each answer shows before anything is opened.
+    expect(row('Light Bright, but no direct sun')).not.toHaveAttribute('open')
+    expect(row('Warmth Above 55 °F (13 °C)')).toHaveTextContent('Likes 65 to 80 °F (18 to 27 °C)')
+    expect(row('Humidity Average')).toBeInTheDocument()
+    expect(row('For people Harmful if eaten')).toBeInTheDocument()
+    expect(row('For cats and dogs Harmful if eaten')).toHaveTextContent('Penn State')
+  })
+
+  it.each([
+    ['Nephrolepis exaltata', 'Listed as non-toxic'],
+    // Someone may pick the closest guide for another kind, which could still be toxic.
+    ['Asparagus setaceus', 'Unknown if harmful'],
+    [null, 'Listed as non-toxic'],
+  ])('only calls a plant non-toxic when its own kind is listed: %s', async (species, words) => {
+    home(pothos({ species, guide: 'boston-fern' }))
+    render(<App />)
+    await openSheet()
+    click(/^Care guide/)
+    const pets = await screen.findByRole('heading', { name: `For cats and dogs ${words}` })
+    if (words.startsWith('Unknown')) {
+      expect(pets.closest('details')).toHaveTextContent(
+        "Boston fern is listed as non-toxic, but this one is Asparagus setaceus. Treat it as harmful until you've checked.",
+      )
+      expect(screen.getByRole('link', { name: /ASPCA/, hidden: true })).toBeInTheDocument()
+    }
+  })
+
+  it('says when to water a garden plant, without days', async () => {
+    alone('GROUND', { species: 'Hosta sieboldiana', guide: 'hosta' })
+    render(<App />)
+    await openDetails('Sunny')
+    expect(
+      screen.getByText(/^No dates outdoors yet.* Water in dry spells, to keep the soil damp 6 inches down\.$/),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Schedule')).not.toBeInTheDocument()
+    click(/^Care guide/)
+    await screen.findByRole('heading', { name: 'Care guide: Hosta' })
+    expect(row('Winter cold Down to \u221240 °F (\u221240 °C)')).toBeInTheDocument()
+    expect(row('For people Unknown if harmful')).toHaveTextContent("Treat it as harmful until you've checked.")
+    expect(screen.getByText('Once in spring, as the leaves come up')).toBeInTheDocument()
+    expect(screen.queryByText(/^About every/)).not.toBeInTheDocument()
+  })
+
+  it("leaves out advice for soil when a plant is in water", async () => {
+    alone('WATER', {})
+    render(<App />)
+    await openDetails('Sunny')
+    click(/^Care guide/)
+    await screen.findByRole('heading', { name: 'For people Harmful if eaten' })
+    expect(screen.getByText(/advice is for soil, so it isn't used here/)).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Watering' })).not.toBeInTheDocument()
+  })
+
   it('lets each job follow the guide, use their own number or have no date', async () => {
     home(pothos())
     render(<App />)

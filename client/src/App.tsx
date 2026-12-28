@@ -9,6 +9,7 @@ import { Icon, Sprout } from './pictures'
 import { Plants, rowOf, type Find } from './Plants'
 import { Propagation } from './Propagation'
 import { Settings } from './Settings'
+import { scannedId } from './tags'
 import { Today, useTicks } from './Today'
 import { Button } from './ui'
 import { today } from './words'
@@ -70,6 +71,14 @@ export function App() {
     await load().catch(() => setFailed(true))
   }, setSaved, onAlready)
   const settle = useEffectEvent(ticks.settle)
+  /** Only once everything is here, so signing in again first still ends at the pot. */
+  function openScanned() {
+    const id = scannedId()
+    if (!id) return
+    // Reloading later shouldn't open it again.
+    window.history.replaceState(null, '', '/#today')
+    setPanel({ show: 'tag', id })
+  }
 
   // The page can open before the server is ready, so keep trying. Coming back to it loads it
   // again, because someone else may have watered, or it may be a new day.
@@ -77,7 +86,10 @@ export function App() {
     let stopped = false
     let retry: ReturnType<typeof setTimeout> | undefined
     const attempt = (): Promise<unknown> =>
-      load().then(settle, () => {
+      load().then(() => {
+        settle()
+        openScanned()
+      }, () => {
         if (stopped) return
         setFailed(true)
         clearTimeout(retry)

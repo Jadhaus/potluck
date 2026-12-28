@@ -427,6 +427,40 @@ export function MovePlant({ plant, everything, onDone, onCancel }: FormProps & {
   )
 }
 
+/** The other way round: starts from the pot, such as an empty one that was just scanned. */
+export function MoveHere({ pot, everything, onDone, onCancel }: FormProps & { pot: Container }) {
+  const names = nameAll(everything)
+  const others = everything.plants
+    .filter(({ placement }) => placement?.container?.id !== pot.id)
+    .map(({ id }) => ({ id, name: names.plants.get(id) ?? '' }))
+    .sort((a, b) => a.name.localeCompare(b.name))
+
+  async function save(data: FormData) {
+    const moved = await api.movePlant(read(data, 'plantId') ?? '', {
+      to: { kind: 'CONTAINER', containerId: pot.id },
+      on: read(data, 'on') ?? '',
+    })
+    await onDone({ id: moved.id, message: arrived(moved, 'moved', everything) })
+  }
+
+  return (
+    <Form title="Move a plant here" submit="Move plant" onSubmit={save} onCancel={onCancel}>
+      <p className="-mt-3 text-muted wrap-anywhere">{names.pots.get(pot.id)}</p>
+      <SelectField label="Plant" name="plantId" required defaultValue="">
+        <option value="" disabled>
+          Choose a plant
+        </option>
+        {others.map(({ id, name }) => (
+          <option key={id} value={id}>
+            {name}
+          </option>
+        ))}
+      </SelectField>
+      <DayField label="Moved on" />
+    </Form>
+  )
+}
+
 export function EditPlant(props: FormProps & { plant: Plant; onGuided: OnGuided }) {
   const { plant, everything, onDone, onCancel, onGuided } = props
 

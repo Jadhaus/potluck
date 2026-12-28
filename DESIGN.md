@@ -236,7 +236,7 @@ page behind it instead.
 
 - Circles for plates, photos and ticks.
 - 18px corners on cards, 12px on controls.
-- One pointed shape, **planned** for the tag on a real pot (#26), like a label pushed into it.
+- Printed tags are plain squares with a dashed cut line, because a QR code needs clear space around it.
 
 No wavy edges, tape or handwriting. Those were tried and dropped.
 
@@ -364,6 +364,17 @@ Never fold away a warning, or a question that has to be answered before there's 
 - In a row on Today: Water, Wet the pole, Fertilize, Tie in, Extend the pole.
 - Every number is Potluck's estimate, or someone's own. The pole's schedule sheet says what they're
   based on.
+
+### Pot tags
+
+- A QR code or NFC sticker holds the pot's permanent link, so it survives renaming, moving and replanting.
+- Scanning opens a sheet for that pot over Today: what's next, a full-width 64px **Water**, then **Or say
+  how the soil was**. This is the one place a button fills the row, because it's what they came for.
+  Opening it never logs anything.
+- An empty pot offers **Move a plant here** and **Add a new plant** instead.
+- **Tag** in a pot's details prints one or writes a sticker. **Pot tags** in Settings prints many, all ticked.
+- Codes are always black on white, on screen and paper. Names are printed outside the cut line, because
+  they can change and the code can't.
 
 ### Cuttings
 
@@ -530,13 +541,13 @@ A bottom bar with labelled icons: Today, which opens first, Plants and Propagati
 ### Settings
 
 A quiet **Settings** button sits above the title on every screen. Everything that isn't about one plant
-or pot goes here, as a row with its value: **Daily reminder**, **Winter**, **People**, **Claude** and
-**Your data**, then **Sign out**.
+or pot goes here, as a row with its value: **Daily reminder**, **Winter**, **People**, **Claude**,
+**Pot tags** and **Your data**, then **Sign out**.
 
 - The line under the title says who is signed in. **People** holds everyone's names, **Change name**,
   **Remove** and **Invite someone**.
 - Saving goes back to the list the setting came from, which says what was saved.
-- With no sign-in, only **Winter** and **Your data** show.
+- With no sign-in, only **Winter**, **Pot tags** and **Your data** show.
 - The winter question still comes up by itself once a plant's dates need it.
 
 ### App icon

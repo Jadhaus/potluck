@@ -19,6 +19,7 @@ import {
   CorrectStay,
   EditPlant,
   LastWatered,
+  MoveHere,
   MovePlant,
   PotForm,
   UseGuide,
@@ -36,6 +37,7 @@ import { needsSeason, ScheduleForm, SeasonForm } from './schedule'
 import { RemovePlant, RemovePot, RemoveStay } from './remove'
 import { Sheet } from './Sheet'
 import { SoilSheet } from './soil'
+import { PotTag, ScannedPot } from './tags'
 import { detailsOf, type Task } from './Today'
 import { Button, SheetActions } from './ui'
 import { plantName, skipWinter, winterSkipped } from './words'
@@ -67,6 +69,10 @@ export type Panel = { from?: Panel } & (
   | { show: 'compare-photos'; plant: Plant; photos: Photo[]; photo: Photo }
   | { show: 'edit-photo' | 'remove-photo'; plant: Plant; photo: Photo }
   | { show: 'pot'; pot: Container }
+  /** What scanning a pot's tag opens. The id may be of a pot that's gone. */
+  | { show: 'tag'; id: string }
+  /** Its tag, to print or write. */
+  | { show: 'pot-tag' | 'move-here'; pot: Container; back: Panel }
   /** `closer` starts at what's missing for closer dates, and leads back to `back`. */
   | { show: 'edit-pot'; pot: Container; closer?: true; back?: Panel }
   | { show: 'remove-pot'; pot: Container; detail: ContainerDetail }
@@ -309,6 +315,30 @@ export function OpenPanel(props: {
         </Sheet>
       )
     }
+    case 'tag':
+      return (
+        <ScannedPot
+          id={panel.id}
+          everything={everything}
+          onDone={onDone}
+          onWatered={(of, entry) => go({ show: 'watered', of, entry })}
+          onAlready={onAlready}
+          onLogCare={(pot) => go({ show: 'log-care', of: { pot }, back: panel })}
+          onPast={(past) => {
+            const pot = everything.containers.find(({ id }) => id === panel.id)
+            if (pot) go({ show: 'log-care', of: { pot }, past, back: panel })
+          }}
+          onSeason={() => go({ show: 'season', back: panel })}
+          onDetails={(pot) => go({ show: 'pot', pot, from: panel })}
+          onMoveHere={(pot) => go({ show: 'move-here', pot, back: panel })}
+          onAddPlant={(pot) => go({ show: 'add-plant', potId: pot.id, back: panel })}
+          onClose={onClose}
+        />
+      )
+    case 'pot-tag':
+      return <PotTag pot={panel.pot} everything={everything} onBack={() => go(panel.back)} />
+    case 'move-here':
+      return <MoveHere {...adding} pot={panel.pot} onCancel={() => go(panel.back)} />
     case 'move':
       return <MovePlant {...changing} plant={panel.plant} />
     case 'plant': {
@@ -432,6 +462,7 @@ export function OpenPanel(props: {
           onCloser={(pot) => go({ show: 'edit-pot', pot, closer: true, from, back: panel })}
           onSoil={() => go({ show: 'soil', pot, back: panel })}
           onAddPlant={() => go({ show: 'add-plant', potId: pot.id, back: panel })}
+          onTag={() => go({ show: 'pot-tag', pot, back: panel })}
           onLogCare={() => onward({ show: 'log-care', of: { pot } })}
           onPast={(past) => go({ show: 'log-care', of: { pot }, past, from, back: panel })}
           onCorrectCare={(entry) => onward({ show: 'correct-care', of: { pot }, entry })}

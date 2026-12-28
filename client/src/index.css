@@ -96,3 +96,43 @@
     }
   }
 }
+
+/* Pot tags to cut out (tags.tsx). While there are some to print, nothing else is printed. */
+.paper {
+  display: none;
+}
+@media print {
+  @page {
+    margin: 10mm;
+  }
+  :root:has(.paper) {
+    color-scheme: light;
+    overflow: visible;
+  }
+  body:has(.paper) {
+    background: #fff;
+  }
+  body:has(.paper) #root {
+    display: none;
+  }
+  .paper {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
+    gap: 5mm;
+  }
+  .paper li {
+    break-inside: avoid;
+    color: #000;
+    font-size: 8pt;
+    line-height: 1.2;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .paper-tag {
+    display: block;
+    box-sizing: content-box;
+    margin: 0 auto 1mm;
+    border: 0.2mm dashed #888;
+  }
+}

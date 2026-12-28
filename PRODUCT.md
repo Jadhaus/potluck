@@ -75,11 +75,15 @@ It's working when:
 - Unknown is a valid answer. Missing facts, above all toxicity, show as unknown
   and are never guessed.
 
+**Decided**
+
+- The licence is Apache 2.0 (#3).
+- When a pot holds plants with different owners, its tasks show for each of them
+  (#8).
+
 **Not decided**
 
 - Whether Potluck becomes a public product, and how it would be offered
-- The licence (#3)
-- How ownership works when a pot holds plants with different owners (#8)
 
 ## Brand Commitments
 

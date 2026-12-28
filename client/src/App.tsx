@@ -339,6 +339,7 @@ export function App() {
           onDone={done}
           onShow={show}
           onWater={(of) => void water(of)}
+          onTick={(task) => void ticks.toggle(task)}
           onClose={close}
         />
       )}
@@ -355,12 +356,12 @@ export function App() {
         <Today everything={everything} ticks={ticks} open={open} />
       )}
 
-      {everything && hasCare(everything) && (
+      {tab.name === 'Plants' && everything && hasCare(everything) && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Button id="log-room" onClick={(event) => open(event, { show: 'log-room' })}>
             Log care for a room
           </Button>
-          {tab.name === 'Plants' && needsSeason(everything.plants) && (
+          {needsSeason(everything.plants) && (
             <Button look="quiet" onClick={(event) => open(event, { show: 'season' })}>
               Winter setting
             </Button>

@@ -121,8 +121,8 @@ describe('Today', () => {
     const room = await screen.findByRole('region', { name: 'Kitchen' })
     expect(within(room).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Blue'])
     expect(within(screen.getByRole('region', { name: 'Bedroom' })).getAllByRole('button', { pressed: false })).toHaveLength(2)
-    expect(screen.getByText('3 things to do')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Coming up (1)' })).toBeInTheDocument()
+    expect(screen.getByText('3 to do')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Coming up 1' })).toBeInTheDocument()
     expect(screen.queryByText('Grey')).not.toBeInTheDocument()
     expect(document.body).not.toHaveTextContent(/late|overdue/i)
   })
@@ -145,9 +145,9 @@ describe('Today', () => {
       },
     ])
     // Also once the new list is here, where it isn't due any more.
-    await screen.findByRole('heading', { name: 'Coming up (1)' }).catch(() => undefined)
+    await screen.findByRole('heading', { name: 'Coming up 1' }).catch(() => undefined)
     expect(button('Blue watered')).toBe(tick)
-    expect(screen.getByText('1 thing to do')).toBeInTheDocument()
+    expect(screen.getByText('1 to do')).toBeInTheDocument()
     expect(screen.queryByText(/Done today/)).not.toBeInTheDocument()
 
     change('Blue', { lastWatering: null, next: { water: due(-1), fertilizer: none } })
@@ -169,14 +169,14 @@ describe('Today', () => {
   it('puts a job off or skips it, and can bring it back', async () => {
     add('Blue', due(-2))
     render(<App />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Not now: Blue, water' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Blue' }))
     refuse = 'Try later.'
     click('Skip this time')
     expect(await screen.findByRole('alert')).toHaveTextContent('Not saved. Try later.')
     refuse = undefined
     const postponed = { id: 'wait', on: today(), until: inDays(3) }
     change('Blue', { next: { water: due(-2, { postponed }), fertilizer: none } })
-    click('Ask again in 3 days')
+    click('In 3 days')
     await said('Blue is back on')
     expect(requests[1]).toEqual({
       method: 'POST',
@@ -193,6 +193,59 @@ describe('Today', () => {
     expect(requests[2]).toMatchObject({ method: 'DELETE', path: '/api/postponements/wait' })
   })
 
+  it('opens a row to say why, and logs it from there', async () => {
+    add('Blue', due(-1), due(0))
+    render(<App />)
+    const row = await screen.findByRole('button', { name: 'Blue' })
+    fireEvent.click(row)
+    const water = within(screen.getByRole('region', { name: 'Water' }))
+    expect(water.getByText(/^7 days after/)).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Fertilizer' })).toBeInTheDocument()
+    fireEvent.click(water.getByRole('button', { name: 'Watered' }))
+    await said('Blue watered.')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(row).toHaveFocus()
+    expect(button('Blue watered')).toHaveAttribute('aria-pressed', 'true')
+    expect(button('Blue fertilized')).toHaveAttribute('aria-pressed', 'false')
+
+    fireEvent.click(row)
+    expect(screen.queryByRole('region', { name: 'Water' })).not.toBeInTheDocument()
+    click('All details')
+    expect(await screen.findByRole('button', { name: 'Log care' })).toBeInTheDocument()
+  })
+
+  it('logs a room from its heading, starting with what is due for water', async () => {
+    add('Blue', due(-1))
+    add('Red', due(0))
+    add('Green', due(3))
+    add('Grey', due(0), none, bedroom)
+    render(<App />)
+    expect(await screen.findAllByRole('button', { name: /^Log room/ })).toHaveLength(1)
+    click('Log room: Kitchen')
+    const ticked = (name: string | RegExp) => screen.getByRole('checkbox', { name })
+    expect(ticked('Blue')).toBeChecked()
+    expect(ticked('Red')).toBeChecked()
+    expect(ticked('Green')).not.toBeChecked()
+    click('Save care for 2')
+    await said('Kitchen: 2 watered.')
+  })
+
+  it('adds what tells two pots apart only when they would read the same', async () => {
+    add('One', due(0))
+    add('Two', due(0))
+    add('Three', due(0), none, bedroom)
+    containers = containers.map((pot) => ({ ...pot, name: null }))
+    change('One', { material: 'PLASTIC' })
+    plants = plants.map((plant) => ({ ...plant, nickname: 'Fern' }))
+    render(<App />)
+    const room = within(await screen.findByRole('region', { name: 'Kitchen' }))
+    expect(room.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Fern', 'Fern'])
+    expect(room.getByText('Plastic pot')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Bedroom' })).queryByText(/pot/)).not.toBeInTheDocument()
+    const names = screen.getAllByRole('heading', { level: 3 }).map((h) => h.firstElementChild?.getAttribute('aria-label'))
+    expect(new Set(names).size).toBe(3)
+  })
+
   it("says what was already done today, and what has no date", async () => {
     add('Blue', due(7, { last: today() }), due(20, { last: today() }))
     change('Blue', { lastWatering: watered(today()) })
@@ -201,9 +254,9 @@ describe('Today', () => {
     add('Red', due(20), due(28, { last: today(), postponed }))
     add('Green', none)
     render(<App />)
-    expect(await screen.findByRole('heading', { name: 'Done today (1)' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Done today 1' })).toBeInTheDocument()
     expect(screen.getByText(/^Watered and fertilized/)).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'No watering date (1)' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'No watering date 1' })).toBeInTheDocument()
     expect(screen.getByText(/Set how often it needs water/)).toBeInTheDocument()
     expect(screen.getByText(/skipped this time/)).toBeInTheDocument()
   })
@@ -215,7 +268,7 @@ describe('Today', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Water Blue' }))
     await said('Blue watered.')
     window.location.hash = '#today'
-    expect(await screen.findByRole('heading', { name: 'Done today (1)' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Done today 1' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Blue watered' })).not.toBeInTheDocument()
   })
 

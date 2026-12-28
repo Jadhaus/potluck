@@ -6,7 +6,6 @@ import type {
   Placement,
   Plant,
   PlantDetail,
-  ScheduleKind,
 } from '@potluck/shared'
 import type { Everything } from './api'
 import { CorrectCare, LogCare, RemoveCare, WateredToday, type Subject } from './care'
@@ -22,11 +21,12 @@ import {
   type Saved,
 } from './forms'
 import { GuideSheet } from './guide'
-import { Later } from './Later'
+import { JobSheet } from './Job'
 import { LogRoom } from './LogRoom'
 import { needsSeason, ScheduleForm, SeasonForm } from './schedule'
 import { RemovePlant, RemovePot, RemoveStay } from './remove'
 import { Sheet } from './Sheet'
+import type { Task } from './Today'
 import { Button, SheetActions } from './ui'
 import { nameAll, plantName, skipWinter, winterSkipped } from './words'
 
@@ -44,8 +44,10 @@ export type Panel =
   | { show: 'pot'; pot: Container }
   | { show: 'edit-pot'; pot: Container }
   | { show: 'remove-pot'; pot: Container; detail: ContainerDetail }
-  | { show: 'log-room' }
-  | { show: 'later'; of: Subject; job: ScheduleKind }
+  /** From Today, `from` has the room and what's due there. */
+  | { show: 'log-room'; from?: { roomId: string; due: string[] } }
+  /** What's left to do today for one pot or plant. */
+  | { show: 'job'; tasks: [Task, ...Task[]] }
   | { show: 'schedule'; plant: Plant; back: Panel }
   /** `saved` was just saved, and still has to be said. `then` comes after it. */
   | { show: 'season'; back?: Panel; saved?: Saved; then?: Panel }
@@ -79,9 +81,10 @@ export function OpenPanel(props: {
   onDone: (saved: Saved, next?: (now: Everything) => Panel | undefined) => Promise<void>
   onShow: (saved: Saved) => void
   onWater: (of: Subject) => void
+  onTick: (task: Task) => void
   onClose: () => void
 }) {
-  const { panel, everything, go, onDone, onShow, onWater, onClose } = props
+  const { panel, everything, go, onDone, onShow, onWater, onTick, onClose } = props
   const names = nameAll(everything)
   const adding = { everything, onDone, onCancel: onClose }
   const changing = {
@@ -282,10 +285,23 @@ export function OpenPanel(props: {
         <UseGuide {...adding} plant={plant} onGuided={onGuided} onCancel={() => go(back)} />
       )
     }
-    case 'later':
-      return <Later {...adding} of={panel.of} job={panel.job} />
+    case 'job': {
+      const { tasks } = panel
+      const { of } = tasks[0].item
+      return (
+        <JobSheet
+          {...adding}
+          tasks={tasks}
+          onTick={(task) => {
+            onClose()
+            onTick(task)
+          }}
+          onDetails={() => go('pot' in of ? { show: 'pot', ...of } : { show: 'plant', ...of })}
+        />
+      )
+    }
     case 'log-room':
-      return <LogRoom {...adding} />
+      return <LogRoom {...adding} from={panel.from} />
     case 'log-care': {
       const { of } = panel
       const potId = 'plant' in of && of.plant.placement?.container?.id

@@ -122,9 +122,24 @@ const withExtras = (name: string, extras: (string | undefined)[]) => {
  * Gives everything a different name. Where names match, it adds the first hints that differ,
  * and a number when nothing does.
  */
-function tellApart(
-  items: { id: string; name: string; extras?: string[]; hints: string[] }[],
-): Map<string, string> {
+function tellApart(items: Alike[]): Map<string, string> {
+  return new Map(
+    findExtras(items).map(({ id, name, extras }) => [id, withExtras(name, extras)]),
+  )
+}
+
+/** The same, but keeping what was added apart from the name, so it can go on a line of its own. */
+export const tellApartBelow = (items: Alike[]) =>
+  new Map(findExtras(items).map(({ id, name, extras }) => [id, { name, extra: extras.join(', ') }]))
+
+interface Alike {
+  id: string
+  name: string
+  extras?: string[]
+  hints: string[]
+}
+
+function findExtras(items: Alike[]): { id: string; name: string; extras: string[] }[] {
   let named = items.map((item) => ({ ...item, extras: item.extras ?? [] }))
   const label = (item: (typeof named)[number]) => withExtras(item.name, item.extras)
   const steps = Math.max(0, ...items.map((item) => item.hints.length))
@@ -138,9 +153,11 @@ function tellApart(
     })
   }
   const numbers = ties(named.map(label))
-  return new Map(
-    named.map((item, i) => [item.id, withExtras(item.name, [...item.extras, numbers[i]])]),
-  )
+  return named.map(({ id, name, extras }, i) => ({
+    id,
+    name,
+    extras: [...extras, numbers[i]].filter((extra) => extra !== undefined),
+  }))
 }
 
 export function listPlants(plants: PlantSummary[]): string {

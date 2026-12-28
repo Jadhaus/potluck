@@ -6,7 +6,7 @@ import type { Saved } from './forms'
 import { listItems, type Item } from './LogRoom'
 import type { Panel } from './Panel'
 import { Icon, Plate } from './pictures'
-import { dayHint } from './schedule'
+import { taskWords } from './schedule'
 import { Button, card } from './ui'
 import { askOn, careStatus, plantsIn, potFacts, today } from './words'
 
@@ -115,43 +115,46 @@ export function useTicks(refresh: () => Promise<void>, say: (saved: Saved) => vo
   return { ticks, troubles, toggle, bringBack, settle }
 }
 
-const doneWords = {
+export const doneWords = {
   WATER: 'watered',
   FERTILIZE: 'fertilized',
   CHANGE_WATER: 'given fresh water',
 } satisfies Record<ScheduleKind, string>
 
-const tags = {
-  WATER: { word: 'Water', icon: 'water', look: 'bg-tag-water text-tag-water-ink' },
-  CHANGE_WATER: { word: 'Water', icon: 'water', look: 'bg-tag-water text-tag-water-ink' },
-  FERTILIZE: {
-    word: 'Fertilize',
-    icon: 'fertilize',
-    look: 'bg-tag-fertilize text-tag-fertilize-ink',
-  },
+const looks = {
+  WATER: { icon: 'water', look: 'bg-tag-water text-tag-water-ink' },
+  CHANGE_WATER: { icon: 'water', look: 'bg-tag-water text-tag-water-ink' },
+  FERTILIZE: { icon: 'fertilize', look: 'bg-tag-fertilize text-tag-fertilize-ink' },
 } as const
 
-/** Pointed like a plant label. Only for tasks. */
-function Tag({ job }: { job: ScheduleKind }) {
-  const { word, icon, look } = tags[job]
-  return (
-    <span
-      className={`inline-flex h-6 items-center gap-1 rounded-l-md pr-4 pl-2 text-[0.9375rem] font-semibold [clip-path:polygon(0_0,calc(100%-10px)_0,100%_50%,calc(100%-10px)_100%,0_100%)] ${look}`}
-    >
-      <Icon of={icon} className="size-[15px]" />
-      {word}
-    </span>
-  )
-}
+/** Everything in the pot, or just the plant if it has none. */
+export const togetherIn = ({ id, of }: Item, { plants }: Everything) =>
+  'pot' in of ? plantsIn(id, plants) : [of.plant]
 
-const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+/** What helps someone find it, for its sheet. */
+export const itemFacts = ({ of, inside, room }: Item, { plants }: Everything): string[] =>
+  ('pot' in of
+    ? [...potFacts(of.pot, plants), inside]
+    : [
+        of.plant.nickname && of.plant.species,
+        of.plant.placement?.kind === 'WATER' ? 'In water' : 'In the ground',
+        room?.name,
+      ]
+  ).filter((fact): fact is string => Boolean(fact))
 
-function Folded({ title, open, children }: { title: string; open: boolean; children: ReactNode }) {
+/** The name opens a sheet, and so does a tap anywhere else on its row. */
+const wholeRow =
+  "text-left outline-none after:absolute after:inset-0 after:rounded-control focus-visible:after:outline-2 focus-visible:after:outline-accent"
+
+function Folded(props: { title: string; count: number; open: boolean; children: ReactNode }) {
+  const { title, count, open, children } = props
   return (
-    <details open={open} className={`group ${card} py-1.5`}>
+    <details open={open} className="group py-1.5">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-control font-semibold [&::-webkit-details-marker]:hidden">
         <Icon of="more" className="size-5 text-muted group-open:rotate-90" />
-        <h2 className="text-lg leading-[1.15]">{title}</h2>
+        <h2 className="flex flex-1 justify-between text-lg leading-[1.15]">
+          {title} <span className="font-sans font-normal text-muted">{count}</span>
+        </h2>
       </summary>
       <div className="pb-2">{children}</div>
     </details>
@@ -227,118 +230,115 @@ export function Today(props: {
   const details = ({ of }: Item): Panel =>
     'pot' in of ? { show: 'pot', pot: of.pot } : { show: 'plant', plant: of.plant }
 
-  const taskLine = (task: Task) => {
-    const { key, item, job, due } = task
+  const taskLine = ({ key, item, job, due }: Task) => {
     const isDone = key in ticks
-    const together = 'pot' in item.of ? plantsIn(item.id, everything.plants) : [item.of.plant]
-    const hint = dayHint(due, job, together)
-    const what = tags[job].word.toLowerCase()
+    const { verb, more } = taskWords(due, job, togetherIn(item, everything))
+    const { icon, look } = looks[job]
     return (
-      <div key={key}>
-        <div className="flex items-center gap-2">
-          <div className="min-w-0 flex-1">
-            {hint && !isDone && <p className="pt-2">{hint}</p>}
-            <div className="flex min-h-11 flex-wrap items-center gap-x-3">
-              <Tag job={job} />
-              {isDone ? (
-                <span className="text-[0.9375rem] text-muted">Done. Tap again to undo.</span>
-              ) : (
-                <>
-                  <Button
-                    look="quiet"
-                    aria-label={`Why today? ${item.name}, ${what}`}
-                    onClick={(event) => open(event, details(item))}
-                  >
-                    Why today?
-                  </Button>
-                  <Button
-                    look="quiet"
-                    aria-label={`Not now: ${item.name}, ${what}`}
-                    onClick={(event) => open(event, { show: 'later', of: item.of, job })}
-                  >
-                    Not now
-                  </Button>
-                </>
-              )}
-            </div>
-          </div>
-          <button
-            type="button"
-            aria-pressed={isDone}
-            aria-label={`${item.name} ${doneWords[job]}`}
-            className="group grid size-11 shrink-0 place-items-center rounded-full"
-            onClick={() => void toggle(task)}
-          >
-            <span
-              className={`grid size-[34px] place-items-center rounded-full border-2 ${
-                isDone
-                  ? 'border-accent bg-action text-action-ink'
-                  : 'border-muted text-transparent group-hover:bg-soft'
-              }`}
-            >
-              <Icon of="tick" className="size-5" />
-            </span>
-          </button>
-        </div>
-        {troubles[key] && (
-          <p role="alert" className="pb-2 font-semibold text-warning">
-            {troubles[key]}
-          </p>
+      <p key={key} className="flex min-h-11 items-center gap-1.5 text-[0.9375rem] leading-[1.3]">
+        <span className={`grid size-6 shrink-0 place-items-center rounded-full ${look}`}>
+          <Icon of={icon} className="size-[15px]" />
+        </span>
+        {isDone ? (
+          <span className="text-muted">Done. Tap again to undo.</span>
+        ) : (
+          <span className="text-balance">
+            <span className="font-semibold">{verb}</span>
+            <span className="text-muted">{more}</span>
+          </span>
         )}
-      </div>
+      </p>
+    )
+  }
+
+  const tick = (task: Task) => {
+    const { key, item, job } = task
+    const isDone = key in ticks
+    return (
+      <button
+        key={key}
+        type="button"
+        aria-pressed={isDone}
+        aria-label={`${item.name} ${doneWords[job]}`}
+        className="group grid size-11 place-items-center rounded-full"
+        onClick={() => void toggle(task)}
+      >
+        <span
+          className={`grid size-[34px] place-items-center rounded-full border-2 ${
+            isDone
+              ? 'border-accent bg-action text-action-ink'
+              : 'border-muted text-transparent group-hover:bg-soft'
+          }`}
+        >
+          <Icon of="tick" className="size-5" />
+        </span>
+      </button>
     )
   }
 
   const row = (jobs: Task[]) => {
-    const { id, of, name, inside } = jobs[0]!.item
-    const facts =
-      'pot' in of
-        ? [...potFacts({ ...of.pot, location: null }, everything.plants), inside].filter(Boolean)
-        : [of.plant.nickname && of.plant.species, of.plant.placement?.kind === 'WATER' && 'In water'].filter(Boolean)
+    const { item } = jobs[0]!
+    const { id, of, name, short } = item
+    const [first, ...others] = jobs.filter(({ key }) => !(key in ticks))
     return (
-      <li key={id} className="pt-3 pb-1">
-        <div className="flex items-center gap-3">
+      <li key={id} className="py-2.5">
+        <div className="relative flex items-center gap-3">
           <Plate of={'pot' in of ? 'pot' : 'plant'} id={id} />
           <div className="min-w-0 flex-1 wrap-anywhere">
-            <h3 id={id} tabIndex={-1} className="text-xl leading-[1.15] outline-none">
-              {name}
+            <h3 className="text-lg leading-[1.2]">
+              <button
+                type="button"
+                id={id}
+                aria-label={name}
+                className={wholeRow}
+                onClick={(event) =>
+                  open(event, first ? { show: 'job', tasks: [first, ...others] } : details(item))
+                }
+              >
+                {short.name}
+              </button>
             </h3>
-            {facts.length > 0 && (
-              <p className="mt-0.5 text-[0.9375rem] text-muted">{facts.join('\u00a0· ')}</p>
-            )}
+            {short.extra && <p className="text-[0.9375rem] text-muted">{short.extra}</p>}
+            {jobs.map(taskLine)}
           </div>
+          <div className="relative grid shrink-0 self-end">{jobs.map(tick)}</div>
         </div>
-        {jobs.map(taskLine)}
+        {jobs.map(
+          ({ key }) =>
+            troubles[key] && (
+              <p key={key} role="alert" className="font-semibold text-warning">
+                {troubles[key]}
+              </p>
+            ),
+        )}
       </li>
     )
   }
 
-  const small = (key: string, item: Item, words: string, action: ReactNode, trouble?: string) => (
+  const small = (key: string, item: Item, words: string, more?: { action?: ReactNode; trouble?: string }) => (
     <li key={key} className="py-1.5">
-      <div className="flex items-center gap-3">
+      <div className="relative flex min-h-11 items-center gap-3">
         <div className="min-w-0 flex-1 wrap-anywhere">
-          <p className="font-semibold">{item.name}</p>
+          <button
+            type="button"
+            aria-label={`${item.name}: ${words}`}
+            className={`font-semibold ${wholeRow}`}
+            onClick={(event) => open(event, details(item))}
+          >
+            {item.short.name}
+          </button>
           <p className="text-[0.9375rem] text-muted">
-            {[words, item.room?.name].filter(Boolean).join('\u00a0· ')}
+            {[words, item.short.extra, item.room?.name].filter(Boolean).join('\u00a0· ')}
           </p>
         </div>
-        {action}
+        {more?.action ?? <Icon of="more" className="size-5 shrink-0 text-muted" />}
       </div>
-      {trouble && (
+      {more?.trouble && (
         <p role="alert" className="font-semibold text-warning">
-          {trouble}
+          {more.trouble}
         </p>
       )}
     </li>
-  )
-  const detailsButton = (item: Item, about: string) => (
-    <Button
-      look="quiet"
-      aria-label={`Details of ${item.name}, ${about}`}
-      onClick={(event) => open(event, details(item))}
-    >
-      Details
-    </Button>
   )
   const list = 'divide-y divide-line'
 
@@ -346,7 +346,7 @@ export function Today(props: {
     <>
       <p className="-mt-4 text-muted">
         {left > 0
-          ? `${count(left, 'thing', 'things')} to do`
+          ? `${left} to do`
           : ticked.length > 0
             ? 'All done for now.'
             : next.length > 0
@@ -354,62 +354,81 @@ export function Today(props: {
             : 'Nothing to do now.'}
       </p>
 
-      {rooms.map((room) => (
-        <section key={room.id} aria-labelledby={`room-${room.id}`} className="grid gap-3">
-          <h2 id={`room-${room.id}`} className="text-[1.375rem] leading-[1.15] wrap-anywhere">
-            {room.name}
-          </h2>
-          <ul className={`${card} ${list} py-0`}>{room.rows.map(row)}</ul>
-        </section>
-      ))}
+      {rooms.map((room) => {
+        const dry = room.rows
+          .flat()
+          .filter(({ key, job }) => job === 'WATER' && !(key in ticks))
+          .map(({ item }) => item.id)
+        return (
+          <section key={room.id} aria-labelledby={`room-${room.id}`} className="grid gap-1">
+            <div className="flex min-h-11 items-center gap-3">
+              <h2
+                id={`room-${room.id}`}
+                className="min-w-0 flex-1 text-[1.375rem] leading-[1.15] wrap-anywhere"
+              >
+                {room.name}
+              </h2>
+              {dry.length > 1 && (
+                <Button
+                  look="quiet"
+                  aria-label={`Log room: ${room.name}`}
+                  onClick={(event) =>
+                    open(event, { show: 'log-room', from: { roomId: room.id, due: dry } })
+                  }
+                >
+                  Log room
+                </Button>
+              )}
+            </div>
+            <ul className={`${card} ${list} py-0`}>{room.rows.map(row)}</ul>
+          </section>
+        )
+      })}
 
-      {next.length > 0 && (
-        <Folded key={`next ${now.length === 0}`} title={`Coming up (${next.length})`} open={now.length === 0}>
-          <ul className={list}>
-            {next.map((task) => {
-              const { key, item, job, due } = task
-              const { postponed } = due
-              const why = postponed && (postponed.until ? ', put off' : ', skipped this time')
-              return small(
-                key,
-                item,
-                careStatus(due, job) + (why ?? ''),
-                postponed ? (
-                  <Button
-                    look="quiet"
-                    aria-label={`Bring back ${item.name}, ${tags[job].word.toLowerCase()}`}
-                    onClick={() => void bringBack(task)}
-                  >
-                    Bring back
-                  </Button>
-                ) : (
-                  detailsButton(item, `${tags[job].word.toLowerCase()} coming up`)
-                ),
-                troubles[key],
-              )
-            })}
-          </ul>
-        </Folded>
-      )}
-
-      {done.length > 0 && (
-        <Folded title={`Done today (${done.length})`} open={false}>
-          <ul className={list}>
-            {done.map(({ item, words }) =>
-              small(item.id, item, words, detailsButton(item, 'done today')),
-            )}
-          </ul>
-        </Folded>
-      )}
-
-      {undated.length > 0 && (
-        <Folded title={`No watering date (${undated.length})`} open={false}>
-          <ul className={list}>
-            {undated.map(({ item, words }) =>
-              small(item.id, item, words, detailsButton(item, 'no watering date')),
-            )}
-          </ul>
-        </Folded>
+      {next.length + done.length + undated.length > 0 && (
+        <div className={`${card} ${list} py-0`}>
+          {next.length > 0 && (
+            <Folded
+              key={`next ${now.length === 0}`}
+              title="Coming up"
+              count={next.length}
+              open={now.length === 0}
+            >
+              <ul className={list}>
+                {next.map((task) => {
+                  const { key, item, job, due } = task
+                  const { postponed } = due
+                  const why = postponed && (postponed.until ? ', put off' : ', skipped this time')
+                  return small(key, item, careStatus(due, job) + (why ?? ''), {
+                    action: postponed && (
+                      <Button
+                        look="quiet"
+                        className="relative"
+                        aria-label={`Bring back ${item.name}, ${job === 'FERTILIZE' ? 'fertilize' : 'water'}`}
+                        onClick={() => void bringBack(task)}
+                      >
+                        Bring back
+                      </Button>
+                    ),
+                    trouble: troubles[key],
+                  })
+                })}
+              </ul>
+            </Folded>
+          )}
+          {done.length > 0 && (
+            <Folded title="Done today" count={done.length} open={false}>
+              <ul className={list}>{done.map(({ item, words }) => small(item.id, item, words))}</ul>
+            </Folded>
+          )}
+          {undated.length > 0 && (
+            <Folded title="No watering date" count={undated.length} open={false}>
+              <ul className={list}>
+                {undated.map(({ item, words }) => small(item.id, item, words))}
+              </ul>
+            </Folded>
+          )}
+        </div>
       )}
     </>
   )

@@ -112,6 +112,7 @@ describe('telling pots and plants apart', () => {
     past: [],
     season: null,
     recipes: [],
+    supplies: [],
   })
   const potNames = (containers: Container[], plants?: Plant[]) => [
     ...nameAll(all(containers, plants)).pots.values(),

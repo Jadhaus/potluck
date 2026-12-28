@@ -5,6 +5,7 @@ import {
   guideKeys,
   houseplant,
   mixRecipes,
+  nextPotSize,
   place,
   poleGuide,
   safetyOf,
@@ -108,7 +109,7 @@ describe('the care guide', () => {
   it('says where every soil recipe came from', () => expectSources(Object.values(mixRecipes)))
 
   it('uses only sources whose terms were checked', () => {
-    const links = JSON.stringify([guide, place, fitRules, poleGuide, mixRecipes, guideKeys.map(suitedMix)]).matchAll(/https:\/\/([^/"]+)/g)
+    const links = JSON.stringify([guide, place, fitRules, poleGuide, mixRecipes, nextPotSize, guideKeys.map(suitedMix)]).matchAll(/https:\/\/([^/"]+)/g)
     expect([...new Set([...links].map(([, host]) => host))].sort()).toEqual([
       'ag.purdue.edu',
       'extension.illinois.edu',

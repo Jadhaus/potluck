@@ -104,7 +104,7 @@ In Potluck, choose **Settings**, then **Your data**. Anyone who can sign in can 
 
 | File | What's in it |
 |---|---|
-| `plants.csv`, `pots.csv`, `care.csv`, `moves.csv`, `cuttings.csv`, `soil-checks.csv`, `soil-recipes.csv` | The main things, for a spreadsheet |
+| `plants.csv`, `pots.csv`, `care.csv`, `moves.csv`, `cuttings.csv`, `soil-checks.csv`, `soil-recipes.csv`, `supplies.csv` | The main things, for a spreadsheet |
 | `photos` | Every photo, as Potluck keeps it: up to 1600 pixels |
 | `potluck.json` | Every record exactly as it's saved, for another app or a script |
 

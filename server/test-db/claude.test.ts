@@ -42,7 +42,7 @@ beforeAll(async () => {
   await new Promise((resolve) => server.once('listening', resolve))
 })
 beforeEach(async () => {
-  await database.$executeRaw`TRUNCATE "Location", "Container", "Plant", "Home", "Person" CASCADE`
+  await database.$executeRaw`TRUNCATE "Location", "Container", "Plant", "Home", "Person", "Supply" CASCADE`
   await (await as(kim)).patch('/api/me').send({ name: 'Kim' }).expect(200)
   await (await as(kim)).post('/api/people').send({ name: 'Sam', email: sam }).expect(201)
 })
@@ -209,7 +209,7 @@ describe('looking', () => {
     const call = await connect(kim)
     const { client } = await call('get_home')
     const { tools } = await client.listTools()
-    expect(tools.map(({ name }) => name)).toEqual(['whats_due', 'find_plants', 'get_plant', 'get_pot', 'suggest_soil', 'get_home'])
+    expect(tools.map(({ name }) => name)).toEqual(['whats_due', 'find_plants', 'get_plant', 'get_pot', 'suggest_soil', 'get_supplies', 'get_home'])
     expect(tools.every(({ annotations }) => annotations?.readOnlyHint)).toBe(true)
     const before = await database.careEntry.count()
     await call('log_care', water(pot.id)).then(
@@ -415,6 +415,15 @@ describe('soil', () => {
     expect(data.suggested).toMatchObject({ soilMix: 'MOISTURE', forPlantId: plant.id, changedBecause: ['SMALL_POROUS'] })
     const { parts } = data.mixes.find(({ soilMix }: { soilMix: string }) => soilMix === 'MOISTURE')
     expect(parts[0]).toMatchObject({ name: 'Potting mix', parts: 2, ml: expect.any(Number) })
+
+    // One entry however it's written, and notes stay unless new ones are sent.
+    const coir = { name: 'Coir', kind: 'SOIL', level: 'LOW', notes: 'Bricks' }
+    await call('set_supply', coir)
+    await call('set_supply', { name: 'coir', kind: 'SOIL', level: 'OUT' })
+    expect((await call('get_supplies')).data.supplies).toMatchObject([{ ...coir, level: 'OUT' }])
+    const again = (await call('suggest_soil', { potId: pot.id })).data
+    const moist = again.mixes.find(({ soilMix }: { soilMix: string }) => soilMix === 'MOISTURE')
+    expect(moist.parts.map(({ stock }: { stock: string | null }) => stock)).toEqual([null, 'OUT', null])
 
     const { data: after } = await call('new_soil', { potId: pot.id, soilMix: 'MOISTURE', recipeId: null, on: day(1) })
     expect(after.saved).toMatchObject({ potId: pot.id, soilMix: 'MOISTURE', recipe: null })

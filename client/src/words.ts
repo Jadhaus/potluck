@@ -101,6 +101,12 @@ export const fromMm = (mm: number, unit: Unit) => Math.round((mm / mmPer[unit]) 
 export const sizeWords = (mm: number) =>
   savedUnit() === 'cm' ? `${fromMm(mm, 'cm')} cm` : `${fromMm(mm, 'in')}-inch`
 
+/** Between two sizes, to the nearest half: "2 inches" or "4.5 cm". */
+export function gapWords(mm: number): string {
+  const count = Math.round((mm / (savedUnit() === 'cm' ? 10 : 25.4)) * 2) / 2
+  return `${count} ${savedUnit() === 'cm' ? 'cm' : count === 1 ? 'inch' : 'inches'}`
+}
+
 const mlPerCup = 237
 const quarters = ['', '¼', '½', '¾']
 /**

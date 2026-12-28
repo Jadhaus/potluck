@@ -19,6 +19,8 @@ import {
   propagationPatch,
   soilCheckInput,
   soilMixes,
+  stockOf,
+  supplyInput,
   type Part,
   type Plant,
 } from '@potluck/shared'
@@ -30,6 +32,7 @@ import { AlreadyDone, RequestError } from '../lib/errors.js'
 import { logCare, undoClaudesCare } from '../plants/care.js'
 import { addContainer, editContainer, editPlant } from '../plants/changes.js'
 import { changeSoil, listRecipes, soilFor } from '../plants/mixes.js'
+import { listSupplies, setSupply } from '../plants/supplies.js'
 import { addPlant, movePlant } from '../plants/moves.js'
 import { addCuttings, endPlant, potUp, setPropagation } from '../plants/propagation.js'
 import { readSeason } from '../plants/schedule.js'
@@ -231,22 +234,23 @@ export function claudeTools(database: Database, person: Person, log: Pick<Logger
     {
       title: 'Suggest soil for a pot',
       description:
-        "Which soil mix suits a pot and why, and what goes in every mix, Potluck's and the home's own recipes. Amounts are in ml, only for a round pot whose width is known, and are an estimate for the pot with no roots in it, so less is needed. No suggestion means Potluck doesn't know.",
+        "Which soil mix suits a pot and why, and what goes in every mix, Potluck's and the home's own recipes. Amounts are in ml, only for a round pot whose width is known, and are an estimate for the pot with no roots in it, so less is needed. The stock is how much is left at home, or null when it is not in the supplies. No suggestion means Potluck doesn't know.",
       inputSchema: z.strictObject({ potId: id }),
       annotations: reads,
     },
     ({ potId }) =>
       answer(async () => {
-        const [pot, suggested, recipes] = await Promise.all([
+        const [pot, suggested, recipes, supplies] = await Promise.all([
           containerDetail(database, potId),
           soilFor(database, potId),
           listRecipes(database),
+          listSupplies(database),
         ])
         const { diameterMm, heightMm, type } = pot
         const ml = diameterMm && isRound(type) ? potMl({ diameterMm, heightMm }) : undefined
         const amounts = (parts: Part[]) => {
           const each = ml && amountsFor(parts, ml)
-          return parts.map((part, i) => ({ ...part, ...(each && { ml: Math.round(each[i]!.ml / 10) * 10 }) }))
+          return parts.map((part, i) => ({ ...part, stock: stockOf(part.name, supplies), ...(each && { ml: Math.round(each[i]!.ml / 10) * 10 }) }))
         }
         return {
           now: { soilMix: pot.soilMix, recipe: pot.recipe?.name },
@@ -268,6 +272,17 @@ export function claudeTools(database: Database, person: Person, log: Pick<Logger
           })),
         }
       }),
+  )
+
+  server.registerTool(
+    'get_supplies',
+    {
+      title: 'See supplies',
+      description:
+        "What's kept at home for the plants: soil ingredients, fertilizer and other things, with how much is left (ENOUGH, LOW or OUT). LOW and OUT are the shopping list. Empty pots are in find_plants.",
+      annotations: reads,
+    },
+    () => answer(async () => ({ supplies: await listSupplies(database) })),
   )
 
   server.registerTool(
@@ -357,6 +372,18 @@ export function claudeTools(database: Database, person: Person, log: Pick<Logger
         await changeSoil(database, potId, freshSoilInput.parse({ ...input, on: input.on ?? today() }), by)
         return { saved: toPot(await containerDetail(database, potId)) }
       }),
+  )
+
+  server.registerTool(
+    'set_supply',
+    {
+      title: 'Update a supply',
+      description:
+        'Says how much is left of something, by name, and adds it if it is new. OUT puts it on the shopping list, and ENOUGH takes it off. For soil, use the name recipes use. Leave out notes to keep them.',
+      inputSchema: z.strictObject({ ...supplyInput.shape, notes: supplyInput.shape.notes.optional() }),
+      annotations: edits,
+    },
+    (input) => answer(async () => ({ saved: await setSupply(database, input) })),
   )
 
   server.registerTool(

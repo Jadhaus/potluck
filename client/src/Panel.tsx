@@ -8,7 +8,7 @@ import type {
   PlantDetail,
 } from '@potluck/shared'
 import type { Everything } from './api'
-import { CorrectCare, LogCare, RemoveCare, WateredToday, type Subject } from './care'
+import { AlreadyDone, CorrectCare, LogCare, RemoveCare, WateredToday, type Subject } from './care'
 import { PlantDetails, PotDetails } from './Details'
 import {
   AddPlant,
@@ -59,7 +59,7 @@ export type Panel = { from?: Panel } & (
   | { show: 'last-watered'; plant: Plant; saved: Saved; then?: Panel }
   | { show: 'guide'; plant: Plant; back: Panel }
   | { show: 'log-care'; of: Subject }
-  | { show: 'watered' | 'correct-care' | 'remove-care'; of: Subject; entry: CareEntry }
+  | { show: 'watered' | 'already' | 'correct-care' | 'remove-care'; of: Subject; entry: CareEntry }
 )
 
 /** What a plant with a guide still needs before it has a date, one question at a time. */
@@ -86,11 +86,14 @@ export function OpenPanel(props: {
   /** Reloads, then opens `next` or shows what was saved. */
   onDone: (saved: Saved, next?: (now: Everything) => Panel | undefined) => Promise<void>
   onShow: (saved: Saved) => void
-  onWater: (of: Subject) => void
+  /** `seen` is the watering they know about, when they want another. */
+  onWater: (of: Subject, seen: CareEntry) => void
+  /** Someone else did it first. */
+  onAlready: (of: Subject, entry: CareEntry) => void
   onTick: (task: Task) => void
   onClose: () => void
 }) {
-  const { panel, everything, go, onDone, onShow, onWater, onTick, onClose } = props
+  const { panel, everything, go, onDone, onShow, onWater, onAlready, onTick, onClose } = props
   const names = nameAll(everything)
   const { from } = panel
   /** To a step in the same plant's or pot's details, and back. */
@@ -208,6 +211,7 @@ export function OpenPanel(props: {
           onCorrectCare={(entry) => onward({ show: 'correct-care', of: { plant }, entry })}
           onDone={onDone}
           onWatered={(of, entry) => go({ show: 'watered', of, entry })}
+          onAlready={onAlready}
           onEdit={() => onward({ show: 'edit-plant', plant })}
           onCorrect={(history, stay) => onward({ show: 'correct-stay', plant, history, stay })}
           onRemove={(detail) => onward({ show: 'remove-plant', plant, detail })}
@@ -254,6 +258,7 @@ export function OpenPanel(props: {
           onCorrectCare={(entry) => onward({ show: 'correct-care', of: { pot }, entry })}
           onDone={onDone}
           onWatered={(of, entry) => go({ show: 'watered', of, entry })}
+          onAlready={onAlready}
           onEdit={() => onward({ show: 'edit-pot', pot })}
           onRemove={(detail) => onward({ show: 'remove-pot', pot, detail })}
           onPlant={(plant) => visit({ show: 'plant', plant })}
@@ -365,6 +370,8 @@ export function OpenPanel(props: {
       )
     case 'remove-care':
       return <RemoveCare {...changing} of={panel.of} entry={panel.entry} />
+    case 'already':
+      return <AlreadyDone {...adding} of={panel.of} entry={panel.entry} />
     case 'watered':
       return (
         <WateredToday
@@ -373,7 +380,7 @@ export function OpenPanel(props: {
           entry={panel.entry}
           onAgain={() => {
             onClose()
-            onWater(panel.of)
+            onWater(panel.of, panel.entry)
           }}
         />
       )

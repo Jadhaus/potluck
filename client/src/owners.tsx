@@ -12,6 +12,8 @@ interface Household {
 /** Who's here. Set by Account, above the app. */
 export const HouseholdContext = createContext<Household>({ me: null, people: [] })
 
+export const useMe = () => useContext(HouseholdContext).me
+
 /** Me and the others, or null when there's nobody to share plants with. */
 export function useSharing(): { me: Person; people: Person[] } | null {
   const { me, people } = useContext(HouseholdContext)

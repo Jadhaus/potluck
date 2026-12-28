@@ -104,6 +104,7 @@ export const toCareEntry = (row: CareRow): ApiCareEntry => ({
   amountMl: row.amountMl,
   customName: row.customName,
   notes: row.notes,
+  loggedAt: row.createdAt.toISOString(),
   by: row.doneBy,
 })
 const lastWatering = ([latest]: CareRow[]) => (latest ? toCareEntry(latest) : null)

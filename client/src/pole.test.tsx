@@ -55,6 +55,7 @@ function show(wet: Due, tie: Due, extend: Due) {
     schedule: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
     follows: { WATER: 'OFF', FERTILIZE: 'OFF', CHANGE_WATER: null },
     fit: null,
+    growth: null,
     propagation: null,
     parents: [],
     ended: null,

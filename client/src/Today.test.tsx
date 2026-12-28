@@ -81,6 +81,7 @@ function add(name: string, water: Due, fertilizer: Due = none, location: Contain
     schedule: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
     follows: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
     fit: null,
+    growth: null,
     propagation: null,
     parents: [],
     ended: null,
@@ -107,6 +108,7 @@ beforeEach(() => {
         const body: unknown = init.body ? JSON.parse(String(init.body)) : undefined
         requests.push({ method: init.method ?? '', path, body })
         if (refuse) return Response.json({ error: refuse, already }, { status: 409 })
+        if (path.endsWith('/growth')) return Response.json({ ...plants[0], photos: [], history: [], care: [] })
         if (path.endsWith('/soil-checks') && init.method === 'POST') return Response.json(checked)
         return Response.json(path === '/api/care' ? [watered(today())] : { id: 'x' })
       }
@@ -498,5 +500,45 @@ describe('a round', () => {
     click('Save 1 and finish')
     await said('Round finished: 1 job logged in 1 room.')
     expect(posts().at(-1)).toMatchObject({ to: [{ containerId: 'Fern' }], seen: ['theirs'] })
+  })
+})
+
+describe('new growth', () => {
+  const ask = (name: string, growth: Plant['growth'] = { answer: null, ask: true }) => {
+    const every = (days: number, winterDays: number | null, pausesInWinter = false) => ({ days, winterDays, pausesInWinter })
+    plants = plants.map((plant) =>
+      plant.id === `${name}-plant`
+        ? { ...plant, growth, schedule: { WATER: every(7, 14), FERTILIZE: every(28, null, true), CHANGE_WATER: null } }
+        : plant,
+    )
+  }
+  const posts = () => requests.filter(({ path }) => path.endsWith('/growth'))
+
+  it('is asked one plant at a time, and any can be skipped', async () => {
+    for (const name of ['Fern', 'Ivy', 'Palm', 'Sage']) add(name, due(5))
+    for (const name of ['Fern', 'Ivy', 'Palm']) ask(name)
+    ask('Sage', { answer: null, ask: false })
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'New growth yet? 3 plants' }))
+    const sheet = screen.getByRole('dialog', { name: 'New growth yet?' })
+    expect(sheet).toHaveTextContent('Plant 1 of 3')
+    expect(sheet).toHaveTextContent("From then on: water every 7 days, not 14, and fertilizer starts again.")
+    click('New growth Winter is over')
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveTextContent('Plant 2 of 3'))
+    click('Skip plant')
+    expect(screen.getByRole('dialog')).toHaveTextContent('Plant 3 of 3')
+    click('Not yet 2 more weeks')
+    await said('Palm ivy: 2 more weeks of winter.')
+    expect(posts()).toEqual([
+      { method: 'PUT', path: '/api/plants/Fern-plant/growth', body: { on: today(), growing: true } },
+      { method: 'PUT', path: '/api/plants/Palm-plant/growth', body: { on: today(), growing: false } },
+    ])
+  })
+
+  it('leaves Today alone the rest of the year', async () => {
+    add('Fern', due(0))
+    render(<App />)
+    await screen.findByText('1 to do')
+    expect(screen.queryByRole('button', { name: /New growth/ })).not.toBeInTheDocument()
   })
 })

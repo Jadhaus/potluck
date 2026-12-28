@@ -35,6 +35,7 @@ import {
   type PropagationPatch,
   type ReminderInput,
   type SchedulePatch,
+  type GrowthInput,
   type Season,
   type SoilCheckInput,
 } from '@potluck/shared'
@@ -162,6 +163,8 @@ export const api = {
     call(plantDetailSchema, `/plants/${id}/schedule`, input, 'PATCH'),
   setPoleSchedule: (potId: string, input: PoleSchedulePatch) =>
     call(containerDetailSchema, `/containers/${potId}/pole-schedule`, input, 'PATCH'),
+  /** Whether it had new growth. Null takes the answer back. */
+  setGrowth: (id: string, input: GrowthInput) => call(plantDetailSchema, `/plants/${id}/growth`, input, 'PUT'),
   /** How Potluck knows when it's winter. */
   setSeason: (input: Season) => call(seasonSchema, '/season', input, 'PUT'),
   correctStay: (id: string, stayId: string, input: MoveInput) =>

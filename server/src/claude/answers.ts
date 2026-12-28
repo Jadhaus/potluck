@@ -103,6 +103,7 @@ export function explain(due: Due, job: JobKind, { plants, pot }: Place) {
     winterEveryDays: due.numbers.winterDays,
     pausesInWinter: due.numbers.pausesInWinter,
     seasonUsed: due.season,
+    newGrowth: plant?.growth?.answer ?? undefined,
     pausedNow: due.paused,
     numbersFrom: byGuide
       ? `Potluck's care guide for ${entry?.name}`

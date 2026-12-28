@@ -126,6 +126,15 @@ function putOff({ postponed }: Extract<Due, { on: string }>): string {
     : ` It was skipped on ${nearDay(postponed.on)}, so it counts from then.`
 }
 
+/** What someone saw at the end of winter, if winter changes this date. */
+function grown(due: Extract<Due, { on: string }>, plant: Plant | undefined): string {
+  const answer = plant?.growth?.answer
+  if (!answer || due.season === 'ALL_YEAR') return ''
+  return answer.growing
+    ? ` It had new growth on ${nearDay(answer.on)}, so winter is over for it.`
+    : ` It had no new growth on ${nearDay(answer.on)}, so it had 2 more weeks of winter.`
+}
+
 const plantOf = (due: Due, plants: Plant[]) =>
   due.on === null ? undefined : plants.find(({ id }) => id === due.plantId)
 
@@ -172,7 +181,7 @@ export const whyThen = (
   /** The pot's, for its jobs. */
   pole?: Pole | null,
 ) =>
-  `${reason(due, poleOrigin(job, pole) ?? origin(due, job, plantOf(due, together)))}${fitReason(due, plantOf(due, together))}${putOff(due)}${whose(due, job, together)}`
+  `${reason(due, poleOrigin(job, pole) ?? origin(due, job, plantOf(due, together)))}${grown(due, plantOf(due, together))}${fitReason(due, plantOf(due, together))}${putOff(due)}${whose(due, job, together)}`
 
 const missing = {
   OUTDOORS: '',

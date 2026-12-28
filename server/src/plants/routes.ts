@@ -17,6 +17,7 @@ import {
   potUpInput,
   propagationPatch,
   schedulePatch,
+  growthInput,
   seasonSchema,
   soilCheckInput,
 } from '@potluck/shared'
@@ -39,7 +40,7 @@ import {
   setPropagation,
 } from './propagation.js'
 import { checkSoil, removeSoilCheck, startOver } from './soil.js'
-import { readSeason, setPoleSchedule, setSchedule, setSeason } from './schedule.js'
+import { readSeason, setGrowth, setPoleSchedule, setSchedule, setSeason } from './schedule.js'
 import { addPlant, correctStay, movePlant, removeContainer, removePlant, removeStay } from './moves.js'
 import { toCareEntry, toLocation } from './serialize.js'
 import { containerDetail, listContainers, listPastPlants, listPlants, plantDetail } from './views.js'
@@ -196,6 +197,12 @@ export function plantRoutes(database: Database, files: PhotoFiles) {
     const photos = await removePlant(database, req.params.id)
     await Promise.all(photos.map(files.remove))
     res.json({ id: req.params.id })
+  })
+
+  router.put('/plants/:id/growth', async (req, res) => {
+    const input = growthInput.parse(req.body)
+    await setGrowth(database, req.params.id, input, await readSeason(database))
+    res.json(await plantDetail(database, req.params.id))
   })
 
   router.get('/season', async (_req, res) => {

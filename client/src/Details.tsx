@@ -16,6 +16,7 @@ import { CuttingBlock, HowItStarted, isGrowing } from './cuttings'
 import { familyWords } from './family'
 import { wouldHelp } from './fit'
 import type { Saved } from './forms'
+import { growthWords } from './Growth'
 import { Lived, useLoaded } from './lived'
 import { useMe, useOwnerWords } from './owners'
 import { PoleRow } from './pole'
@@ -123,6 +124,7 @@ export function PlantDetails(
     /** Missing when it has no pot. */
     onPot: (() => void) | undefined
     onMove: () => void
+    onGrowth: () => void
     onCorrect: (history: Placement[], stay: Placement) => void
     onRemove: (detail: PlantDetail) => void
     onPhoto: (photo: Photo) => void
@@ -217,6 +219,9 @@ export function PlantDetails(
       <SafetyFold plant={plant} onAll={props.onSafety} />
       {pot && props.onPot && (
         <GoRow title="Its pot" value={pot.name ?? describeContainer(pot)} onClick={props.onPot} />
+      )}
+      {plant.growth && (
+        <GoRow title="New growth yet?" value={growthWords(plant)} onClick={props.onGrowth} />
       )}
       <GoRow title="Family" value={familyWords(plant, everything)} onClick={props.onFamily} />
       {propagation && !growing && (

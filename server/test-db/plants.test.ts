@@ -1,6 +1,6 @@
 import type { CareEntry, ContainerDetail, PlantDetail } from '@potluck/shared'
 import request from 'supertest'
-import { afterAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../src/app.js'
 import { createDatabase } from '../src/lib/database.js'
 import { testDatabaseUrl } from './url.js'
@@ -921,6 +921,46 @@ describe('due dates', () => {
       guide: null,
       schedule: { WATER: null },
     })
+  })
+
+  it('ends winter early for the one plant with new growth', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-02-12T12:00:00Z') })
+    try {
+      const [pot, other] = [await addPot(), await addPot()]
+      const ivy = await addPlant('Ivy', inPot(pot))
+      const fern = await addPlant('Fern', inPot(other))
+      const numbers = { WATER: every(7, { winterDays: 14 }), FERTILIZE: every(28, { pausesInWinter: true }) }
+      await set(ivy, numbers)
+      await set(fern, numbers)
+      await log(pot, ['WATER', 'FERTILIZE'], day(1))
+      await log(other, ['WATER', 'FERTILIZE'], day(1))
+      const say = (growing: boolean | null, status = 200, on = day(0)) =>
+        api.put(`/api/plants/${ivy.id}/growth`).send({ on, growing }).expect(status)
+      // It would change nothing until Potluck knows when winter is.
+      await say(true, 409)
+      await api.put('/api/season').send({ kind: 'DAY_LENGTH', latitude: 45 }).expect(200)
+      const before = (await next(pot))!
+      const growth = async () => (await get<PlantDetail>(`/plants/${ivy.id}`)).growth
+      expect(await growth()).toEqual({ answer: null, ask: true })
+
+      await say(true, 400, day(-3))
+      await say(true)
+      expect(await growth()).toEqual({ answer: { on: day(0), growing: true, askAgain: null }, ask: false })
+      expect(await next(pot)).toMatchObject({ water: { on: day(-6), winterNow: false }, fertilizer: { paused: false } })
+      expect(await next(other)).toEqual({
+        ...before,
+        water: { ...before.water, plantId: fern.id },
+        fertilizer: { ...before.fertilizer, plantId: fern.id },
+      })
+
+      await say(false)
+      expect(await growth()).toMatchObject({ answer: { growing: false }, ask: false })
+      await say(null)
+      expect(await next(pot)).toEqual(before)
+      await api.put('/api/plants/nope/growth').send({ on: day(0), growing: true }).expect(404)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('asks about winter only when it matters, and changes only what was sent', async () => {

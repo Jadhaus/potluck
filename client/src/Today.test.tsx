@@ -420,3 +420,86 @@ describe('Today', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 })
+
+describe('a round', () => {
+  const guided = (name: string, guide: Plant['guide']) => {
+    plants = plants.map((plant) => (plant.id === `${name}-plant` ? { ...plant, guide } : plant))
+  }
+  const start = async () => {
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Start a round' }))
+  }
+  const box = (name: string) => screen.queryByRole('checkbox', { name })
+  const posts = () => requests.filter(({ path }) => path === '/api/care').map(({ body }) => body)
+
+  it('goes from room to room, saving each in one go', async () => {
+    add('Fern', due(0), due(0))
+    add('Ivy', due(-2))
+    add('Palm', due(0), none, bedroom)
+    await start()
+    expect(screen.getByRole('dialog', { name: 'Bedroom' })).toBeInTheDocument()
+    click('Save 1, then Kitchen')
+    expect(await screen.findByRole('dialog', { name: 'Kitchen' })).toHaveTextContent('Room 2 of 2')
+    // Water starts ticked, and fertilizer waits to be asked for.
+    expect(box('Fern watered')).toBeChecked()
+    expect(box('Fern fertilized')).not.toBeChecked()
+    fireEvent.click(box('Fern fertilized')!)
+    click('Save 3 and finish')
+    await said('Round finished: 4 jobs logged in 2 rooms.')
+    expect(posts()).toEqual([
+      { to: [{ kind: 'CONTAINER', containerId: 'Palm' }], kinds: ['WATER'], on: today(), seen: [] },
+      {
+        to: [
+          { kind: 'CONTAINER', containerId: 'Fern' },
+          { kind: 'CONTAINER', containerId: 'Ivy' },
+        ],
+        kinds: ['WATER'],
+        on: today(),
+        seen: [],
+      },
+      { to: [{ kind: 'CONTAINER', containerId: 'Fern' }], kinds: ['FERTILIZE'], on: today(), seen: [] },
+    ])
+  })
+
+  it('offers nearly due plants, unticked, only when early water is safe', async () => {
+    add('Fern', due(0))
+    add('Ivy', due(0))
+    for (const [name, guide] of [
+      ['Spider', 'spider-plant'],
+      ['Snake', 'snake-plant'],
+      ['Mystery', null],
+    ] as const) {
+      add(name, due(1))
+      guided(name, guide)
+    }
+    add('Later', due(3))
+    guided('Later', 'spider-plant')
+    add('Sealed', due(1))
+    guided('Sealed', 'spider-plant')
+    change('Sealed', { hasDrainage: false })
+    // On its own, being nearly due never adds a room.
+    add('Away', due(1), none, bedroom)
+    guided('Away', 'spider-plant')
+    await start()
+    expect(screen.getByRole('dialog', { name: 'Kitchen' })).toHaveTextContent('Room 1 of 1')
+    expect(box('Spider watered')).not.toBeChecked()
+    for (const name of ['Snake', 'Mystery', 'Later', 'Sealed', 'Away']) {
+      expect(box(`${name} watered`)).not.toBeInTheDocument()
+    }
+  })
+
+  it('unticks what someone else just did, and says so', async () => {
+    add('Fern', due(0))
+    add('Ivy', due(0))
+    await start()
+    refuse = 'Already done.'
+    already = [{ to: 'Ivy', entry: { ...watered(today()), id: 'theirs' } }]
+    click('Save 2 and finish')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Someone already did this today for Ivy.')
+    expect(box('Ivy watered')).not.toBeChecked()
+    refuse = undefined
+    click('Save 1 and finish')
+    await said('Round finished: 1 job logged in 1 room.')
+    expect(posts().at(-1)).toMatchObject({ to: [{ containerId: 'Fern' }], seen: ['theirs'] })
+  })
+})

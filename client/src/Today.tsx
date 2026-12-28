@@ -26,12 +26,12 @@ const dayMs = 24 * 60 * 60 * 1000
 const soonDays = 7
 
 /** In a row, from top to bottom. */
-const jobOrder: JobKind[] = ['WATER', 'CHANGE_WATER', 'WET_POLE', 'FERTILIZE', 'TIE_IN', 'EXTEND_POLE']
+export const jobOrder: JobKind[] = ['WATER', 'CHANGE_WATER', 'WET_POLE', 'FERTILIZE', 'TIE_IN', 'EXTEND_POLE']
 
 const nextOf = ({ of }: Item) => ('pot' in of ? of.pot.next : of.plant.next)
 
 /** Every job with a date. */
-function listTasks(items: Item[]): Task[] {
+export function listTasks(items: Item[]): Task[] {
   return items.flatMap((item) => {
     const next = nextOf(item)
     if (!next) return []
@@ -141,15 +141,15 @@ export const doneWords = {
 
 const isPoleJob = (job: JobKind) => poleJobs.some((one) => one === job)
 /** "Basil watered", or "Basil: moss pole wetted". */
-const doneTo = (name: string, job: JobKind) => `${name}${isPoleJob(job) ? ':' : ''} ${doneWords[job]}`
+export const doneTo = (name: string, job: JobKind) => `${name}${isPoleJob(job) ? ':' : ''} ${doneWords[job]}`
 
-const looks = {
+export const looks = {
   WATER: { icon: 'water', look: 'bg-tag-water text-tag-water-ink' },
   CHANGE_WATER: { icon: 'water', look: 'bg-tag-water text-tag-water-ink' },
   FERTILIZE: { icon: 'fertilize', look: 'bg-tag-fertilize text-tag-fertilize-ink' },
   ...poleLooks,
 } as const
-const checkLook = { icon: 'check', look: 'bg-tag-check text-tag-check-ink' } as const
+export const checkLook = { icon: 'check', look: 'bg-tag-check text-tag-check-ink' } as const
 
 /** It was due and still damp, so this asks a question instead of offering a tick. */
 export const isCheck = ({ due }: Task) => due.postponed?.damp === true
@@ -418,7 +418,8 @@ export function Today(props: {
           <Chips label="Show whose plants">{(['ALL', 'MINE', 'SHARED'] as const).map(whoseChip)}</Chips>
         </div>
       )}
-      <p aria-live="polite" className={`${sharing ? '-mt-3' : '-mt-4'} text-muted`}>
+      <div className={`${sharing ? '-mt-3' : '-mt-4'} flex flex-wrap items-center gap-x-3 gap-y-2`}>
+      <p aria-live="polite" className="min-w-0 flex-1 text-muted">
         {left > 0
           ? `${left} to do${elsewhere > 0 ? '.' : ''}`
           : ticked.length > 0
@@ -428,6 +429,16 @@ export function Today(props: {
             : 'Nothing to do now.'}
         {elsewhere > 0 && ` ${elsewhere} more under All.`}
       </p>
+      {left > 1 && (
+        <Button
+          onClick={(event) =>
+            open(event, { show: 'round', round: { whose, walked: [], skipped: [], logged: 0 } })
+          }
+        >
+          Start a round
+        </Button>
+      )}
+      </div>
 
       {rooms.map((room) => {
         const dry = room.rows

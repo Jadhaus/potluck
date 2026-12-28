@@ -400,8 +400,8 @@ describe('making changes', () => {
     const [watering] = await database.careEntry.findMany({ where: { containerId: pot.saved.potId }, include: { doneBy: true } })
     expect(watering).toMatchObject({ source: 'ASSISTANT', doneBy: { name: 'Kim' } })
 
-    const gone = await call('end_plant', { plantId: two.saved.plantId, how: 'DIED' })
-    expect(gone.data.saved.gone).toEqual({ how: 'DIED', on: day(0), notes: null })
+    const gone = await call('end_plant', { plantId: two.saved.plantId, how: 'DIED', cause: 'TOO_COLD' })
+    expect(gone.data.saved.gone).toEqual({ how: 'DIED', on: day(0), cause: 'TOO_COLD', notes: null })
     expect((await call('find_plants', { search: 'cutting 2' })).data).toEqual([])
   })
 })

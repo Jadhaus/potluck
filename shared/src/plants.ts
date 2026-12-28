@@ -210,9 +210,24 @@ export const potUpInput = z.strictObject({
 })
 
 export const plantEndings = ['DIED', 'GIVEN_AWAY', 'SOLD', 'LOST'] as const
+/** What likely killed a plant, as someone's best guess. */
+export const lossCauses = [
+  'TOO_MUCH_WATER',
+  'TOO_LITTLE_WATER',
+  'TOO_LITTLE_LIGHT',
+  'TOO_MUCH_SUN',
+  'TOO_COLD',
+  'DRY_AIR',
+  'PESTS',
+  'DISEASE',
+  'MOVE',
+  'OLD_AGE',
+] as const
 export const endingInput = z.strictObject({
   how: z.enum(plantEndings),
   on: day,
+  /** Only for one that died. Null when nobody knows. */
+  cause: z.enum(lossCauses).nullable().default(null),
   notes: text(1000).nullable(),
 })
 
@@ -464,7 +479,14 @@ export const plantSchema = plantSummary.extend({
   /** The plants it came from, which may be gone by now. */
   parents: z.array(plantSummary),
   /** Set once it's gone. Those aren't in the list of plants. */
-  ended: z.object({ how: z.enum(plantEndings), on: day, notes: z.string().nullable() }).nullable(),
+  ended: z
+    .object({
+      how: z.enum(plantEndings),
+      on: day,
+      cause: z.enum(lossCauses).nullable(),
+      notes: z.string().nullable(),
+    })
+    .nullable(),
   schedule: scheduleSchema,
   follows: followsSchema,
   /**
@@ -559,6 +581,7 @@ export type ParentsInput = z.infer<typeof parentsInput>
 export type PotUpInput = z.infer<typeof potUpInput>
 export type EndingInput = z.infer<typeof endingInput>
 export type PlantEnding = EndingInput['how']
+export type LossCause = (typeof lossCauses)[number]
 export type Placement = z.infer<typeof placementSchema>
 export type Plant = z.infer<typeof plantSchema>
 export type PlantSummary = z.infer<typeof plantSummary>

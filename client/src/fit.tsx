@@ -1,5 +1,6 @@
 import {
   fitRules,
+  learning,
   windowDistances,
   type Container,
   type ContainerInput,
@@ -52,9 +53,11 @@ const isFitted = (plant: Plant | undefined): plant is Fitted => Boolean(plant?.f
 /** Why it isn't the guide's day, such as " Usually 14 days. Sooner for terracotta, later for low light." */
 export function fitReason(due: Extract<Due, { on: string }>, plant: Plant | undefined): string {
   if (!due.usual || !isFitted(plant)) return ''
-  const { by } = plant.fit
+  const { by, learned } = plant.fit
   const sooner = by.filter(({ times }) => times < 1).map(({ rule }) => inSentence(rule, plant))
+  if (learned < 0) sooner.push('drying out fast')
   const later = by.filter(({ times }) => times > 1).map(({ rule }) => inSentence(rule, plant))
+  if (learned > 0) later.push('staying damp')
   const both = [
     sooner.length > 0 && `sooner for ${list(sooner)}`,
     later.length > 0 && `later for ${list(later)}`,
@@ -65,19 +68,23 @@ export function fitReason(due: Extract<Due, { on: string }>, plant: Plant | unde
   return ` Usually ${days === 1 ? '1 day' : `${days} days`}. ${why}.`
 }
 
+const percent = (times: number) =>
+  `${Math.round(Math.abs(times - 1) * 100)}% ${times < 1 ? 'sooner' : 'later'}`
+
 /** Each change with about how much it does, for the care guide sheet. */
-export const fitChanges = (plant: Plant) =>
-  isFitted(plant)
-    ? plant.fit.by.map(({ rule, times }) => {
-        const percent = Math.round(Math.abs(times - 1) * 100)
-        return {
-          rule,
-          name: capital(ruleWords(rule, plant)),
-          change: `${percent}% ${times < 1 ? 'sooner' : 'later'}`,
-          sources: fitRules[rule].sources,
-        }
-      })
-    : []
+export function fitChanges(plant: Plant) {
+  if (!isFitted(plant)) return []
+  const { by, learned } = plant.fit
+  const changes = by.map(({ rule, times }) => ({
+    rule: rule as string,
+    name: capital(ruleWords(rule, plant)),
+    change: percent(times),
+    sources: fitRules[rule].sources,
+  }))
+  if (learned === 0) return changes
+  const change = percent(1 + learned * learning.perStep)
+  return [...changes, { rule: 'LEARNED', name: 'Your soil checks', change, sources: [] }]
+}
 
 /** What someone could add to a pot for a closer date. */
 export function missingFacts(pot: Container): string[] {

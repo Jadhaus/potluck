@@ -1,4 +1,4 @@
-import { myPlantsInput, nameInput, personInput, type Person as ApiPerson } from '@potluck/shared'
+import { claudeInput, myPlantsInput, nameInput, personInput, type ClaudeSettings, type Person as ApiPerson } from '@potluck/shared'
 import { Router } from 'express'
 import type { Person } from '../generated/prisma/client.js'
 import type { Database } from '../lib/database.js'
@@ -8,7 +8,12 @@ import { personOf, signedIn, type SignIn } from './signIn.js'
 
 const toPerson = ({ id, name, email }: Person): ApiPerson => ({ id, name, email })
 
-export function peopleRoutes(database: Database, signIn?: SignIn) {
+export function peopleRoutes(
+  database: Database,
+  signIn?: SignIn,
+  /** The address Claude connects to, if it's set up. */
+  claudeUrl?: string,
+) {
   const router = Router()
 
   router.get('/me', (_req, res) => {
@@ -19,6 +24,20 @@ export function peopleRoutes(database: Database, signIn?: SignIn) {
   router.patch('/me', async (req, res) => {
     const { id } = signedIn(res)
     res.json(toPerson(await database.person.update({ where: { id }, data: nameInput.parse(req.body) })))
+  })
+
+  const claudeOf = ({ claude }: Person): ClaudeSettings =>
+    claudeUrl ? { access: claude, url: claudeUrl } : null
+
+  router.get('/me/claude', (_req, res) => {
+    res.json(claudeOf(signedIn(res)))
+  })
+
+  router.patch('/me/claude', async (req, res) => {
+    const { id } = signedIn(res)
+    const { access } = claudeInput.parse(req.body)
+    if (!claudeUrl) throw new RequestError(409, "This Potluck isn't set up for Claude.")
+    res.json(claudeOf(await database.person.update({ where: { id }, data: { claude: access } })))
   })
 
   router.patch('/me/plants', async (req, res) => {
@@ -68,7 +87,7 @@ export function peopleRoutes(database: Database, signIn?: SignIn) {
       throw new RequestError(409, `${person.name} set up this Potluck, so they can't be removed.`)
     }
     await database.$transaction([
-      database.person.update({ where: { id }, data: { removedAt: new Date() } }),
+      database.person.update({ where: { id }, data: { removedAt: new Date(), claude: 'OFF' } }),
       database.device.deleteMany({ where: { personId: id } }),
     ])
     res.json({ id })

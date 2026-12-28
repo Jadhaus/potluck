@@ -5,7 +5,7 @@ import { shortId } from '../lib/shortId.js'
 import { checkNotFuture } from './moves.js'
 import { fromDay, toDay } from './serialize.js'
 
-type Postponed = { id: string; on: string; until: string | null }
+type Postponed = { id: string; on: string; until: string | null; damp: false }
 
 /** The jobs someone put off, by pot or plant id. Some are over, because the job was done since. */
 export async function postponements(
@@ -15,7 +15,7 @@ export async function postponements(
   for (const row of await database.postponement.findMany()) {
     const at = row.containerId ?? row.plantId ?? ''
     const { id, madeOn, until } = row
-    all.set(at, { ...all.get(at), [row.kind]: { id, on: toDay(madeOn), until: until && toDay(until) } })
+    all.set(at, { ...all.get(at), [row.kind]: { id, on: toDay(madeOn), until: until && toDay(until), damp: false } })
   }
   return all
 }

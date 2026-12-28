@@ -18,6 +18,8 @@ describe('summaryWords', () => {
     [needy('Fern'), 'Water Fern', 'Kitchen'],
     [needy('Fern', null, ['WATER', 'FERTILIZE']), 'Water and fertilize Fern', ''],
     [needy('Pothos', 'Hall', ['CHANGE_WATER']), 'Change the water for Pothos', 'Hall'],
+    [needy('Blue', 'Hall', ['CHECK_SOIL']), 'Check the soil for Blue', 'Hall'],
+    [needy('Blue', 'Hall', ['CHECK_SOIL', 'FERTILIZE']), 'Fertilize Blue, check the soil', 'Hall'],
     [needy('Monty', 'Hall', ['TIE_IN']), 'Tie in new growth for Monty', 'Hall'],
     [needy('Monty', 'Hall', ['WATER', 'WET_POLE', 'TIE_IN']), 'Water Monty, wet the pole and tie in new growth', 'Hall'],
   ])('names the job when there is one plant', (one, title, body) => {
@@ -30,6 +32,10 @@ describe('summaryWords', () => {
       title: '4 to water, 1 to fertilize',
       body: 'Stray\nKitchen: Fern, Basil\nStudy: Ivy',
     })
+  })
+
+  it('counts soil to check apart from watering', () => {
+    expect(summaryWords([needy('Ivy'), needy('Blue', 'Study', ['CHECK_SOIL'])])?.title).toBe('1 to water, 1 to check')
   })
 
   it('counts moss poles apart from watering', () => {

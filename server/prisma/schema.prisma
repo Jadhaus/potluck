@@ -48,11 +48,14 @@ model Container {
   window      Window?
   windowDistance WindowDistance?
   growLightHours Int?
+  /// Soil checks from before this don't change its dates any more.
+  learnFrom   DateTime?
   createdAt   DateTime           @default(now())
   updatedAt   DateTime           @updatedAt
   placements  Placement[]
   care        CareEntry[]
   putOff      Postponement[]
+  soilChecks  SoilCheck[]
 
   @@index([locationId])
 }
@@ -183,6 +186,7 @@ model Placement {
   startedOn   DateTime      @db.Date
   /// Null while the plant is still here.
   endedOn     DateTime?     @db.Date
+  source      CareSource    @default(APP)
   createdAt   DateTime      @default(now())
 
   @@index([plantId, startedOn])
@@ -264,6 +268,7 @@ model CareEntry {
   doneById    String?
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
+  soilCheck   SoilCheck?
 
   @@index([containerId, doneOn])
   @@index([plantId, doneOn])
@@ -279,6 +284,8 @@ model Person {
   /// Set when they're no longer let in. They're kept, so past care keeps its name. Their plants
   /// count as shared until they're back.
   removedAt DateTime?
+  /// What Claude may do here when it's signed in as them.
+  claude    ClaudeAccess @default(OFF)
   createdAt DateTime    @default(now())
   care      CareEntry[]
   plants    Plant[]
@@ -317,6 +324,13 @@ model PushKeys {
   id         Int    @id @default(1)
   publicKey  String
   privateKey String
+}
+
+enum ClaudeAccess {
+  OFF
+  READ
+  /// Read, log care, and add and update plants and pots.
+  CHANGE
 }
 
 enum CareKind {
@@ -373,4 +387,29 @@ model Photo {
   createdAt DateTime @default(now())
 
   @@index([plantId, takenOn])
+}
+
+/// How the soil in a pot felt one day. Together these fine-tune the pot's dates (src/plants/soil.ts).
+model SoilCheck {
+  id          String     @id
+  container   Container  @relation(fields: [containerId], references: [id], onDelete: Cascade)
+  containerId String
+  checkedOn   DateTime   @db.Date
+  soil        SoilFeel
+  /// 1 for a longer wait, -1 for a shorter one, 0 when it says nothing about the wait.
+  step        Int
+  /// When to check again. Only for DAMP, and only once it was due.
+  askOn       DateTime?  @db.Date
+  /// The watering logged with it, so undoing that undoes this. Null only for DAMP.
+  care        CareEntry? @relation(fields: [careId], references: [id], onDelete: Cascade)
+  careId      String?    @unique
+  createdAt   DateTime   @default(now())
+
+  @@index([containerId])
+}
+
+enum SoilFeel {
+  DAMP
+  RIGHT
+  DRY
 }

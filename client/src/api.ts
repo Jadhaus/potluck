@@ -1,6 +1,7 @@
 import {
   alreadySchema,
   careEntrySchema,
+  claudeSchema,
   containerDetailSchema,
   containerSchema,
   locationSchema,
@@ -11,9 +12,11 @@ import {
   plantDetailSchema,
   plantSchema,
   seasonSchema,
+  soilCheckSchema,
   type Already,
   type CareInput,
   type CarePatch,
+  type ClaudeAccess,
   type ContainerInput,
   type ContainerPatch,
   type LocationInput,
@@ -27,6 +30,7 @@ import {
   type ReminderInput,
   type SchedulePatch,
   type Season,
+  type SoilCheckInput,
 } from '@potluck/shared'
 import { z } from 'zod'
 
@@ -111,6 +115,9 @@ export const api = {
   /** Who is signed in, or null if this Potluck has no sign-in. */
   me: () => call(meSchema, '/me'),
   rename: (name: string) => call(personSchema, '/me', { name }, 'PATCH'),
+  /** What Claude may do for me, or null if this Potluck isn't set up for Claude. */
+  claude: () => call(claudeSchema, '/me/claude'),
+  setClaude: (access: ClaudeAccess) => call(claudeSchema, '/me/claude', { access }, 'PATCH'),
   setMyPlants: (input: MyPlantsInput) => call(idOnly, '/me/plants', input, 'PATCH'),
   people: () => call(z.array(personSchema), '/people'),
   invite: (input: PersonInput) => call(personSchema, '/people', input),
@@ -150,6 +157,12 @@ export const api = {
   /** Puts off one job. Gives back an id for bringing it back. */
   postpone: (input: PostponeInput) => call(idOnly, '/postponements', input),
   bringBack: (id: string) => call(idOnly, `/postponements/${id}`, undefined, 'DELETE'),
+  checkSoil: (potId: string, input: SoilCheckInput) =>
+    call(soilCheckSchema, `/containers/${potId}/soil-checks`, input),
+  /** Takes back one that found it damp. */
+  removeSoilCheck: (id: string) => call(idOnly, `/soil-checks/${id}`, undefined, 'DELETE'),
+  /** Forgets what a pot's soil checks taught. */
+  startOver: (potId: string) => call(idOnly, `/containers/${potId}/soil-checks`, undefined, 'DELETE'),
   /** `on` is today, for a photo that doesn't say when it was taken. */
   addPhoto: (plantId: string, file: File, on: string) =>
     call(photoSchema, `/plants/${plantId}/photos?on=${on}`, file),

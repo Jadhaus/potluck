@@ -29,7 +29,7 @@ const plant = (id: string, nickname: string, inside: Container | null): Plant =>
     container: inside && { ...summary, id: inside.id, name: inside.name },
     location: null,
     startedOn: '2026-01-01',
-    endedOn: null,
+    endedOn: null, withClaude: false,
   },
   lastWatering: null,
   guide: null,
@@ -587,7 +587,7 @@ describe('fixing mistakes', () => {
       care: [],
       photos: [],
       history: [
-        { id: 's', plant: plant('1', 'Ivy', null), startedOn: '2026-01-01', endedOn: null },
+        { id: 's', plant: plant('1', 'Ivy', null), startedOn: '2026-01-01', endedOn: null, withClaude: false },
       ],
     }
     data['/api/containers/b'] = { ...pot('b', 'Big pot'), history: [], care: [] }
@@ -635,7 +635,7 @@ describe('care', () => {
     customName: null,
     notes: null,
     loggedAt: new Date().toISOString(),
-    by: null,
+    by: null, withClaude: false,
     ...more,
   })
   const inLongPot = { container: { ...summary, id: 'a', name: 'Long pot' } }
@@ -1025,7 +1025,7 @@ describe('a whole room', () => {
       customName: null,
       notes: null,
       loggedAt: new Date().toISOString(),
-      by: null,
+      by: null, withClaude: false,
     }
     const inside = (id: string, name: string) => [{ id, nickname: name, species: null }]
     const [a, b, c] = [
@@ -1092,7 +1092,7 @@ describe('a whole room', () => {
     await openRoom()
     const entry = (id: string) => ({
       id, kind: 'WATER', container: null, on: today(), amountMl: null, customName: null, notes: null,
-      loggedAt: new Date().toISOString(), by: null,
+      loggedAt: new Date().toISOString(), by: null, withClaude: false,
     })
     refuse = { error: 'Already done.', already: [{ to: 'a', entry: entry('w') }] }
     click('Save care for 2')
@@ -1539,6 +1539,7 @@ describe('the care guide', () => {
             { rule: 'TERRACOTTA', times: 0.8 },
           ],
           limited: false,
+          learned: 0,
         },
         next,
       },

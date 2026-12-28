@@ -46,7 +46,7 @@ function show(wet: Due, tie: Due, extend: Due) {
   pot = { ...summary, heightMm: null, hasDrainage: null, soil: null, soilMix: null, light: null, pole, plants: [monty], lastWatering: null, next }
   plant = {
     ...monty,
-    placement: { id: 's', kind: 'CONTAINER', container: summary, location: null, startedOn: '2026-01-01', endedOn: null },
+    placement: { id: 's', kind: 'CONTAINER', container: summary, location: null, startedOn: '2026-01-01', endedOn: null, withClaude: false },
     lastWatering: null,
     guide: null,
     photo: null,
@@ -74,7 +74,7 @@ beforeEach(() => {
       const detail = { ...pot, history: [], care: [] }
       if (init && init.method !== 'GET') {
         sent.push({ method: init.method, path, body: init.body && JSON.parse(String(init.body)) })
-        const entry = { id: 'e', kind: 'WET_POLE', container: null, on: today(), amountMl: null, customName: null, notes: null, loggedAt: new Date().toISOString(), by: null }
+        const entry = { id: 'e', kind: 'WET_POLE', container: null, on: today(), amountMl: null, customName: null, notes: null, loggedAt: new Date().toISOString(), by: null, withClaude: false }
         return Response.json(path === '/api/care' ? [entry] : detail)
       }
       const all: Record<string, unknown> = {

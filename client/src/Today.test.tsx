@@ -36,13 +36,14 @@ const watered = (on: string): CareEntry => ({
   customName: null,
   notes: null,
   loggedAt: new Date().toISOString(),
-  by: null,
+  by: null, withClaude: false,
 })
 
 let containers: Container[]
 let plants: Plant[]
 let requests: { method: string; path: string; body: unknown }[]
 let refuse: string | undefined
+let checked: { id: string; step: number; askOn: string | null }
 let already: { to: string; entry: CareEntry }[] | undefined
 
 /** A pot with one plant of its own. */
@@ -70,7 +71,7 @@ function add(name: string, water: Due, fertilizer: Due = none, location: Contain
       container: pot,
       location,
       startedOn: '2026-01-01',
-      endedOn: null,
+      endedOn: null, withClaude: false,
     },
     lastWatering: null,
     guide: null,
@@ -103,6 +104,7 @@ beforeEach(() => {
         const body: unknown = init.body ? JSON.parse(String(init.body)) : undefined
         requests.push({ method: init.method ?? '', path, body })
         if (refuse) return Response.json({ error: refuse, already }, { status: 409 })
+        if (path.endsWith('/soil-checks') && init.method === 'POST') return Response.json(checked)
         return Response.json(path === '/api/care' ? [watered(today())] : { id: 'x' })
       }
       const all: Record<string, unknown> = {
@@ -197,7 +199,7 @@ describe('Today', () => {
     click('Skip this time')
     expect(await screen.findByRole('alert')).toHaveTextContent('Not saved. Try later.')
     refuse = undefined
-    const postponed = { id: 'wait', on: today(), until: inDays(3) }
+    const postponed = { id: 'wait', on: today(), until: inDays(3), damp: false }
     change('Blue', { next: { water: due(-2, { postponed }), fertilizer: none, pole: null } })
     click('In 3 days')
     await said('Blue is back on')
@@ -237,6 +239,93 @@ describe('Today', () => {
     expect(await screen.findByRole('button', { name: 'Other care' })).toBeInTheDocument()
   })
 
+  describe('soil checks', () => {
+    /** Follows the care guide, so what the soil was like can change its dates. */
+    function guided(name: string, water: Extract<Due, { on: string }>, learned = 0) {
+      const usual = { days: 10, winterDays: 14, pausesInWinter: false }
+      add(name, { ...water, plantId: `${name}-plant` })
+      plants = plants.map((plant) =>
+        plant.id === `${name}-plant`
+          ? {
+              ...plant,
+              guide: 'golden-pothos',
+              schedule: { ...plant.schedule, WATER: { ...usual, days: 12, winterDays: 17 } },
+              follows: { ...plant.follows, WATER: 'GUIDE' },
+              fit: learned ? { usual, by: [], limited: false, learned } : null,
+            }
+          : plant,
+      )
+    }
+    const damp = { id: 'check', on: inDays(-2), until: today(), damp: true }
+
+    it('asks how the soil is, and says when to check again', async () => {
+      guided('Blue', due(0) as never)
+      checked = { id: 'check', step: 1, askOn: inDays(2) }
+      render(<App />)
+      fireEvent.click(await screen.findByRole('button', { name: 'Blue' }))
+      expect(screen.getByRole('group', { name: "How's the soil?" })).toHaveAccessibleDescription(/log a watering/)
+      refuse = 'Try later.'
+      click('Still damp')
+      expect(await screen.findByRole('alert')).toHaveTextContent('Not saved. Try later.')
+      refuse = undefined
+      click('Still damp')
+      await said('Blue: check again on')
+      expect(screen.getByRole('status')).toHaveTextContent('Longer waits from now on.')
+      expect(requests[1]).toEqual({
+        method: 'POST',
+        path: '/api/containers/Blue/soil-checks',
+        body: { soil: 'DAMP', on: today() },
+      })
+    })
+
+    it('shows a check instead of a tick once it was damp, and leaves it out of a room', async () => {
+      guided('Blue', due(-1, { postponed: damp }) as never)
+      guided('Red', due(0) as never)
+      guided('Green', due(0) as never)
+      render(<App />)
+      expect(await screen.findByText('Check the soil')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Blue watered' })).not.toBeInTheDocument()
+      click('Log room: Kitchen')
+      expect(screen.getByRole('checkbox', { name: 'Blue' })).not.toBeChecked()
+      expect(screen.getByRole('checkbox', { name: 'Red' })).toBeChecked()
+      click('Cancel')
+
+      checked = { id: 'x', step: 0, askOn: null }
+      click('Blue')
+      expect(screen.queryByRole('button', { name: 'Watered' })).not.toBeInTheDocument()
+      expect(screen.getByText(/It was still damp on .*, so check again now/)).toBeInTheDocument()
+      click('Just right')
+      await said('Blue watered.')
+    })
+
+    it('takes back an answer from Coming up', async () => {
+      guided('Blue', due(0, { postponed: { ...damp, on: today(), until: inDays(2) } }) as never)
+      render(<App />)
+      expect(await screen.findByText(/Check the soil in about 2 days/)).toBeInTheDocument()
+      click('Bring back Blue, check the soil')
+      await said('Blue is back in the list.')
+      expect(requests).toEqual([{ method: 'DELETE', path: '/api/soil-checks/check', body: undefined }])
+    })
+
+    it('says what it learned, and starts over only after asking', async () => {
+      guided('Blue', due(4, { usual: inDays(2) }) as never, 2)
+      render(<App />)
+      fireEvent.click(await screen.findByRole('button', { name: /^Blue/ }))
+      expect(screen.getByText(/Usually \d+ days\. Later for staying damp\./)).toBeInTheDocument()
+      click(/Check the soil Waits 20% longer/)
+      expect(screen.getByText(/about every 12 days, 17 in winter/)).toBeInTheDocument()
+      click('Start over')
+      expect(button('Keep it')).toHaveFocus()
+      click('Keep it')
+      expect(button('Start over')).toHaveFocus()
+      click('Start over')
+      expect(requests).toEqual([])
+      click('Start over')
+      await said('Its soil checks start over.')
+      expect(requests[0]).toMatchObject({ method: 'DELETE', path: '/api/containers/Blue/soil-checks' })
+    })
+  })
+
   it('logs a room from its heading, starting with what is due for water', async () => {
     add('Blue', due(-1))
     add('Red', due(0))
@@ -273,7 +362,7 @@ describe('Today', () => {
     add('Blue', due(7, { last: today() }), due(20, { last: today() }))
     change('Blue', { lastWatering: watered(today()) })
     // Skipping counts from today too, but nothing was done.
-    const postponed = { id: 'skip', on: today(), until: null }
+    const postponed = { id: 'skip', on: today(), until: null, damp: false }
     add('Red', due(20), due(28, { last: today(), postponed }))
     add('Green', none)
     render(<App />)

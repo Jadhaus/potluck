@@ -116,6 +116,33 @@ estimate.**
   The sunny side is south, or north below the equator, so it needs a latitude. A grow light counts as
   at least medium from 6 hours a day and bright from 12, which are also estimates.
 
+### What soil checks change
+
+People can say how the soil was: still damp, just right or bone dry. That fine-tunes the days above
+for one pot (`server/src/plants/soil.ts`). It never changes a number someone set. **These amounts are
+Potluck's estimates too.**
+
+| Answer | The next waits | This time |
+|---|---|---|
+| Still damp, on its day or later | a tenth longer | asks again after a fifth of the wait, from 1 to 7 days |
+| Still damp, before its day | same | its date stays |
+| Just right | same | logs a watering |
+| Bone dry, up to a day after its day | a tenth shorter | logs a watering |
+| Bone dry, later than that | same, because someone was only late | logs a watering |
+
+- **Always at least a day the first time.** Longer waits round up and shorter ones round down.
+- **Each wait counts once,** however often it's checked. One longer and one shorter cancel out.
+- **It stops at half as long, or half as long again,** as the pot's days without it.
+- **It starts over** after fresh soil, when a plant moves in or out, and when the pot's size, material,
+  mix, light, location or its plant's guide is changed. Its owner can start it over too.
+
+| Days before | Still damp once | Twice | Bone dry once |
+|---|---|---|---|
+| 4 | 5 | 5 | 3 |
+| 10 | 11 | 12 | 9 |
+| 14 | 16 | 17 | 12 |
+| 30 | 33 | 36 | 27 |
+
 ### Examples
 
 Days in the growing season, then in winter. `fit.test.ts` checks the same ones.

@@ -24,7 +24,7 @@ A self-hosted plant care app for a shared home: houseplants, mixed pots, moss po
 - **Client:** React, TypeScript, Vite, Tailwind CSS, installable as a phone app (PWA)
 - **Server:** Node.js, Express, TypeScript, Zod
 - **Database:** PostgreSQL with Prisma
-- **Claude access:** an MCP server
+- **Claude access:** an MCP server, part of the server ([how to connect](docs/claude.md))
 - **Tests:** Vitest
 - **Hosting:** Docker, on your own server
 

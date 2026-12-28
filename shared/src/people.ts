@@ -17,6 +17,20 @@ export const personSchema = z.object({ id: z.string(), name: z.string(), email: 
 /** Null when this Potluck runs without sign-in. */
 export const meSchema = personSchema.nullable()
 
+/** What Claude may do for someone: nothing, read, or also log care and add and update plants. */
+export const claudeAccess = ['OFF', 'READ', 'CHANGE'] as const
+export const claudeInput = z.strictObject({ access: z.enum(claudeAccess) })
+/** Null when this Potluck isn't set up for Claude. */
+export const claudeSchema = z
+  .object({
+    access: z.enum(claudeAccess),
+    /** The address to give Claude. */
+    url: z.string(),
+  })
+  .nullable()
+
+export type ClaudeAccess = (typeof claudeAccess)[number]
+export type ClaudeSettings = z.infer<typeof claudeSchema>
 export type Person = z.infer<typeof personSchema>
 export type MyPlantsInput = z.infer<typeof myPlantsInput>
 export type PersonInput = z.infer<typeof personInput>

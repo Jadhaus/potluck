@@ -67,7 +67,7 @@ describe('telling pots and plants apart', () => {
     container,
     location: container.location,
     startedOn: '2026-01-01',
-    endedOn: null,
+    endedOn: null, withClaude: false,
   })
   const inPot = (id: string, nickname: string | null, container: Container): Plant => ({
     id,

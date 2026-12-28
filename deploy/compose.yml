@@ -75,6 +75,9 @@ services:
       ACCESS_TEAM_DOMAIN: ${ACCESS_TEAM_DOMAIN:-}
       ACCESS_AUD: ${ACCESS_AUD:-}
       OWNER_EMAIL: ${OWNER_EMAIL:-}
+      # Claude's own way in. Without both, Claude can't connect.
+      CLAUDE_URL: ${CLAUDE_URL:-}
+      CLAUDE_ACCESS_AUD: ${CLAUDE_ACCESS_AUD:-}
     volumes:
       - photos:/photos
     ports:

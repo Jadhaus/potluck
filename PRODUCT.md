@@ -56,7 +56,8 @@ It's working when:
 - **How often:** unpredictable. Several days or weeks can pass between visits.
 - **Setup and tidying:** adding pots and plants happens less often, and in
   bursts when a collection is first entered.
-- **Claude:** can read and log care through MCP (#22). It's an extra way in, and
+- **Claude:** can say what's due and why, log care, and add and update plants and pots, signed in as one
+  person (`docs/claude.md`). Each person chooses off, look only, or make changes. It's an extra way in, and
   nothing should depend on it.
 
 ## Capabilities and Constraints
@@ -65,7 +66,8 @@ It's working when:
   off or skip it. Find a plant by name, common name or room. Add pots and plants, move a plant, and see where it has lived. Water
   a pot with one tap, a whole room at once, log other care, and see its history. Set how
   often a plant needs water and fertilizer, with a winter number, and see when it's next due
-  and why. The care guide's watering days change with the pot, its soil and its light. A care guide covers 31 common
+  and why. The care guide's watering days change with the pot, its soil and its light, and with
+  what someone finds in the soil: still damp, just right or bone dry. A care guide covers 31 common
   houseplants and 6 garden plants: watering, fertilizer, light, warmth, humidity, and whether each is
   harmful to people or to cats and dogs. Each person can sign in with their own account, and care shows who logged it. If someone
   already watered or fertilized a plant that day, the app says who and asks before saving another.

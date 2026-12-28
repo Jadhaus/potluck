@@ -33,5 +33,5 @@ Once there are two people, each plant can be someone's or shared, and each perso
 
 - Every `/api` request needs the signed token Access adds to it, apart from `/api/health`. The signature, team, application and expiry are all checked.
 - The plain email header Access also sends is ignored, because anyone who reached the server directly could fake it.
-- Access service tokens, which programs use, are refused because they don't belong to a person. Claude will get a key per person (#22).
+- Access service tokens, which programs use, are refused because they don't belong to a person. Claude signs in as a person instead: see [Connecting Claude](claude.md).
 - Care logged before accounts, or without sign-in, has no name.

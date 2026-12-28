@@ -18,8 +18,10 @@ import { Icon } from './pictures'
 import { PhotoStrip } from './photos'
 import { NextUp, Schedules, WhyDates } from './schedule'
 import { Sheet } from './Sheet'
+import { canCheck, learnedWords } from './soil'
 import { Button, Fold, GoRow, SheetActions, wholeRow } from './ui'
 import {
+  byWords,
   careName,
   dayWords,
   describeContainer,
@@ -60,6 +62,7 @@ interface DetailsProps {
   onPoleSchedule: (pot: Container) => void
   onSeason: () => void
   onGuide: (plant: Plant) => void
+  onSoil: () => void
   onWatered: (of: Subject, entry: CareEntry) => void
   onAlready: (of: Subject, entry: CareEntry) => void
   onCorrectCare: OnCorrectCare
@@ -96,7 +99,7 @@ function Care(props: {
             <div className="min-w-0 flex-1">
               <span className="font-semibold">{careName(entry)}</span>
               <span className="block text-muted">
-                {[dayWords(entry.on), entry.by && `by ${entry.by.name}`, entry.amountMl && `${entry.amountMl} ml`, where?.(entry)]
+                {[dayWords(entry.on), byWords(entry), entry.amountMl && `${entry.amountMl} ml`, where?.(entry)]
                   .filter(Boolean)
                   .join('\u00a0· ')}
               </span>
@@ -192,7 +195,9 @@ export function PlantDetails(
                   {facts.length > 0 && (
                     <span className="block text-muted">{facts.join('\u00a0· ')}</span>
                   )}
-                  <span className="block text-muted">{stayWords(stay)}</span>
+                  <span className="block text-muted">
+                    {[stayWords(stay), stay.withClaude && 'logged with Claude'].filter(Boolean).join('\u00a0· ')}
+                  </span>
                 </div>
                 <Button
                   look="quiet"
@@ -381,6 +386,7 @@ function Frame(props: {
   onPoleSchedule: (pot: Container) => void
   onSeason: () => void
   onGuide: (plant: Plant) => void
+  onSoil: () => void
   onEdit: () => void
   /** Missing until the history is here, because removing says what will be lost. */
   onRemove: (() => void) | undefined
@@ -419,6 +425,13 @@ function Frame(props: {
           />
         )}
         {next && <WhyDates next={next} together={together} pole={pot?.pole ?? null} />}
+        {next && next.fertilizer && next.water.on !== null && canCheck(next.water, 'WATER', together) && (
+          <GoRow
+            title="Check the soil"
+            value={learnedWords(together.find(({ id }) => next.water.on !== null && id === next.water.plantId))}
+            onClick={props.onSoil}
+          />
+        )}
         {next && (
           <Schedules
             next={next}

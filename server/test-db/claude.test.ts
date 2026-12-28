@@ -249,6 +249,9 @@ describe('looking', () => {
     const call = await connect(kim)
     expect((await call('find_plants', { search: 'gold' })).data).toMatchObject([{ potId: pot.id }])
     expect((await call('find_plants', { search: 'fern' })).data).toEqual([])
+    expect((await call('get_plant', { plantId: plant.id })).data).toMatchObject({
+      safety: { catsAndDogs: { is: 'HARMFUL', from: [expect.stringContaining('https://')] } },
+    })
     const all = await Promise.all([
       call('get_plant', { plantId: plant.id }),
       call('get_pot', { potId: pot.id }),

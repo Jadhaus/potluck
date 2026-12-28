@@ -1516,6 +1516,34 @@ describe('the care guide', () => {
     }
   })
 
+  it('sorts every plant by who it can harm, and never calls an unknown one safe', async () => {
+    data['/api/plants'] = [
+      { ...pothos(), placement: plant('1', '', null).placement },
+      plant('2', 'Mystery', null),
+      { ...plant('3', 'Frond', null), species: 'Nephrolepis exaltata', guide: 'boston-fern' },
+      { ...plant('4', 'Webs', null), species: 'Chlorophytum comosum', guide: 'spider-plant' },
+    ]
+    data['/api/plants/4'] = { ...plant('4', 'Webs', null), photos: [], history: [], care: [] }
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Which plants are harmful' }))
+    expect(screen.getByRole('button', { name: 'Cats and dogs' })).toHaveAttribute('aria-pressed', 'true')
+    expect(row('Harmful if eaten 1 plant')).toHaveTextContent(/Goldie.*Epipremnum aureum.*From Penn State/)
+    expect(row('Unknown if harmful 2 plants')).toHaveTextContent('Mystery')
+    expect(row('Listed as non-toxic 1 plant')).toHaveTextContent('Frond')
+
+    click('People')
+    expect(row('Unknown if harmful 1 plant')).toHaveTextContent('Mystery')
+    expect(row('Listed as non-toxic 2 plants')).toHaveTextContent('Webs')
+
+    // A plant leads back to the same list.
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Webs', hidden: true }))
+    expect(screen.getByRole('heading', { name: /^Safety/ })).toHaveTextContent(
+      'Safety Cats and dogs: unknown if harmful People: listed as non-toxic',
+    )
+    click('Back')
+    expect(screen.getByRole('button', { name: 'People' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
   it('says when to water a garden plant, without days', async () => {
     alone('GROUND', { species: 'Hosta sieboldiana', guide: 'hosta' })
     render(<App />)

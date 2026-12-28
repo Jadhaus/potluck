@@ -5,7 +5,7 @@
  * Safety follows two rules. "Not toxic" is only ever about the plant its source names, never a
  * relative. A warning can cover more than its source names, because a wrong one does no harm.
  */
-import type { GuideKey } from './guide.js'
+import { findGuide, guide, type GuideKey } from './guide.js'
 import {
   adansoniiRhs,
   alocasiaRhs,
@@ -509,3 +509,25 @@ const places = {
 } satisfies Record<GuideKey, Place>
 
 export const place: Record<GuideKey, Place> = places
+
+/** Who a plant can be harmful to. */
+export type SafetyFor = 'people' | 'pets'
+
+const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1)
+
+/**
+ * Whether one plant is harmful. Without a chosen guide, its species can still name one. "Not toxic" only
+ * counts for the plant its source names, and the guide may have been picked by hand for something else.
+ */
+export function safetyOf(plant: { species: string | null; guide: GuideKey | null }, who: SafetyFor): Safety {
+  const { species } = plant
+  const named = species ? findGuide(species, null) : null
+  const key = plant.guide ?? named
+  if (!key) return { is: 'UNKNOWN', note: "It has no care guide in Potluck." }
+  const safety = place[key][who]
+  if (safety.is !== 'NOT_TOXIC' || !species || named === key) return safety
+  return {
+    is: 'UNKNOWN',
+    note: `${capital(guide[key].name)} is listed as non-toxic, but this one is ${species}.`,
+  }
+}

@@ -1,4 +1,4 @@
-import type { ContainerDetail, Plant, Propagation } from '@potluck/shared'
+import type { ContainerDetail, LossCause, Plant, Propagation } from '@potluck/shared'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { App } from './App'
@@ -50,6 +50,7 @@ const newPot: ContainerDetail = {
   hasDrainage: null,
   soil: null,
   soilMix: null,
+  recipe: null,
   light: null,
   pole: null,
   location: kitchen,
@@ -106,6 +107,7 @@ beforeEach(() => {
         '/api/plants': plants,
         '/api/plants/past': past,
         '/api/season': null,
+        '/api/soil-recipes': [],
       }
       return Response.json(path in all ? all[path] : detail(path.split('/')[3] ?? ''))
     }),
@@ -130,7 +132,7 @@ it('groups cuttings by stage, nearest to potting up first', async () => {
     inWater('e', 'Mushy one', {
       placement: null,
       propagation: started,
-      ended: { on: ago(1), how: 'DIED', notes: null },
+      ended: { on: ago(1), how: 'DIED', cause: null, notes: null },
     }),
   ]
   render(<App />)
@@ -212,12 +214,18 @@ it("records one that didn't make it", async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Sprig' }))
   click("It didn't make it")
   expect(screen.getByRole('heading', { name: 'What happened to Sprig?' })).toBeInTheDocument()
+  // Only one that died has a cause.
+  fireEvent.change(screen.getByLabelText('What happened'), { target: { value: 'SOLD' } })
+  expect(screen.queryByLabelText(/^Likely cause/)).toBeNull()
+  fireEvent.change(screen.getByLabelText('What happened'), { target: { value: 'DIED' } })
+  expect(screen.getByLabelText(/^Likely cause/)).toHaveValue('')
+  fireEvent.change(screen.getByLabelText(/^Likely cause/), { target: { value: 'TOO_COLD' } })
   click('Save')
   await waitFor(() => expect(sent).toHaveLength(1))
   expect(sent[0]).toEqual({
     method: 'PUT',
     path: '/api/plants/a/ending',
-    body: { how: 'DIED', on: today(), notes: null },
+    body: { how: 'DIED', on: today(), cause: 'TOO_COLD', notes: null },
   })
 })
 
@@ -238,13 +246,42 @@ it('follows a plant that was already in water, from the day it went in', async (
 it('keeps past plants out of the list, and can bring one back', async () => {
   window.location.hash = '#plants'
   plants = [inWater('d', 'Bamboo')]
-  past = [inWater('e', 'Fernie', { placement: null, ended: { on: ago(1), how: 'GIVEN_AWAY', notes: 'To a neighbour' } })]
+  past = [inWater('e', 'Fernie', { placement: null, ended: { on: ago(1), how: 'GIVEN_AWAY', cause: null, notes: 'To a neighbour' } })]
   render(<App />)
   fireEvent.click(await screen.findByRole('button', { name: /^Past plants/ }))
   expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull()
   click('Fernie')
   expect(await screen.findByText('To a neighbour')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: "It's still here, bring it back" })).toBeInTheDocument()
+})
+
+it('says when several plants were lost the same way, and not before', async () => {
+  window.location.hash = '#plants'
+  const lost = (id: string, cause: LossCause | null, days: number, more: Partial<Plant> = {}) =>
+    inWater(id, id, { placement: null, ended: { on: ago(days), how: 'DIED', cause, notes: null }, ...more })
+  plants = [inWater('here', 'Bamboo')]
+  past = [
+    lost('a', 'TOO_MUCH_WATER', 1),
+    lost('b', 'TOO_MUCH_WATER', 30),
+    lost('c', 'PESTS', 40),
+    lost('d', null, 50),
+    // Neither a cutting nor an old loss makes it a pattern.
+    lost('e', 'TOO_MUCH_WATER', 60, { propagation: started }),
+    lost('f', 'TOO_MUCH_WATER', 800),
+  ]
+  const { unmount } = render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: /^Past plants/ }))
+  expect(screen.getAllByText(/Likely too much water$/)).toHaveLength(4)
+  expect(screen.queryByText(/plants that died/)).toBeNull()
+  unmount()
+
+  past = [...past, lost('g', 'TOO_MUCH_WATER', 70)]
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: /^Past plants/ }))
+  expect(
+    screen.getByText('3 of the 5 plants that died in the last 2 years likely got too much water.'),
+  ).toBeInTheDocument()
+  expect(screen.getByText(/^Feel the soil before you water/)).toBeInTheDocument()
 })
 
 it('shows parents, a cross and later generations together, gone ones too', async () => {
@@ -257,7 +294,7 @@ it('shows parents, a cross and later generations together, gone ones too', async
     inWater('k1', 'Kid', { parents: [goldie, neon] }),
     inWater('k2', 'Grandkid', { parents: [kid] }),
   ]
-  past = [inWater('old', 'Granny', { placement: null, ended: { on: ago(9), how: 'DIED', notes: null } })]
+  past = [inWater('old', 'Granny', { placement: null, ended: { on: ago(9), how: 'DIED', cause: null, notes: null } })]
   render(<App />)
   fireEvent.click(await screen.findByRole('button', { name: 'Goldie' }))
   click(/^Family From Granny\s· 2 grown from it$/)

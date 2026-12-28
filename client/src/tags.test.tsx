@@ -13,6 +13,7 @@ const pot = (id: string, name: string): Container => ({
   hasDrainage: null,
   soil: null,
   soilMix: null,
+  recipe: null,
   light: null,
   pole: null,
   plants: [],
@@ -58,6 +59,7 @@ beforeEach(() => {
     '/api/plants': [plant('1', 'Ivy', long), plant('2', 'Fern', long)],
     '/api/plants/past': [],
     '/api/season': null,
+    '/api/soil-recipes': [],
   }
   posts = []
   vi.stubGlobal(

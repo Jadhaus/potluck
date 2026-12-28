@@ -430,7 +430,7 @@ export function PotUp({ plant, everything, onDone, onCancel }: FormProps & { pla
     <Form title={`Pot up ${name}`} submit="Pot up" onSubmit={save} onCancel={onCancel}>
       {where.fields}
       {where.offered === 'NEW' && (
-        <p className="text-muted">You can add the pot's size and soil afterwards, for closer dates.</p>
+        <p className="text-muted">Next, Potluck suggests a soil mix. You can add the pot's size there too.</p>
       )}
       <DayField label="Potted up on" />
       <Checkbox label="I watered it in" name="watered" defaultChecked />

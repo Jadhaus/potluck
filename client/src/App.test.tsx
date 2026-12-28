@@ -13,6 +13,7 @@ const pot = (id: string, name: string, plants: Container['plants'] = []): Contai
   hasDrainage: null,
   soil: null,
   soilMix: null,
+  recipe: null,
   light: null,
   pole: null,
   plants,
@@ -53,7 +54,14 @@ let refuse: { error: string; field?: string; already?: unknown } | undefined
 beforeEach(() => {
   localStorage.clear()
   window.location.hash = '#plants'
-  data = { '/api/locations': [], '/api/containers': [], '/api/plants': [], '/api/plants/past': [], '/api/season': null }
+  data = {
+    '/api/locations': [],
+    '/api/containers': [],
+    '/api/plants': [],
+    '/api/plants/past': [],
+    '/api/season': null,
+    '/api/soil-recipes': [],
+  }
   posts = []
   refuse = undefined
   vi.stubGlobal(
@@ -161,7 +169,9 @@ describe('App', () => {
     fireEvent.change(screen.getByLabelText('Where'), { target: { value: 'b' } })
     const big = pot('b', 'Big pot')
     data['saved'] = { ...plant('1', 'Ivy', big), photos: [], history: [], care: [] }
-    data['/api/plants'] = [plant('1', 'Ivy', big)]
+    // Fern was there already, so its soil was too.
+    data['/api/containers'] = [pot('b', 'Big pot', [plant('1', 'Ivy', null), plant('2', 'Fern', null)])]
+    data['/api/plants'] = [plant('1', 'Ivy', big), plant('2', 'Fern', big)]
     fireEvent.click(screen.getByRole('button', { name: 'Move plant' }))
 
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Ivy moved to Big pot.'))
@@ -507,6 +517,7 @@ describe('fixing mistakes', () => {
           hasDrainage: false,
           soil: 'Mix',
           soilMix: null,
+          recipeId: null,
           light: null,
           pole: null,
           locationId: null,

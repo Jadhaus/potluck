@@ -209,7 +209,7 @@ describe('looking', () => {
     const call = await connect(kim)
     const { client } = await call('get_home')
     const { tools } = await client.listTools()
-    expect(tools.map(({ name }) => name)).toEqual(['whats_due', 'find_plants', 'get_plant', 'get_pot', 'get_home'])
+    expect(tools.map(({ name }) => name)).toEqual(['whats_due', 'find_plants', 'get_plant', 'get_pot', 'suggest_soil', 'get_home'])
     expect(tools.every(({ annotations }) => annotations?.readOnlyHint)).toBe(true)
     const before = await database.careEntry.count()
     await call('log_care', water(pot.id)).then(
@@ -400,8 +400,24 @@ describe('making changes', () => {
     const [watering] = await database.careEntry.findMany({ where: { containerId: pot.saved.potId }, include: { doneBy: true } })
     expect(watering).toMatchObject({ source: 'ASSISTANT', doneBy: { name: 'Kim' } })
 
-    const gone = await call('end_plant', { plantId: two.saved.plantId, how: 'DIED' })
-    expect(gone.data.saved.gone).toEqual({ how: 'DIED', on: day(0), notes: null })
+    const gone = await call('end_plant', { plantId: two.saved.plantId, how: 'DIED', cause: 'TOO_COLD' })
+    expect(gone.data.saved.gone).toEqual({ how: 'DIED', on: day(0), cause: 'TOO_COLD', notes: null })
     expect((await call('find_plants', { search: 'cutting 2' })).data).toEqual([])
+  })
+})
+
+describe('soil', () => {
+  it('suggests a mix with amounts, and saves what went in', async () => {
+    await allow(kim, 'CHANGE')
+    const { pot, plant } = await pothos()
+    const call = await connect(kim)
+    const { data } = await call('suggest_soil', { potId: pot.id })
+    expect(data.suggested).toMatchObject({ soilMix: 'MOISTURE', forPlantId: plant.id, changedBecause: ['SMALL_POROUS'] })
+    const { parts } = data.mixes.find(({ soilMix }: { soilMix: string }) => soilMix === 'MOISTURE')
+    expect(parts[0]).toMatchObject({ name: 'Potting mix', parts: 2, ml: expect.any(Number) })
+
+    const { data: after } = await call('new_soil', { potId: pot.id, soilMix: 'MOISTURE', recipeId: null, on: day(1) })
+    expect(after.saved).toMatchObject({ potId: pot.id, soilMix: 'MOISTURE', recipe: null })
+    expect((await call('get_pot', { potId: pot.id })).data.care[0]).toMatchObject({ on: day(1), withClaude: true })
   })
 })

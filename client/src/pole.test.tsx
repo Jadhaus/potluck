@@ -43,7 +43,7 @@ function show(wet: Due, tie: Due, extend: Due) {
     pole: { WET_POLE: wet, TIE_IN: tie, EXTEND_POLE: extend },
   }
   const monty = { id: 'p', nickname: 'Monty', species: null }
-  pot = { ...summary, heightMm: null, hasDrainage: null, soil: null, soilMix: null, light: null, pole, plants: [monty], lastWatering: null, next }
+  pot = { ...summary, heightMm: null, hasDrainage: null, soil: null, soilMix: null, recipe: null, light: null, pole, plants: [monty], lastWatering: null, next }
   plant = {
     ...monty,
     placement: { id: 's', kind: 'CONTAINER', container: summary, location: null, startedOn: '2026-01-01', endedOn: null, withClaude: false },
@@ -87,6 +87,7 @@ beforeEach(() => {
         '/api/plants': [plant],
         '/api/plants/past': [],
         '/api/season': null,
+        '/api/soil-recipes': [],
         '/api/containers/a': detail,
       }
       return Response.json(all[path] ?? null)

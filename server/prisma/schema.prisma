@@ -40,6 +40,9 @@ model Container {
   hasDrainage Boolean?
   /// Changes watering dates. `soil` is only a note.
   soilMix     SoilMix?
+  /// One of the home's own recipes. `soilMix` is always the one it dries like.
+  recipe      SoilRecipe?        @relation(fields: [recipeId], references: [id], onDelete: SetNull)
+  recipeId    String?
   soil        String?
   pole        MossPole?
   location    Location?          @relation(fields: [locationId], references: [id], onDelete: Restrict)
@@ -58,6 +61,30 @@ model Container {
   soilChecks  SoilCheck[]
 
   @@index([locationId])
+  @@index([recipeId])
+}
+
+/// A soil mix someone makes. Potluck's own recipes are in shared/src/soil.ts.
+model SoilRecipe {
+  id         String           @id
+  name       String           @unique
+  /// How fast it dries, which is all that changes dates.
+  mix        SoilMix
+  notes      String?
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+  parts      SoilRecipePart[]
+  containers Container[]
+}
+
+model SoilRecipePart {
+  recipe   SoilRecipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  recipeId String
+  position Int
+  name     String
+  parts    Int
+
+  @@id([recipeId, position])
 }
 
 /// The moss pole in a pot. It stays with the pot when plants move.
@@ -162,6 +189,8 @@ model Plant {
   /// Set once it's gone. It leaves the lists, and keeps its history, photos and family.
   ending      PlantEnding?
   endedOn     DateTime?      @db.Date
+  /// Someone's best guess. Set only for one that died, and null when nobody knows.
+  endingCause LossCause?
   endingNotes String?
   /// Set if it was grown here from another plant. It stays once it's potted up.
   propagation Propagation?
@@ -175,6 +204,20 @@ enum PlantEnding {
   GIVEN_AWAY
   SOLD
   LOST
+}
+
+enum LossCause {
+  TOO_MUCH_WATER
+  TOO_LITTLE_WATER
+  TOO_LITTLE_LIGHT
+  TOO_MUCH_SUN
+  TOO_COLD
+  DRY_AIR
+  PESTS
+  DISEASE
+  /// Shock from repotting or moving.
+  MOVE
+  OLD_AGE
 }
 
 /// How a cutting, division or offset is doing. Its stage is the latest of these days. One that

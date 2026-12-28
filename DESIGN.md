@@ -429,7 +429,11 @@ from** and **Grown from it**. Each generation is indented under the last, and ev
 - **Died or gone** asks what happened: it didn't make it, given away, sold or lost. It leaves the lists
   and dates, and its photos and history stay in **Past plants**, a quiet link at the end of Plants.
   **It's still here, bring it back** undoes it.
-- Say what happened in plain words. Don't console, and don't ask why.
+- Say what happened in plain words. Don't console.
+- Only one that died has a **Likely cause**. It's optional, starts at "Not sure", and always reads "likely".
+- When 3 or more plants shared a cause in the last 2 years, **Past plants** starts with a line that says how
+  many of how many, then what in Potluck could help. It never says who cared for them. Old age and cuttings
+  that never got a pot aren't counted.
 - **Remove** is only for something added by mistake.
 
 ### Care guide
@@ -512,6 +516,19 @@ top", and a 34px round tick with a 44px tap area. One card per room.
 - **Check the soil** in Details shows what was learned, such as "Waits 20% longer", and has **Start
   over**, which asks first.
 
+### New soil
+
+A row in a pot's details, and the next step after a plant is moved or potted up into a pot of its own.
+It says **What soil did it get?** then, with **Skip**, because the move is already saved.
+
+- The suggestion comes first with its reason in one or two sentences, and is already picked. Someone's
+  own recipe for that mix is picked before Potluck's.
+- **What to mix** lists each ingredient with its amount, in cups or ml like the pot's size. It shows
+  parts until the pot's width is known, and asks for the width right there.
+- One line under **Soil** says what the choice does to watering dates.
+- When Potluck doesn't know, it says so and leaves the choice open. It never picks one anyway.
+- Ticking **Changed the soil** in other care doesn't change which soil the pot has, so it says where to.
+
 ### Plant list
 
 Plate and name, what tells it apart if anything has to, when it's next needed on a line of its own, then
@@ -574,13 +591,14 @@ A bottom bar with labelled icons: Today, which opens first, Plants and Propagati
 ### Settings
 
 A quiet **Settings** button sits above the title on every screen. Everything that isn't about one plant
-or pot goes here, as a row with its value: **Daily reminder**, **Winter**, **People**, **Claude**,
-**Pot tags** and **Your data**, then **Sign out**.
+or pot goes here, as a row with its value: **Daily reminder**, **Winter**, **Soil mixes**, **People**,
+**Claude**, **Pot tags** and **Your data**, then **Sign out**.
 
 - The line under the title says who is signed in. **People** holds everyone's names, **Change name**,
   **Remove** and **Invite someone**.
 - Saving goes back to the list the setting came from, which says what was saved.
-- With no sign-in, only **Winter**, **Pot tags** and **Your data** show.
+- With no sign-in, only **Winter**, **Soil mixes**, **Pot tags** and **Your data** show.
+- **Soil mixes** lists the home's own recipes first, then Potluck's, each folded, with how Potluck's dry.
 - The winter question still comes up by itself once a plant's dates need it.
 
 ### App icon

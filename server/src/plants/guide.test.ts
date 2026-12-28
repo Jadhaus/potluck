@@ -6,9 +6,11 @@ import {
   guide,
   guideKeys,
   houseplant,
+  mixRecipes,
   place,
   poleGuide,
   safetyOf,
+  suitedMix,
   type GardenEntry,
   type GuideEntry,
   type GuideFact,
@@ -99,8 +101,16 @@ describe('the care guide', () => {
     else expect(coldest.f).toBeLessThan(32)
   })
 
+  it.each(guideKeys)('says which soil suits %s, if it lives in a pot', (key) => {
+    if (houseplant(key)) expect(suitedMix(key)).toBeDefined()
+    else expect(suitedMix(key)).toBeUndefined()
+    expectSources([suitedMix(key)])
+  })
+
+  it('says where every soil recipe came from', () => expectSources(Object.values(mixRecipes)))
+
   it('uses only sources whose terms were checked', () => {
-    const links = JSON.stringify([guide, place, fitRules, poleGuide]).matchAll(/https:\/\/([^/"]+)/g)
+    const links = JSON.stringify([guide, place, fitRules, poleGuide, mixRecipes, guideKeys.map(suitedMix)]).matchAll(/https:\/\/([^/"]+)/g)
     expect([...new Set([...links].map(([, host]) => host))].sort()).toEqual([
       'ag.purdue.edu',
       'extension.illinois.edu',

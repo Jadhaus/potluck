@@ -49,6 +49,9 @@ export const mixWords = {
   MOSS: 'Moss',
 } satisfies Record<SoilMix, string>
 
+/** Without what's in it: "Chunky mix". */
+export const mixName = (mix: SoilMix) => mixWords[mix].split(',')[0]!
+
 export const windowWords = {
   SOUTH: 'South',
   WEST: 'West',
@@ -97,6 +100,27 @@ export const toMm = (size: number, unit: Unit) => Math.round(size * mmPer[unit])
 export const fromMm = (mm: number, unit: Unit) => Math.round((mm / mmPer[unit]) * 10) / 10
 export const sizeWords = (mm: number) =>
   savedUnit() === 'cm' ? `${fromMm(mm, 'cm')} cm` : `${fromMm(mm, 'in')}-inch`
+
+const mlPerCup = 237
+const quarters = ['', '¼', '½', '¾']
+/**
+ * An amount to scoop, rounded: "2½ cups" or "600 ml", for whoever measures pots in inches or cm.
+ * Parts of one mix share a unit, picked by how much there is `inAll`.
+ */
+export function volumeWords(ml: number, unit: Unit, inAll = ml): string {
+  if (unit === 'cm') {
+    if (ml >= 950) return `${Math.round(ml / 100) / 10} litres`
+    const step = ml < 100 ? 10 : 50
+    return `${Math.max(step, Math.round(ml / step) * step)} ml`
+  }
+  const inQuarts = inAll >= 16 * mlPerCup
+  const count = ml / mlPerCup / (inQuarts ? 4 : 1)
+  const step = count < 2 ? 1 : count < 8 ? 2 : 4
+  const inQuarters = Math.max(1, Math.round((count * 4) / step) * step)
+  const whole = Math.floor(inQuarters / 4)
+  const name = inQuarts ? 'quart' : 'cup'
+  return `${whole || ''}${quarters[inQuarters % 4]} ${inQuarters <= 4 ? name : `${name}s`}`
+}
 
 export const lowerFirst = (words: string) => words.charAt(0).toLowerCase() + words.slice(1)
 const kindOf = ({ type }: ContainerSummary) => (type === 'OTHER' ? 'Container' : typeWords[type])
@@ -268,7 +292,7 @@ export const potDetails = (container: Container, plants: Plant[]): string =>
   [
     ...potFacts(container, plants),
     // Their own words only when nothing says what kind it is, because they'd repeat it.
-    container.soilMix ? mixWords[container.soilMix].split(',')[0] : container.soil,
+    container.recipe?.name ?? (container.soilMix ? mixName(container.soilMix) : container.soil),
     container.light?.window &&
       (container.light.window === 'NONE'
         ? windowWords.NONE

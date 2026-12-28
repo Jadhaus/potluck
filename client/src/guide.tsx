@@ -238,7 +238,7 @@ const unique = (sources: GuideSource[]) => [
   ...new Map(sources.map((source) => [source.url, source])).values(),
 ]
 const list = (sources: GuideSource[]) =>
-  new Intl.ListFormat('en').format(unique(sources).map(({ name }) => name))
+  new Intl.ListFormat('en').format([...new Set(sources.map(({ name }) => name))])
 
 export const basisOf = ({ basis, sources, note }: GuideFact) =>
   `${basisWords[basis]} ${list(sources)}.${note ? ` ${note}` : ''}`

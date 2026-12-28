@@ -82,10 +82,12 @@ export const plantInclude = {
 } satisfies Prisma.PlantInclude
 
 const pole = { include: { schedules: true } } satisfies Prisma.Container$poleArgs
+const recipe = { select: { id: true, name: true } } satisfies Prisma.Container$recipeArgs
 
 export const containerInclude = {
   care,
   pole,
+  recipe,
   location: true,
   placements: { where: { endedOn: null }, orderBy: newestFirst, include: { plant: true } },
 } satisfies Prisma.ContainerInclude
@@ -93,6 +95,7 @@ export const containerInclude = {
 export const containerDetailInclude = {
   care,
   pole,
+  recipe,
   location: true,
   placements: { orderBy: newestFirst, include: { plant: true } },
 } satisfies Prisma.ContainerInclude
@@ -337,7 +340,7 @@ export function toPlant(
     parents: row.parents.map(({ parent }) => toPlantSummary(parent)),
     ended:
       row.ending && row.endedOn
-        ? { how: row.ending, on: toDay(row.endedOn), notes: row.endingNotes }
+        ? { how: row.ending, on: toDay(row.endedOn), cause: row.endingCause, notes: row.endingNotes }
         : null,
     ...scheduled,
     growth: inside ? growthNow(toGrowth(row), [WATER, FERTILIZE], season, toDay(new Date())) : null,
@@ -364,6 +367,7 @@ export const toContainer = (row: ContainerRow, next: Next): ApiContainer => ({
   heightMm: row.heightMm,
   hasDrainage: row.hasDrainage,
   soilMix: row.soilMix,
+  recipe: row.recipe,
   soil: row.soil,
   light: toLight(row),
   pole: row.pole && toPole(row.pole),

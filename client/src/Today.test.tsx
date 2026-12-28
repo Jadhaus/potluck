@@ -57,6 +57,7 @@ function add(name: string, water: Due, fertilizer: Due = none, location: Contain
     hasDrainage: null,
     soil: null,
     soilMix: null,
+  recipe: null,
     light: null,
     pole: null,
     plants: [plant],
@@ -118,6 +119,7 @@ beforeEach(() => {
         '/api/plants': plants,
         '/api/plants/past': [],
         '/api/season': null,
+        '/api/soil-recipes': [],
       }
       return Response.json(all[path])
     }),

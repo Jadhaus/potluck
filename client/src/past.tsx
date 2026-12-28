@@ -1,15 +1,16 @@
-import { plantEndings, type Photo, type Plant, type PlantDetail, type PlantEnding } from '@potluck/shared'
+import { lossCauses, plantEndings, type LossCause, type Photo, type Plant, type PlantDetail, type PlantEnding } from '@potluck/shared'
 import { useState } from 'react'
 import { api, ApiError, type Everything } from './api'
 import { HowItStarted, isGrowing } from './cuttings'
 import { familyWords } from './family'
 import { DayField, read, type FormProps, type Saved } from './forms'
 import { Lived, useLoaded } from './lived'
+import { causeWords, lossPatterns } from './losses'
 import { latestPhoto, PhotoStrip } from './photos'
 import { Icon, Plate } from './pictures'
 import { Sheet } from './Sheet'
 import { Button, Fold, Form, GoRow, SelectField, SheetActions, TextField, wholeRow } from './ui'
-import { dayWords, nameAll, nearDay, plantName } from './words'
+import { dayWords, nameAll, nearDay, plantName, today } from './words'
 
 const endingWords = {
   DIED: 'Died',
@@ -25,12 +26,14 @@ export const endedWords = ({ ended }: Plant) => (ended ? `${endingWords[ended.ho
 export function EndPlant(props: FormProps & { plant: Plant; how?: PlantEnding }) {
   const { plant, everything, onDone, onCancel } = props
   const { ended } = plant
+  const [how, setHow] = useState<string>(ended?.how ?? props.how ?? '')
   const name = nameAll(everything).plants.get(plant.id) ?? plantName(plant)
 
   async function save(data: FormData) {
     await api.endPlant(plant.id, {
       how: read(data, 'how') as PlantEnding,
       on: read(data, 'on') ?? '',
+      cause: read(data, 'cause') as LossCause | null,
       notes: read(data, 'notes'),
     })
     await onDone({
@@ -47,7 +50,7 @@ export function EndPlant(props: FormProps & { plant: Plant; how?: PlantEnding })
       onSubmit={save}
       onCancel={onCancel}
     >
-      <SelectField label="What happened" name="how" required defaultValue={ended?.how ?? props.how ?? ''}>
+      <SelectField label="What happened" name="how" required value={how} onChange={(e) => setHow(e.target.value)}>
         <option value="" disabled>
           Choose…
         </option>
@@ -58,6 +61,16 @@ export function EndPlant(props: FormProps & { plant: Plant; how?: PlantEnding })
         ))}
       </SelectField>
       <DayField label="Day" start={ended?.on} />
+      {how === 'DIED' && (
+        <SelectField label="Likely cause" name="cause" defaultValue={ended?.cause ?? ''}>
+          <option value="">Not sure</option>
+          {lossCauses.map((cause) => (
+            <option key={cause} value={cause}>
+              {causeWords[cause]}
+            </option>
+          ))}
+        </SelectField>
+      )}
       <TextField label="Notes" name="notes" maxLength={1000} defaultValue={ended?.notes ?? ''} />
       {!ended && (
         <p className="text-muted">
@@ -74,6 +87,12 @@ export function PastPlants(props: { everything: Everything; onPlant: (plant: Pla
   const { everything, onPlant, onClose } = props
   return (
     <Sheet title="Past plants" onLeave={onClose}>
+      {lossPatterns(everything.past, today()).map(({ cause, words, tip }) => (
+        <div key={cause} className="rounded-control bg-soft px-3 py-2.5">
+          <p className="font-semibold">{words}</p>
+          {tip && <p>{tip}</p>}
+        </div>
+      ))}
       <ul className="divide-y divide-line">
         {everything.past.map((plant) => (
           <li key={plant.id} className="relative flex items-center gap-3 py-2.5">
@@ -86,7 +105,11 @@ export function PastPlants(props: { everything: Everything; onPlant: (plant: Pla
               >
                 {plantName(plant)}
               </button>
-              <p className="text-[0.9375rem] text-muted">{endedWords(plant)}</p>
+              <p className="text-[0.9375rem] text-muted">
+                {[endedWords(plant), plant.ended?.cause && `Likely ${causeWords[plant.ended.cause].toLowerCase()}`]
+                  .filter(Boolean)
+                  .join('\u00a0· ')}
+              </p>
             </div>
             <Icon of="more" className="size-5 shrink-0 text-muted" />
           </li>
@@ -140,6 +163,7 @@ export function PastPlant(props: {
           .filter(Boolean)
           .join('\u00a0· ')}
       </p>
+      {ended?.cause && <p>Likely cause: {causeWords[ended.cause].toLowerCase()}</p>}
       {ended?.notes && <p className="wrap-anywhere">{ended.notes}</p>}
       {detail && <PhotoStrip plant={plant} photos={detail.photos} onOpen={onPhoto} onAdded={onPhotoAdded} />}
       <div className="divide-y divide-line border-t border-line">

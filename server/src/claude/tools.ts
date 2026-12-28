@@ -1,18 +1,25 @@
 import { McpServer } from '@modelcontextprotocol/server'
 import {
+  amountsFor,
   askOn,
   careInput,
   containerInput,
   containerPatch,
   cuttingsInput,
   endingInput,
+  freshSoilInput,
   guide,
+  isRound,
+  mixRecipes,
   moveInput,
   plantInput,
   plantPatch,
+  potMl,
   potUpInput,
   propagationPatch,
   soilCheckInput,
+  soilMixes,
+  type Part,
   type Plant,
 } from '@potluck/shared'
 import type { Logger } from 'pino'
@@ -22,6 +29,7 @@ import type { Database } from '../lib/database.js'
 import { AlreadyDone, RequestError } from '../lib/errors.js'
 import { logCare, undoClaudesCare } from '../plants/care.js'
 import { addContainer, editContainer, editPlant } from '../plants/changes.js'
+import { changeSoil, listRecipes, soilFor } from '../plants/mixes.js'
 import { addPlant, movePlant } from '../plants/moves.js'
 import { addCuttings, endPlant, potUp, setPropagation } from '../plants/propagation.js'
 import { readSeason } from '../plants/schedule.js'
@@ -219,6 +227,50 @@ export function claudeTools(database: Database, person: Person, log: Pick<Logger
   )
 
   server.registerTool(
+    'suggest_soil',
+    {
+      title: 'Suggest soil for a pot',
+      description:
+        "Which soil mix suits a pot and why, and what goes in every mix, Potluck's and the home's own recipes. Amounts are in ml, only for a round pot whose width is known, and are an estimate for the pot with no roots in it, so less is needed. No suggestion means Potluck doesn't know.",
+      inputSchema: z.strictObject({ potId: id }),
+      annotations: reads,
+    },
+    ({ potId }) =>
+      answer(async () => {
+        const [pot, suggested, recipes] = await Promise.all([
+          containerDetail(database, potId),
+          soilFor(database, potId),
+          listRecipes(database),
+        ])
+        const { diameterMm, heightMm, type } = pot
+        const ml = diameterMm && isRound(type) ? potMl({ diameterMm, heightMm }) : undefined
+        const amounts = (parts: Part[]) => {
+          const each = ml && amountsFor(parts, ml)
+          return parts.map((part, i) => ({ ...part, ...(each && { ml: Math.round(each[i]!.ml / 10) * 10 }) }))
+        }
+        return {
+          now: { soilMix: pot.soilMix, recipe: pot.recipe?.name },
+          suggested: suggested && {
+            soilMix: suggested.mix,
+            forPlantId: suggested.plantId,
+            itUsuallyLikes: suggested.usual,
+            changedBecause: suggested.why,
+            plantsThatLikeSomethingDamper: suggested.others,
+          },
+          fillsPotMl: ml && Math.round(ml / 10) * 10,
+          mixes: soilMixes.map((soilMix) => ({ soilMix, parts: amounts(mixRecipes[soilMix].parts) })),
+          recipes: recipes.map(({ id, name, mix, parts, notes }) => ({
+            recipeId: id,
+            name,
+            driesLike: mix,
+            parts: amounts(parts),
+            notes,
+          })),
+        }
+      }),
+  )
+
+  server.registerTool(
     'get_home',
     {
       title: 'See rooms and people',
@@ -288,6 +340,22 @@ export function claudeTools(database: Database, person: Person, log: Pick<Logger
           waits: step > 0 ? 'longer' : step < 0 ? 'shorter' : 'unchanged',
           checkAgainOn: askOn ?? undefined,
         }
+      }),
+  )
+
+  server.registerTool(
+    'new_soil',
+    {
+      title: 'Say a pot got new soil',
+      description:
+        "Records that a pot's soil was changed, and what it is now, which can move its watering dates. Send one of soilMix and recipeId, and null for both if nobody knows. It logs FRESH_SOIL too, so don't use log_care for that. Undoing that care doesn't put the old soil back: use update_pot. diameterMm is only for a pot whose width isn't known yet.",
+      inputSchema: z.strictObject({ potId: id, ...freshSoilInput.shape, on }),
+      annotations: adds,
+    },
+    ({ potId, ...input }) =>
+      answer(async () => {
+        await changeSoil(database, potId, freshSoilInput.parse({ ...input, on: input.on ?? today() }), by)
+        return { saved: toPot(await containerDetail(database, potId)) }
       }),
   )
 
@@ -411,13 +479,16 @@ export function claudeTools(database: Database, person: Person, log: Pick<Logger
         plantId: id,
         how: endingInput.shape.how,
         on,
+        cause: endingInput.shape.cause.describe(
+          'Only for one that died, and only if the person said or agreed. MOVE is shock from repotting or moving. Leave out if nobody knows.',
+        ),
         notes: endingInput.shape.notes.optional(),
       }),
       annotations: { ...edits, idempotentHint: false },
     },
-    ({ plantId, how, on, notes }) =>
+    ({ plantId, how, on, cause, notes }) =>
       answer(async () => {
-        await endPlant(database, plantId, endingInput.parse({ how, on: on ?? today(), notes: notes ?? null }))
+        await endPlant(database, plantId, endingInput.parse({ how, on: on ?? today(), cause, notes: notes ?? null }))
         return plantAnswer(await plantDetail(database, plantId))
       }),
   )
@@ -451,10 +522,11 @@ export function claudeTools(database: Database, person: Person, log: Pick<Logger
 }
 
 function toPot(pot: NonNullable<Place['pot']>) {
-  const { id, name, type, material, diameterMm, heightMm, hasDrainage, soilMix, soil, light, pole, location } = pot
+  const { id, name, type, material, diameterMm, heightMm, hasDrainage, soilMix, recipe, soil, light, pole, location } = pot
   return {
     potId: id,
     ...{ name, type, material, diameterMm, heightMm, hasDrainage, soilMix, soil, light, pole },
+    recipe,
     locationId: location?.id ?? null,
   }
 }

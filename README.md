@@ -32,3 +32,7 @@ A self-hosted plant care app for a shared home: houseplants, mixed pots, moss po
 
 - [On your computer](docs/dev-setup.md), for development
 - [On a home server](docs/home-server.md), with backups
+
+## Licence
+
+[Apache 2.0](LICENSE)

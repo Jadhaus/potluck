@@ -191,6 +191,16 @@ describe('Today', () => {
     expect(button('Blue watered')).toHaveAttribute('aria-pressed', 'false')
   })
 
+  it('opens the same details from a row as Plants does', async () => {
+    add('Blue', due(-1))
+    change('Blue', { name: null })
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Pot with Blue ivy' }))
+    click('All details')
+    // The plant, with its photos and care guide, and not the pot around it.
+    expect(await screen.findByRole('button', { name: /^Its pot/ })).toBeInTheDocument()
+  })
+
   it('puts a job off or skips it, and can bring it back', async () => {
     add('Blue', due(-2))
     render(<App />)

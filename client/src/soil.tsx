@@ -5,7 +5,7 @@ import type { Subject } from './care'
 import type { Saved } from './forms'
 import { Sheet } from './Sheet'
 import { Button, SheetActions } from './ui'
-import { dayWords, every, nameAll, today } from './words'
+import { nearDay, every, nameAll, today } from './words'
 
 /** Whether an answer can change this date: a pot's, from the care guide and not someone's own. */
 export const canCheck = (due: Due, job: JobKind, together: Plant[]): boolean =>
@@ -42,7 +42,7 @@ export function SoilAnswers({ pot, everything, onDone, onAlready }: AnswerProps)
         soil !== 'DAMP'
           ? `${name} watered.`
           : askOn
-            ? `${name}: check again on ${dayWords(askOn)}.`
+            ? `${name}: check again on ${nearDay(askOn)}.`
             : `${name} isn't due yet, so its date stays.`
       const next = step > 0 ? ' Longer waits from now on.' : step < 0 ? ' Shorter waits from now on.' : ''
       // It may leave the list, so go back to the top.

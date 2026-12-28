@@ -1,4 +1,4 @@
-import type { CareEntry, CareInput, Location } from '@potluck/shared'
+import type { CareEntry, CareInput, Location, Plant } from '@potluck/shared'
 import { useEffect, useRef, useState } from 'react'
 import { api, ApiError, type Everything } from './api'
 import { target, type Subject } from './care'
@@ -32,6 +32,13 @@ export interface Item {
 
 const roomKinds = ['WATER', 'FERTILIZE'] as const
 const noRoom = 'NONE'
+
+/** The one plant a row is known by. It opens that plant, which links to its pot. */
+export function onlyPlant(of: Subject, plants: Plant[]): Plant | undefined {
+  if ('plant' in of) return of.plant
+  const inside = plantsIn(of.pot.id, plants)
+  return !of.pot.name && inside.length === 1 ? inside[0] : undefined
+}
 
 /** Every pot with a plant in it, and every plant with no pot. */
 export function listItems(everything: Everything): Item[] {
@@ -255,8 +262,8 @@ export function LogRoom(props: FormProps & { from?: { roomId: string; due?: stri
             {room.items.map((item) => (
               <Checkbox
                 key={item.id}
-                label={item.name}
-                hint={[item.inside, wateredWords(item)]
+                label={item.short.name}
+                hint={[item.inside, item.short.extra, wateredWords(item)]
                   .filter(Boolean)
                   .join('\u00a0· ')}
                 name="items"

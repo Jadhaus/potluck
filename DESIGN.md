@@ -302,7 +302,8 @@ A sheet rises from the bottom on a phone and sits in the middle on a wider scree
 
 ### Details
 
-What someone came for first, and everything else one tap away.
+What someone came for first, and everything else one tap away. A row opens the same details from Today and
+from Plants. The title is just the name, and the line under it has the room, size and owner.
 
 1. A tile for each job, in its colours: the task mark's icon and verb, when, and what to check.
 2. **Water**, and **Other care** beside it. An empty pot has **Add a plant** instead of Water.
@@ -345,7 +346,9 @@ Never fold away a warning, or a question that has to be answered before there's 
 - When the pot, soil or light moved a date, the reason adds one line: "Usually 14 days. Sooner for
   its 4-inch pot and terracotta, later for low light." How much each one did is in the care guide's
   sheet, under **For its pot and spot**.
-- With no date, say what's missing and how to fix it. Don't guess a number.
+- With no date, say what's missing and how to fix it, with the button that fixes it in the same tile:
+  **Say when it was last watered** opens the form with the job ticked and the day empty. Don't guess a number.
+- Leave out the year when a day is within 180 days, as in "Water around Feb 3". History keeps it.
 - A shared pot follows the plant that needs it first. Say which one, and warn when another
   needs it half as often or less.
 - Paused in winter means no fertilizer date until winter is over, even if it was due before.
@@ -425,7 +428,8 @@ top", and a 34px round tick with a 44px tap area. One card per room.
 
 ### Plant list
 
-Plate and name, one line of facts, then the water button. One card per room, in alphabetical order.
+Plate and name, what tells it apart if anything has to, when it's next needed on a line of its own, then
+the water button. One card per room, in alphabetical order.
 
 - One row for each thing that gets watered. A pot goes by its own name with its plants on the line
   below, or by its plant's name when it has none of its own.

@@ -1,5 +1,6 @@
 import type {
   CareEntry,
+  CareKind,
   Container,
   ContainerDetail,
   NextCare,
@@ -26,6 +27,7 @@ import {
   dayWords,
   describeContainer,
   lastCare,
+  locationWords,
   nameAll,
   numbered,
   pastPlace,
@@ -34,6 +36,7 @@ import {
   potDetails,
   recentWords,
   stayWords,
+  titleOf,
   today,
 } from './words'
 
@@ -53,9 +56,10 @@ export function useLoaded<T>(get: (id: string) => Promise<T>, id: string) {
 }
 
 interface DetailsProps {
-  name: string
   everything: Everything
   onLogCare: () => void
+  /** For a job with no date until someone says when it was last done. */
+  onPast: (kind: CareKind) => void
   onDone: (saved: Saved) => Promise<void>
   onSchedule: (plant: Plant) => void
   onPoleCare: (pot: Container) => void
@@ -152,11 +156,14 @@ export function PlantDetails(
   const together = pot ? plantsIn(pot.id, everything.plants) : [plant]
   const shared = together.length > 1
   const ownerWords = useOwnerWords()
+  const title = titleOf(plant.id, everything)
+  const room = plant.placement?.location
 
   return (
     <Frame
       {...props}
-      about={[plant.nickname && plant.species, ownerWords([plant])].filter(Boolean).join('\u00a0· ')}
+      name={title.name}
+      about={[title.tie, plant.nickname && plant.species, room && locationWords(room), ownerWords([plant])].filter(Boolean).join('\u00a0· ')}
       water={{
         of: pot ? { pot } : { plant },
         words: shared ? 'Water the pot' : 'Water',
@@ -229,6 +236,7 @@ export function PotDetails(
   const { pot, everything } = props
   const state = useLoaded<ContainerDetail>(api.container, pot.id)
   const inside = plantsIn(pot.id, everything.plants)
+  const title = titleOf(pot.id, everything)
   const names = nameAll(everything)
   const ownerWords = useOwnerWords()
   const detail = typeof state === 'object' ? state : undefined
@@ -236,7 +244,8 @@ export function PotDetails(
   return (
     <Frame
       {...props}
-      about={potDetails(pot, everything.plants)}
+      name={title.name}
+      about={[title.tie, potDetails(pot, everything.plants)].filter(Boolean).join('\u00a0· ')}
       water={inside.length > 0 && { of: { pot }, words: 'Water' }}
       next={pot.next}
       together={inside}
@@ -381,6 +390,7 @@ function Frame(props: {
   onWatered: (of: Subject, entry: CareEntry) => void
   onAlready: (of: Subject, entry: CareEntry) => void
   onLogCare: () => void
+  onPast: (kind: CareKind) => void
   onSchedule: (plant: Plant) => void
   onPoleCare: (pot: Container) => void
   onPoleSchedule: (pot: Container) => void
@@ -406,6 +416,7 @@ function Frame(props: {
           forPot={forPot}
           season={props.everything.season}
           onSeason={props.onSeason}
+          onPast={props.onPast}
         />
       )}
       <div className="flex flex-wrap gap-3">

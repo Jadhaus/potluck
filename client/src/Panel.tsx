@@ -1,5 +1,6 @@
 import type {
   CareEntry,
+  CareKind,
   Container,
   ContainerDetail,
   Location,
@@ -31,9 +32,9 @@ import { needsSeason, ScheduleForm, SeasonForm } from './schedule'
 import { RemovePlant, RemovePot, RemoveStay } from './remove'
 import { Sheet } from './Sheet'
 import { SoilSheet } from './soil'
-import type { Task } from './Today'
+import { detailsOf, type Task } from './Today'
 import { Button, SheetActions } from './ui'
-import { nameAll, plantName, skipWinter, winterSkipped } from './words'
+import { plantName, skipWinter, winterSkipped } from './words'
 
 /** `from` is the details that led to these, so closing them goes back. */
 export type Panel = { from?: Panel } & (
@@ -68,7 +69,8 @@ export type Panel = { from?: Panel } & (
   | { show: 'last-watered'; plant: Plant; saved: Saved; then?: Panel }
   | { show: 'guide'; plant: Plant; back: Panel }
   | { show: 'soil'; pot: Container; back: Panel }
-  | { show: 'log-care'; of: Subject }
+  /** `past` is a job that needs the day it was last done, which leads back to `back`. */
+  | { show: 'log-care'; of: Subject; past?: CareKind; back?: Panel }
   | { show: 'watered' | 'already' | 'correct-care' | 'remove-care'; of: Subject; entry: CareEntry }
 )
 
@@ -104,7 +106,6 @@ export function OpenPanel(props: {
   onClose: () => void
 }) {
   const { panel, everything, go, onDone, onShow, onWater, onAlready, onTick, onClose } = props
-  const names = nameAll(everything)
   const { from } = panel
   /** To a step in the same plant's or pot's details, and back. */
   const onward = (next: Panel) => go({ ...next, from })
@@ -217,7 +218,6 @@ export function OpenPanel(props: {
       const pot = everything.containers.find(({ id }) => id === plant.placement?.container?.id)
       return (
         <PlantDetails
-          name={names.plants.get(plant.id) ?? plantName(plant)}
           plant={plant}
           everything={everything}
           onSchedule={(plant) => go({ show: 'schedule', plant, back: panel })}
@@ -228,6 +228,7 @@ export function OpenPanel(props: {
           onSoil={() => pot && go({ show: 'soil', pot, back: panel })}
           onMove={() => onward({ show: 'move', plant })}
           onLogCare={() => onward({ show: 'log-care', of: { plant } })}
+          onPast={(past) => go({ show: 'log-care', of: pot ? { pot } : { plant }, past, from, back: panel })}
           onCorrectCare={(entry) => onward({ show: 'correct-care', of: { plant }, entry })}
           onDone={onDone}
           onWatered={(of, entry) => go({ show: 'watered', of, entry })}
@@ -310,7 +311,6 @@ export function OpenPanel(props: {
       const { pot } = panel
       return (
         <PotDetails
-          name={names.pots.get(pot.id) ?? 'Pot'}
           pot={pot}
           everything={everything}
           onSchedule={(plant) => go({ show: 'schedule', plant, back: panel })}
@@ -321,6 +321,7 @@ export function OpenPanel(props: {
           onSoil={() => go({ show: 'soil', pot, back: panel })}
           onAddPlant={() => go({ show: 'add-plant', potId: pot.id, back: panel })}
           onLogCare={() => onward({ show: 'log-care', of: { pot } })}
+          onPast={(past) => go({ show: 'log-care', of: { pot }, past, from, back: panel })}
           onCorrectCare={(entry) => onward({ show: 'correct-care', of: { pot }, entry })}
           onDone={onDone}
           onWatered={(of, entry) => go({ show: 'watered', of, entry })}
@@ -401,7 +402,6 @@ export function OpenPanel(props: {
     }
     case 'job': {
       const { tasks } = panel
-      const { of } = tasks[0].item
       return (
         <JobSheet
           {...adding}
@@ -411,7 +411,7 @@ export function OpenPanel(props: {
             onTick(task)
           }}
           onAlready={onAlready}
-          onDetails={() => go('pot' in of ? { show: 'pot', ...of } : { show: 'plant', ...of })}
+          onDetails={() => go(detailsOf(tasks[0].item, everything))}
         />
       )
     }
@@ -437,14 +437,16 @@ export function OpenPanel(props: {
     case 'my-plants':
       return <MyPlants {...adding} />
     case 'log-care': {
-      const { of } = panel
+      const { of, past, back } = panel
       const potId = 'plant' in of && of.plant.placement?.container?.id
       const pot = everything.containers.find(({ id }) => id === potId)
       return (
         <LogCare
           key={pot ? 'plant' : 'pot'}
           {...changing}
+          {...(back && { onCancel: () => go(back) })}
           of={of}
+          past={past}
           onLogPot={pot && (() => onward({ show: 'log-care', of: { pot } }))}
         />
       )

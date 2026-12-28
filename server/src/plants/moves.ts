@@ -1,5 +1,5 @@
 import type { Destination, MoveInput, PlantInput } from '@potluck/shared'
-import type { Placement, Prisma } from '../generated/prisma/client.js'
+import type { CareSource, Placement, Prisma } from '../generated/prisma/client.js'
 import type { Database } from '../lib/database.js'
 import { RequestError } from '../lib/errors.js'
 import { shortId } from '../lib/shortId.js'
@@ -37,10 +37,16 @@ async function checkPlace(tx: Prisma.TransactionClient, to: Destination) {
   return { kind: to.kind, containerId, locationId }
 }
 
-async function place(tx: Prisma.TransactionClient, plantId: string, to: Destination, on: string) {
+async function place(
+  tx: Prisma.TransactionClient,
+  plantId: string,
+  to: Destination,
+  on: string,
+  source?: CareSource,
+) {
   const where = await checkPlace(tx, to)
   await tx.placement.create({
-    data: { id: shortId(), plantId, ...where, startedOn: fromDay(on) },
+    data: { id: shortId(), plantId, ...where, startedOn: fromDay(on), source },
   })
 }
 
@@ -72,18 +78,23 @@ async function findStay(tx: Prisma.TransactionClient, plantId: string, id: strin
 }
 
 /** Adds a plant and records where it starts. Returns its id. */
-export function addPlant(database: Database, { to, on, ...about }: PlantInput) {
+export function addPlant(database: Database, { to, on, ...about }: PlantInput, source?: CareSource) {
   checkNotFuture(on)
   return database.$transaction(async (tx) => {
     await checkOwner(tx, about.ownerId)
     const plant = await tx.plant.create({ data: { id: shortId(), ...about } })
-    await place(tx, plant.id, to, on)
+    await place(tx, plant.id, to, on, source)
     return plant.id
   })
 }
 
 /** Ends the plant's current stay and starts the next one, on the same day. */
-export function movePlant(database: Database, plantId: string, { to, on }: MoveInput) {
+export function movePlant(
+  database: Database,
+  plantId: string,
+  { to, on }: MoveInput,
+  source?: CareSource,
+) {
   checkNotFuture(on)
   return database.$transaction(async (tx) => {
     await lockPlant(tx, plantId)
@@ -101,7 +112,7 @@ export function movePlant(database: Database, plantId: string, { to, on }: MoveI
       }
       await tx.placement.update({ where: { id: current.id }, data: { endedOn: fromDay(on) } })
     }
-    await place(tx, plantId, to, on)
+    await place(tx, plantId, to, on, source)
   })
 }
 

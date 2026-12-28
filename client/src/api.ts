@@ -1,6 +1,7 @@
 import {
   alreadySchema,
   careEntrySchema,
+  claudeSchema,
   containerDetailSchema,
   containerSchema,
   locationSchema,
@@ -13,6 +14,7 @@ import {
   type Already,
   type CareInput,
   type CarePatch,
+  type ClaudeAccess,
   type ContainerInput,
   type ContainerPatch,
   type LocationInput,
@@ -108,6 +110,9 @@ export const api = {
   /** Who is signed in, or null if this Potluck has no sign-in. */
   me: () => call(meSchema, '/me'),
   rename: (name: string) => call(personSchema, '/me', { name }, 'PATCH'),
+  /** What Claude may do for me, or null if this Potluck isn't set up for Claude. */
+  claude: () => call(claudeSchema, '/me/claude'),
+  setClaude: (access: ClaudeAccess) => call(claudeSchema, '/me/claude', { access }, 'PATCH'),
   setMyPlants: (input: MyPlantsInput) => call(idOnly, '/me/plants', input, 'PATCH'),
   people: () => call(z.array(personSchema), '/people'),
   invite: (input: PersonInput) => call(personSchema, '/people', input),

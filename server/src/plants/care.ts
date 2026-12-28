@@ -1,5 +1,5 @@
 import { potCare, wateringKinds, type Already, type CareInput, type CareKind, type CarePatch } from '@potluck/shared'
-import type { Placement, Plant, Prisma } from '../generated/prisma/client.js'
+import type { CareSource, Placement, Plant, Prisma } from '../generated/prisma/client.js'
 import type { Database } from '../lib/database.js'
 import { AlreadyDone, RequestError } from '../lib/errors.js'
 import { shortId } from '../lib/shortId.js'
@@ -163,7 +163,11 @@ async function checkNotDone(
 }
 
 /** Saves one entry for each kind on each target, and returns them. Saves all or nothing. */
-export function logCare(database: Database, input: CareInput, doneById?: string) {
+export function logCare(
+  database: Database,
+  input: CareInput,
+  { personId, source }: { personId?: string; source?: CareSource } = {},
+) {
   const { to, kinds, on, amountMl, customName, notes } = input
   checkNotFuture(on)
   checkDetails(kinds, input)
@@ -181,7 +185,8 @@ export function logCare(database: Database, input: CareInput, doneById?: string)
           amountMl: kind === 'WATER' ? amountMl : null,
           customName: kind === 'CUSTOM' ? customName : null,
           notes,
-          doneById,
+          doneById: personId,
+          source,
         })
       }
     }
@@ -221,4 +226,14 @@ export function correctCare(database: Database, id: string, { on, ...patch }: Ca
 export async function removeCare(database: Database, id: string) {
   const { count } = await database.careEntry.deleteMany({ where: { id } })
   if (count === 0) throw new RequestError(404, "That care entry doesn't exist.")
+}
+
+/** Takes back care someone logged through Claude. Claude can't remove any other. */
+export async function undoClaudesCare(database: Database, id: string, personId: string) {
+  const { count } = await database.careEntry.deleteMany({
+    where: { id, source: 'ASSISTANT', doneById: personId },
+  })
+  if (count === 0) {
+    throw new RequestError(404, "That isn't care you logged through Claude. Correct it in Potluck instead.")
+  }
 }

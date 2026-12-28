@@ -13,7 +13,19 @@ const signIn =
   team && audience && ownerEmail
     ? { emailOf: cloudflareAccess({ team, audience }), ownerEmail }
     : undefined
-const app = createApp({ logger, database, signIn, clientDir: config.CLIENT_DIR, photosDir: config.PHOTOS_DIR })
+const { CLAUDE_URL: claudeUrl, CLAUDE_ACCESS_AUD: claudeAudience } = config
+const claude =
+  team && claudeUrl && claudeAudience
+    ? { url: claudeUrl, emailOf: cloudflareAccess({ team, audience: claudeAudience }) }
+    : undefined
+const app = createApp({
+  logger,
+  database,
+  signIn,
+  claude,
+  clientDir: config.CLIENT_DIR,
+  photosDir: config.PHOTOS_DIR,
+})
 
 // loadConfig refuses any address but this computer's own unless sign-in is on.
 const server = app.listen(config.API_PORT, config.API_HOST, (err) => {
@@ -21,7 +33,7 @@ const server = app.listen(config.API_PORT, config.API_HOST, (err) => {
     logger.fatal({ err }, 'could not start')
     process.exit(1)
   }
-  logger.info(`Potluck server on http://${config.API_HOST}:${config.API_PORT}, sign-in ${signIn ? 'on' : 'off'}`)
+  logger.info(`Potluck server on http://${config.API_HOST}:${config.API_PORT}, sign-in ${signIn ? 'on' : 'off'}, Claude ${claude ? 'on' : 'off'}`)
 })
 
 function stop() {

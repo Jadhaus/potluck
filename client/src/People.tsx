@@ -1,10 +1,11 @@
-import type { Person } from '@potluck/shared'
+import type { ClaudeSettings, Person } from '@potluck/shared'
 import { useCallback, useEffect, useState } from 'react'
 import { api } from './api'
+import { accessWords, ClaudeForm, ConnectClaude } from './Claude'
 import { Sheet } from './Sheet'
-import { Button, Form, SheetActions, SignOut, TextField } from './ui'
+import { Button, Form, GoRow, SheetActions, SignOut, TextField } from './ui'
 
-type Step = 'list' | 'invite' | 'rename' | { remove: Person }
+type Step = 'list' | 'invite' | 'rename' | 'claude' | 'connect' | { remove: Person }
 
 /** Everyone who can use this Potluck, and inviting or removing them. */
 export function People(props: {
@@ -17,6 +18,8 @@ export function People(props: {
   const [people, setPeople] = useState<Person[] | 'failed'>()
   const [step, setStep] = useState<Step>('list')
   const [done, setDone] = useState('')
+  // Its row only shows once this is known, and on a Potluck that's set up for it.
+  const [claude, setClaude] = useState<ClaudeSettings>(null)
 
   const load = useCallback(
     () =>
@@ -26,6 +29,7 @@ export function People(props: {
     [loadPeople],
   )
   useEffect(() => void load(), [load])
+  useEffect(() => void api.claude().then(setClaude, () => {}), [])
 
   function go(next: Step) {
     setDone('')
@@ -91,7 +95,29 @@ export function People(props: {
     )
   }
 
-  if (step !== 'list') {
+  if (step === 'claude' && claude) {
+    return (
+      <ClaudeForm
+        key="claude"
+        settings={claude}
+        onConnect={() => go('connect')}
+        onCancel={() => go('list')}
+        onSaved={(now) => {
+          setClaude(now)
+          if (claude.access === 'OFF' && now.access !== 'OFF') return go('connect')
+          const words = { OFF: 'Claude is off.', READ: 'Claude can only look now.', CHANGE: 'Claude can make changes now.' }
+          const notice = now.access === 'OFF' ? '' : ' Start a new chat so it notices.'
+          void finish(now.access === claude.access ? '' : `${words[now.access]}${notice}`)
+        }}
+      />
+    )
+  }
+
+  if (step === 'connect' && claude) {
+    return <ConnectClaude key="connect" url={claude.url} onClose={() => go('list')} />
+  }
+
+  if (typeof step === 'object') {
     const { id, name } = step.remove
     return (
       <Form
@@ -148,6 +174,9 @@ export function People(props: {
             </li>
           ))}
         </ul>
+      )}
+      {claude && (
+        <GoRow title="Claude" value={accessWords(claude.access)} onClick={() => go('claude')} />
       )}
       <div>
         <SignOut>Sign out</SignOut>

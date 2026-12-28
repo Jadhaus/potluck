@@ -14,6 +14,7 @@ beforeEach(() => {
   answers = {
     'GET /api/me': () => Response.json(kim),
     'GET /api/people': () => Response.json([kim, sam]),
+    'GET /api/me/claude': () => Response.json(null),
   }
   vi.stubGlobal(
     'fetch',
@@ -87,5 +88,42 @@ describe('Account', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove Sam' }))
     expect(await screen.findByText(/Sam can't open Potluck any more/)).toBeInTheDocument()
     expect(sent).toMatchObject([{ path: '/api/people/s', method: 'DELETE' }])
+  })
+
+  describe('Claude', () => {
+    const url = 'https://claude.example.com/mcp'
+    const settings = (access: string) => () => Response.json({ access, url })
+    async function openClaude(access: string) {
+      answers['GET /api/me/claude'] = settings(access)
+      await openPeople()
+      fireEvent.click(await screen.findByRole('button', { name: /^Claude/ }))
+    }
+    function choose(label: string, access: string) {
+      answers['PATCH /api/me/claude'] = settings(access)
+      fireEvent.click(screen.getByRole('radio', { name: label }))
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    }
+
+    it("isn't mentioned on a Potluck without it", async () => {
+      await openPeople()
+      expect(screen.queryByRole('button', { name: /^Claude/ })).not.toBeInTheDocument()
+    })
+
+    it('says how to connect once it is turned on', async () => {
+      await openClaude('OFF')
+      expect(screen.getByRole('radio', { name: 'Off' })).toBeChecked()
+      expect(screen.queryByRole('button', { name: 'How to connect Claude' })).not.toBeInTheDocument()
+      choose('Look only', 'READ')
+      expect(await screen.findByText(url)).toBeInTheDocument()
+      expect(sent).toEqual([{ path: '/api/me/claude', method: 'PATCH', body: JSON.stringify({ access: 'READ' }) }])
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+      expect(await screen.findByRole('button', { name: 'Claude Look only' })).toBeInTheDocument()
+    })
+
+    it('can be turned off again', async () => {
+      await openClaude('CHANGE')
+      choose('Off', 'OFF')
+      expect(await screen.findByText('Claude is off.')).toBeInTheDocument()
+    })
   })
 })

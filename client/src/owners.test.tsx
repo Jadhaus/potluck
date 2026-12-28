@@ -37,7 +37,7 @@ function add(name: string, owners: ((typeof kim) | null)[]) {
     nickname: `${name} plant ${i + 1}`,
     species: null,
     owner: owner && { id: owner.id, name: owner.name },
-    placement: { id: `${name}-${i}-stay`, kind: 'CONTAINER', container: pot, location: kitchen, startedOn: '2026-01-01', endedOn: null },
+    placement: { id: `${name}-${i}-stay`, kind: 'CONTAINER', container: pot, location: kitchen, startedOn: '2026-01-01', endedOn: null, withClaude: false },
     lastWatering: null,
     guide: null,
     photo: null,

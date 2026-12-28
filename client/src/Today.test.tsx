@@ -36,7 +36,7 @@ const watered = (on: string): CareEntry => ({
   customName: null,
   notes: null,
   loggedAt: new Date().toISOString(),
-  by: null,
+  by: null, withClaude: false,
 })
 
 let containers: Container[]
@@ -70,7 +70,7 @@ function add(name: string, water: Due, fertilizer: Due = none, location: Contain
       container: pot,
       location,
       startedOn: '2026-01-01',
-      endedOn: null,
+      endedOn: null, withClaude: false,
     },
     lastWatering: null,
     guide: null,

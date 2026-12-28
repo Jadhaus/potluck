@@ -25,7 +25,7 @@ Then open <http://localhost:5174>. The page says whether the server and database
 |---|---|
 | `npm run lint` | Looks for common mistakes |
 | `npm run typecheck` | Checks the types |
-| `npm test` | Runs the server, client and MCP tests |
+| `npm test` | Runs the server and client tests |
 | `npm run test:db` | Tests against a real database, a separate one named `potluck_test` |
 
 The same checks, a full build and a test of the [home server setup](home-server.md) run on every pull request.
@@ -42,9 +42,8 @@ The same checks, a full build and a test of the [home server setup](home-server.
 | Folder | What's in it |
 |---|---|
 | `client` | The app you see: React, Vite, Tailwind |
-| `server` | The API and database: Express, Prisma |
-| `mcp` | Lets Claude talk to Potluck |
-| `shared` | Definitions the other three share |
+| `server` | The API and database: Express, Prisma. Claude's tools are in `src/claude` |
+| `shared` | Definitions the other two share |
 | `deploy` | Runs it on a [home server](home-server.md), with backups |
 
 ## Who can reach it

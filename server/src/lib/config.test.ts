@@ -37,4 +37,17 @@ describe('loadConfig', () => {
       OWNER_EMAIL: 'sam@example.com',
     })
   })
+
+  it("needs both of Claude's settings, on top of sign-in", () => {
+    const claude = { CLAUDE_URL: 'https://claude.example.com/mcp', CLAUDE_ACCESS_AUD: 'other' }
+    expect(loadConfig({ ...base, ...access, ...claude })).toMatchObject(claude)
+    expect(() => loadConfig({ ...base, ...access, ...claude, CLAUDE_ACCESS_AUD: '' })).toThrow('CLAUDE_ACCESS_AUD')
+    expect(() => loadConfig({ ...base, ...claude })).toThrow('ACCESS_TEAM_DOMAIN')
+    expect(() => loadConfig({ ...base, ...access, ...claude, CLAUDE_URL: 'http://claude.example.com/mcp' })).toThrow('CLAUDE_URL')
+  })
+
+  it("won't share one Access application between the app and Claude", () => {
+    const same = { CLAUDE_URL: 'https://claude.example.com/mcp', CLAUDE_ACCESS_AUD: access.ACCESS_AUD }
+    expect(() => loadConfig({ ...base, ...access, ...same })).toThrow('CLAUDE_ACCESS_AUD')
+  })
 })

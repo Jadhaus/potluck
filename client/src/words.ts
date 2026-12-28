@@ -1,16 +1,17 @@
-import type {
-  CareEntry,
-  CareKind,
-  Container,
-  ContainerSummary,
-  Due,
-  Location,
-  Person,
-  Placement,
-  Plant,
-  PlantSummary,
-  ScheduleKind,
-  SoilMix,
+import {
+  askOn,
+  type CareEntry,
+  type CareKind,
+  type Container,
+  type ContainerSummary,
+  type Due,
+  type Location,
+  type Person,
+  type Placement,
+  type Plant,
+  type PlantSummary,
+  type ScheduleKind,
+  type SoilMix,
 } from '@potluck/shared'
 import type { Everything } from './api'
 
@@ -349,6 +350,10 @@ export function sinceWords({ on, loggedAt }: Pick<CareEntry, 'on' | 'loggedAt'>)
   return `${count} ${unit}${count === 1 ? '' : 's'} ago`
 }
 
+/** "by Sam, with Claude", so it's clear a chat logged it. */
+export const byWords = ({ by, withClaude }: Pick<CareEntry, 'by' | 'withClaude'>) =>
+  [by && `by ${by.name}`, withClaude && 'with Claude'].filter(Boolean).join(', ')
+
 const doneTo = (kind: CareKind) => (kind === 'FERTILIZE' ? 'fertilized' : 'watered')
 
 /** "Watered 2 hours ago by Sam", without a name when it was me or isn't known. */
@@ -371,10 +376,6 @@ const jobWords = {
 
 export const every = (days: number) => (days === 1 ? 'every day' : `every ${days} days`)
 export const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1)
-
-/** The day to ask, which is later than the worked out one if someone put it off. */
-export const askOn = ({ on, postponed }: Extract<Due, { on: string }>) =>
-  postponed?.until && postponed.until > on ? postponed.until : on
 
 /**
  * "Water in about 3 days", then "Ready for water". Never that it's late. `more` is what to check

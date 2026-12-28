@@ -56,7 +56,8 @@ It's working when:
 - **How often:** unpredictable. Several days or weeks can pass between visits.
 - **Setup and tidying:** adding pots and plants happens less often, and in
   bursts when a collection is first entered.
-- **Claude:** can read and log care through MCP (#22). It's an extra way in, and
+- **Claude:** can say what's due and why, log care, and add and update plants and pots, signed in as one
+  person (`docs/claude.md`). Each person chooses off, look only, or make changes. It's an extra way in, and
   nothing should depend on it.
 
 ## Capabilities and Constraints

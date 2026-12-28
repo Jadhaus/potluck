@@ -18,6 +18,7 @@ import { NextUp, Schedules, WhyDates } from './schedule'
 import { Sheet } from './Sheet'
 import { Button, Fold, GoRow, SheetActions, wholeRow } from './ui'
 import {
+  byWords,
   careName,
   dayWords,
   describeContainer,
@@ -92,7 +93,7 @@ function Care(props: {
             <div className="min-w-0 flex-1">
               <span className="font-semibold">{careName(entry)}</span>
               <span className="block text-muted">
-                {[dayWords(entry.on), entry.by && `by ${entry.by.name}`, entry.amountMl && `${entry.amountMl} ml`, where?.(entry)]
+                {[dayWords(entry.on), byWords(entry), entry.amountMl && `${entry.amountMl} ml`, where?.(entry)]
                   .filter(Boolean)
                   .join('\u00a0· ')}
               </span>
@@ -187,7 +188,9 @@ export function PlantDetails(
                   {facts.length > 0 && (
                     <span className="block text-muted">{facts.join('\u00a0· ')}</span>
                   )}
-                  <span className="block text-muted">{stayWords(stay)}</span>
+                  <span className="block text-muted">
+                    {[stayWords(stay), stay.withClaude && 'logged with Claude'].filter(Boolean).join('\u00a0· ')}
+                  </span>
                 </div>
                 <Button
                   look="quiet"

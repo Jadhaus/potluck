@@ -23,6 +23,7 @@ import {
 import { GuideSheet } from './guide'
 import { JobSheet } from './Job'
 import { LogRoom } from './LogRoom'
+import { MyPlants } from './MyPlants'
 import { needsSeason, ScheduleForm, SeasonForm } from './schedule'
 import { RemovePlant, RemovePot, RemoveStay } from './remove'
 import { Sheet } from './Sheet'
@@ -48,6 +49,8 @@ export type Panel = { from?: Panel } & (
   | { show: 'remove-pot'; pot: Container; detail: ContainerDetail }
   /** `due` is what's due there, from Today. */
   | { show: 'log-room'; room: { roomId: string; due?: string[] } }
+  /** Which plants are mine. */
+  | { show: 'my-plants' }
   /** What's left to do today for one pot or plant. */
   | { show: 'job'; tasks: [Task, ...Task[]] }
   | { show: 'schedule'; plant: Plant; back: Panel }
@@ -336,6 +339,8 @@ export function OpenPanel(props: {
     }
     case 'log-room':
       return <LogRoom {...adding} from={panel.room} />
+    case 'my-plants':
+      return <MyPlants {...adding} />
     case 'log-care': {
       const { of } = panel
       const potId = 'plant' in of && of.plant.placement?.container?.id

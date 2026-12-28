@@ -516,6 +516,33 @@ describe('due dates', () => {
     expect(await next(shared)).toMatchObject({ water: { on: day(-4), last: day(1) } })
   })
 
+  it('counts the day given for a new plant as its own, and takes it along on a move', async () => {
+    const [first, second] = [await addPot({ name: 'First' }), await addPot({ name: 'Second' })]
+    const ivy = await addPlant('Ivy', inPot(first), day(1))
+    await set(ivy, { WATER: every(7) })
+    await log(first, ['WATER'], day(4))
+    const detail = (plant: { id: string }) => get<PlantDetail>(`/plants/${plant.id}`)
+    expect((await detail(ivy)).care).toMatchObject([{ kind: 'WATER', on: day(4) }])
+
+    // Two plants that start in a pot together share it.
+    const potmate = await addPlant('Potmate', inPot(first), day(1))
+    expect((await detail(potmate)).care).toMatchObject([{ on: day(4) }])
+
+    // Not for a plant added later, or one that had another home first.
+    const fern = await addPlant('Fern', inPot(first), day(0))
+    const cactus = await addPlant('Cactus', inPot(second), day(9))
+    await set(cactus, { WATER: every(7) })
+    await post(`/plants/${cactus.id}/moves`, { to: inPot(first), on: day(1) })
+    expect((await detail(fern)).care).toEqual([])
+    expect((await detail(cactus)).care).toEqual([])
+
+    await post(`/plants/${ivy.id}/moves`, { to: inPot(second), on: day(0) })
+    expect((await detail(ivy)).care).toMatchObject([{ on: day(4), container: { name: 'First' } }])
+    expect(await next(second)).toMatchObject({ water: { on: day(-3), last: day(4), plantId: ivy.id } })
+    await post(`/plants/${cactus.id}/moves`, { to: inPot(await addPot()), on: day(0) })
+    expect((await detail(cactus)).next).toMatchObject({ water: { why: 'NEVER_DONE' } })
+  })
+
   it('keeps a number for water apart from the one for a pot', async () => {
     const cutting = await addPlant('Cutting', { kind: 'WATER', locationId: null }, day(3))
     await set(cutting, { CHANGE_WATER: every(7), WATER: every(10) })

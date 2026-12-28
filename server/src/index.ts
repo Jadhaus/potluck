@@ -13,7 +13,7 @@ const signIn =
   team && audience && ownerEmail
     ? { emailOf: cloudflareAccess({ team, audience }), ownerEmail }
     : undefined
-const app = createApp({ logger, database, signIn })
+const app = createApp({ logger, database, signIn, clientDir: config.CLIENT_DIR })
 
 // loadConfig refuses any address but this computer's own unless sign-in is on.
 const server = app.listen(config.API_PORT, config.API_HOST, (err) => {

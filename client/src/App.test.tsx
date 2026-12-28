@@ -117,7 +117,7 @@ describe('App', () => {
     const day = screen.getByLabelText('Moved on')
     await waitFor(() => expect(day).toBeInvalid())
     expect(day).toHaveAccessibleDescription(refuse.error)
-    expect(day).toHaveFocus()
+    await waitFor(() => expect(day).toHaveFocus()) // Moves just after the message shows.
     expect(screen.getByLabelText('Where')).toBeInTheDocument()
   })
 

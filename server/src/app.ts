@@ -5,6 +5,7 @@ import { pinoHttp } from 'pino-http'
 import { ZodError } from 'zod'
 import { type Database, pingDatabase } from './lib/database.js'
 import { RequestError } from './lib/errors.js'
+import { serveClient } from './lib/client.js'
 import { peopleRoutes } from './people/routes.js'
 import { requirePerson, type SignIn } from './people/signIn.js'
 import { plantRoutes } from './plants/routes.js'
@@ -14,9 +15,16 @@ interface AppOptions {
   logger?: Logger
   /** Without it anyone who can reach the server is let in, so it must only listen to this computer. */
   signIn?: SignIn
+  /** The built client. Without it, only the API is served. */
+  clientDir?: string
 }
 
-export function createApp({ database, logger = pino({ level: 'silent' }), signIn }: AppOptions) {
+export function createApp({
+  database,
+  logger = pino({ level: 'silent' }),
+  signIn,
+  clientDir,
+}: AppOptions) {
   const app = express()
   app.disable('x-powered-by')
   app.use(
@@ -50,6 +58,8 @@ export function createApp({ database, logger = pino({ level: 'silent' }), signIn
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'Not found' })
   })
+
+  if (clientDir) app.use(serveClient(clientDir))
 
   const handleError: ErrorRequestHandler = (err, req, res, next) => {
     if (res.headersSent) return next(err)

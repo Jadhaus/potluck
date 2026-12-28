@@ -22,7 +22,9 @@ Run every command below from the `deploy` folder.
 
 ## Open it on your phones
 
-Have your Cloudflare Tunnel pass an HTTPS address on to port 3020, with Cloudflare Access in front of it. Phones need HTTPS to install Potluck and get notifications. If the tunnel runs in Docker, `127.0.0.1` means the tunnel itself, so put Potluck's `app` on the tunnel's Docker network and use `app:3011`.
+Have your Cloudflare Tunnel pass an HTTPS address on to port 3020, with Cloudflare Access in front of it. Phones need HTTPS to install Potluck and get notifications. Set up Access before the tunnel's route, so Potluck is never open without it.
+
+If the tunnel runs in Docker, `127.0.0.1` means the tunnel itself. Copy `compose.override.example.yml` to `compose.override.yml`, put in the name of the tunnel's Docker network, and point the tunnel at `http://potluck:3011`. Docker Compose picks that file up by itself, and Git ignores it.
 
 Keep the address and other home details in the tunnel's settings or `.env`. This repo is public.
 
@@ -39,12 +41,12 @@ This backs up the database first. If that backup fails, the update stops, and Po
 
 - **When:** every night at `BACKUP_TIME`, and before each update.
 - **Checked:** each backup is restored into a temporary database before it counts. One that can't be restored isn't kept.
-- **Where:** `BACKUP_DIR`, normally `deploy/backups`. The files are readable only by the server's administrator.
+- **Where:** `BACKUP_DIR`, normally `deploy/backups`. The files are readable only by the server's administrator and the user in `BACKUP_OWNER`.
 - **How long:** `BACKUP_KEEP_DAYS`, normally 30. The newest seven always stay.
 
 `docker compose ps` shows `backup` as **unhealthy** if there's been no good backup for 26 hours. `docker compose logs backup` says why.
 
-**Copy the backup folder somewhere else too**, such as another machine or the server's own off-site backup. Backups on the same disk don't survive that disk failing.
+**Copy the backup folder somewhere else too**, such as another machine or the server's own off-site backup. If a program that isn't run by the administrator does the copying, set `BACKUP_OWNER` to its user, or it will skip them. Have the nightly backup finish before that copy starts. Backups on the same disk don't survive that disk failing.
 
 Backups hold the database only. Photos join them when they're added ([#19](https://github.com/Jadhaus/potluck/issues/19)).
 

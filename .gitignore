@@ -10,4 +10,5 @@ coverage/
 *.log
 .DS_Store
 deploy/backups/
+deploy/compose.override.yml
 *.dump

@@ -1,0 +1,15 @@
+# Only for a tunnel that runs in Docker. Copy to compose.override.yml, which
+# stays out of Git, and use the name of the tunnel's own network. To list them:
+# docker network ls
+services:
+  app:
+    networks:
+      default:
+      tunnel:
+        # The tunnel sends people to http://potluck:3011
+        aliases: [potluck]
+
+networks:
+  tunnel:
+    external: true
+    name: your-tunnel-network

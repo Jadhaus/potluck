@@ -32,7 +32,7 @@ Keep the address and other home details in the tunnel's settings or `.env`. This
 
 There's nothing to set up. The server makes its own keys the first time and keeps them in the database, so they're in the backups too. It needs to reach the push services of Apple, Google, Mozilla and Microsoft over HTTPS, which normally works without opening anything.
 
-Each person turns it on under **Signed in as …**, then **Daily reminder**, on each device that should get it. An iPhone or iPad needs Potluck on its home screen first, and **Daily reminder** says how. **Send a test** shows whether it works.
+Each person turns it on under **Settings**, then **Daily reminder**, on each device that should get it. An iPhone or iPad needs Potluck on its home screen first, and **Daily reminder** says how. **Send a test** shows whether it works.
 
 What needs care is encrypted for the device, so the push services can't read it.
 
@@ -100,7 +100,7 @@ Do this once before relying on Potluck, then every few months:
 
 ## Take your data out
 
-In Potluck, choose **Signed in as …**, then **Your data**. Anyone who can sign in can do this. It downloads one ZIP file:
+In Potluck, choose **Settings**, then **Your data**. Anyone who can sign in can do this. It downloads one ZIP file:
 
 | File | What's in it |
 |---|---|

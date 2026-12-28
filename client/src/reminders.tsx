@@ -89,8 +89,8 @@ export async function keepReminder({ id }: Person) {
   }
 }
 
-/** The reminder, and this device's own address if it gets it. */
-export function useReminder() {
+/** The reminder, and this device's own address if it gets it. It belongs to a person, so not without one. */
+export function useReminder(me: Person | null) {
   const [reminder, setReminder] = useState<Reminder | 'failed'>()
   const [endpoint, setEndpoint] = useState<string>()
 
@@ -103,7 +103,9 @@ export function useReminder() {
     setReminder(undefined)
     return api.reminder().then(show, () => setReminder('failed'))
   }, [show])
+  const signedIn = me !== null
   useEffect(() => {
+    if (!signedIn) return
     let stopped = false
     void api.reminder().then(
       (now) => (stopped ? undefined : show(now)),
@@ -114,7 +116,7 @@ export function useReminder() {
     return () => {
       stopped = true
     }
-  }, [show])
+  }, [show, signedIn])
 
   return { reminder, endpoint, show, load }
 }

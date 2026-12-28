@@ -20,7 +20,7 @@ With none of them set there's no sign-in, and the server only listens to its own
 ## Inviting someone
 
 1. Allow their address in the Cloudflare Access policy.
-2. In Potluck, choose **Signed in as …**, then **Invite someone**, and enter the same address.
+2. In Potluck, choose **Settings**, then **People**, then **Invite someone**, and enter the same address.
 3. Send them Potluck's address. It doesn't send emails.
 
 Removing someone in Potluck shuts them out straight away. The care they logged stays, with their name. Their plants count as shared, and are theirs again if they're invited back.

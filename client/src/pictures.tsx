@@ -67,7 +67,6 @@ const icons = {
   search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM16 16l4 4',
   camera: 'M4 8h4l1.5-3h5L16 8h4v11H4ZM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z',
   image: 'M4 5h16v14H4ZM4 16l4.5-4.5L13 16l3-3 4 4M15 9h.01',
-  settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5',
 }
 
 /** The marks of a moss pole's jobs, wherever they appear. */

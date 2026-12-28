@@ -1,23 +1,19 @@
 import type { Person } from '@potluck/shared'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { flushSync } from 'react-dom'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { api, signIn } from './api'
 import { HouseholdContext } from './owners'
-import { People } from './People'
 import { Sprout } from './pictures'
 import { keepReminder } from './reminders'
 import { Button, SignOut } from './ui'
 
 const retryDelayMs = 2000
 
-/** Who is signed in, above the app. Shows nothing on a Potluck with no sign-in. */
+/** Finds out who is signed in, for the app inside it, and says so when a sign-in ends or is refused. */
 export function Account({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Person | null>(null)
   const [people, setPeople] = useState<Person[]>([])
   const [ended, setEnded] = useState(false)
   const [refused, setRefused] = useState<string>()
-  const [open, setOpen] = useState(false)
-  const opener = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     let stopped = false
@@ -59,17 +55,15 @@ export function Account({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const household = useMemo(() => ({ me, people }), [me, people])
   const loadPeople = useCallback(async () => {
     const now = await api.people()
     setPeople(now)
     return now
   }, [])
-
-  function close() {
-    flushSync(() => setOpen(false))
-    opener.current?.focus({ preventScroll: true })
-  }
+  const household = useMemo(
+    () => ({ me, people, loadPeople, onRenamed: setMe }),
+    [me, people, loadPeople],
+  )
 
   if (refused) {
     return (
@@ -89,37 +83,21 @@ export function Account({ children }: { children: ReactNode }) {
 
   return (
     <>
-      <header>
-        {ended && (
-          <div
-            role="alert"
-            className="mx-auto flex max-w-2xl flex-wrap items-center gap-x-4 gap-y-2 px-4 pt-4"
-          >
-            <p className="flex-1 basis-56">
-              <strong>Your sign-in has ended.</strong> Sign in again to keep going.
-            </p>
-            {/* Cloudflare Access asks for the sign-in when the page loads. */}
-            <Button look="primary" onClick={() => location.reload()}>
-              Sign in again
-            </Button>
-          </div>
-        )}
-        {me && (
-          <div className="mx-auto -mb-5 flex max-w-2xl justify-end px-4 pt-2">
-            <Button
-              ref={opener}
-              look="quiet"
-              className="min-w-0 text-right wrap-anywhere"
-              aria-haspopup="dialog"
-              onClick={() => setOpen(true)}
-            >
-              Signed in as {me.name}
-            </Button>
-          </div>
-        )}
-      </header>
+      {ended && (
+        <div
+          role="alert"
+          className="mx-auto flex max-w-2xl flex-wrap items-center gap-x-4 gap-y-2 px-4 pt-4"
+        >
+          <p className="flex-1 basis-56">
+            <strong>Your sign-in has ended.</strong> Sign in again to keep going.
+          </p>
+          {/* Cloudflare Access asks for the sign-in when the page loads. */}
+          <Button look="primary" onClick={() => location.reload()}>
+            Sign in again
+          </Button>
+        </div>
+      )}
       <HouseholdContext value={household}>{children}</HouseholdContext>
-      {me && open && <People me={me} load={loadPeople} onRenamed={setMe} onClose={close} />}
     </>
   )
 }

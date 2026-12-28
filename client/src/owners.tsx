@@ -7,12 +7,21 @@ interface Household {
   /** Null without sign-in, or until it's known. */
   me: Person | null
   people: Person[]
+  /** Asks who's here again. */
+  loadPeople: () => Promise<Person[]>
+  onRenamed: (me: Person) => void
 }
 
 /** Who's here. Set by Account, above the app. */
-export const HouseholdContext = createContext<Household>({ me: null, people: [] })
+export const HouseholdContext = createContext<Household>({
+  me: null,
+  people: [],
+  loadPeople: () => Promise.resolve([]),
+  onRenamed: () => {},
+})
 
-export const useMe = () => useContext(HouseholdContext).me
+export const useHousehold = () => useContext(HouseholdContext)
+export const useMe = () => useHousehold().me
 
 /** Me and the others, or null when there's nobody to share plants with. */
 export function useSharing(): { me: Person; people: Person[] } | null {

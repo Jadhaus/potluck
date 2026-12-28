@@ -663,6 +663,64 @@ describe('due dates', () => {
     await set(ivy, { CHANGE_WATER: 'OFF' }, 400)
   })
 
+  it("fits the guide's watering days to the pot, soil and light, and leaves the rest alone", async () => {
+    const room = (name: string) =>
+      post<{ id: string }>('/locations', { name, environment: 'INDOOR' })
+    const [den, hall] = [await room('Den'), await room('Hall')]
+    const low = { window: 'NONE', distance: null, growLightHours: null }
+    const pot = await addPot({ material: 'TERRACOTTA', diameterMm: 102, locationId: den.id })
+    const ivy = await post<PlantDetail>('/plants', {
+      species: 'Epipremnum aureum',
+      guide: 'golden-pothos',
+      to: inPot(pot),
+      on: day(30),
+    })
+    await api.put('/api/season').send({ kind: 'GROWING' }).expect(200)
+    await log(pot, ['WATER', 'FERTILIZE'], day(1))
+    const edit = (body: object, status = 200) =>
+      api.patch(`/api/containers/${pot.id}`).send(body).expect(status)
+    const detail = () => get<PlantDetail>(`/plants/${ivy.id}`)
+
+    // 10 days becomes 6: a small pot, and terracotta. Fertilizer has nothing to do with drying.
+    expect(await detail()).toMatchObject({
+      schedule: { WATER: every(6, { winterDays: 9 }), FERTILIZE: { days: 60 } },
+      follows: { WATER: 'GUIDE' },
+      fit: {
+        usual: every(10, { winterDays: 14 }),
+        by: [{ rule: 'SIZE_SMALL' }, { rule: 'TERRACOTTA' }],
+        limited: false,
+      },
+      next: { water: { on: day(-5), usual: day(-9) }, fertilizer: { on: day(-59), usual: null } },
+    })
+    // Low light takes it nearly all the way back.
+    await edit({ light: low })
+    expect(await next(pot)).toMatchObject({ water: { on: day(-9), usual: day(-9) } })
+    // Other edits keep the light. Going to another room leaves it behind, unless it's said again.
+    await edit({ name: 'Green', locationId: den.id })
+    expect(await get(`/containers/${pot.id}`)).toMatchObject({ light: low })
+    await edit({ locationId: hall.id })
+    expect(await get(`/containers/${pot.id}`)).toMatchObject({ light: null })
+    await edit({ locationId: den.id, light: low })
+    expect(await get(`/containers/${pot.id}`)).toMatchObject({ light: low })
+    await edit({ light: { ...low, window: 'EAST' } }, 400)
+    await edit({ light: { ...low, distance: 'NEAR' } }, 400)
+    await edit({ light: { ...low, growLightHours: 25 } }, 400)
+
+    // Moving to another pot uses that one's.
+    const big = await addPot({ diameterMm: 305, soilMix: 'MOISTURE' })
+    await post(`/plants/${ivy.id}/moves`, { to: inPot(big), on: day(0) })
+    expect((await detail()).fit).toMatchObject({
+      by: [{ rule: 'SIZE_HUGE' }, { rule: 'MIX_MOISTURE' }],
+    })
+    // Someone's own number is used exactly as it is.
+    await set(ivy, { WATER: every(10) })
+    expect(await detail()).toMatchObject({
+      schedule: { WATER: every(10) },
+      fit: null,
+      next: { water: { on: day(-9), usual: null } },
+    })
+  })
+
   it('treats a guide entry it does not know as none', async () => {
     const ivy = await addPlant('Ivy', inPot(await addPot()))
     await database.plant.update({ where: { id: ivy.id }, data: { guide: 'from-the-future' } })
@@ -721,6 +779,17 @@ describe('the database itself refuses', () => {
     await expect(add('c', { kind: 'CONTAINER' })).rejects.toThrow()
     await expect(add('d', { containerId: pot.id })).rejects.toThrow()
     await expect(add('e', {})).resolves.toBeTruthy()
+  })
+
+  it('contradictory light', async () => {
+    const add = (id: string, data: object) =>
+      database.container.create({ data: { id, type: 'POT', ...data } })
+    await expect(add('a', { window: 'EAST' })).rejects.toThrow()
+    await expect(add('b', { windowDistance: 'NEAR' })).rejects.toThrow()
+    await expect(add('c', { window: 'NONE', windowDistance: 'NEAR' })).rejects.toThrow()
+    await expect(add('d', { growLightHours: 0 })).rejects.toThrow()
+    await expect(add('e', { window: 'EAST', windowDistance: 'NEAR' })).resolves.toBeTruthy()
+    await expect(add('f', { growLightHours: 12 })).resolves.toBeTruthy()
   })
 
   it('contradictory care', async () => {

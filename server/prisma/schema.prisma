@@ -38,10 +38,16 @@ model Container {
   diameterMm  Int?
   heightMm    Int?
   hasDrainage Boolean?
+  /// Changes watering dates. `soil` is only a note.
+  soilMix     SoilMix?
   soil        String?
   hasMossPole Boolean            @default(false)
   location    Location?          @relation(fields: [locationId], references: [id], onDelete: Restrict)
   locationId  String?
+  /// The light where it stands now, so it's cleared when it goes to another location.
+  window      Window?
+  windowDistance WindowDistance?
+  growLightHours Int?
   createdAt   DateTime           @default(now())
   updatedAt   DateTime           @updatedAt
   placements  Placement[]
@@ -71,6 +77,32 @@ enum ContainerMaterial {
   CONCRETE
   GLASS
   OTHER
+}
+
+enum SoilMix {
+  STANDARD
+  MOISTURE
+  CHUNKY
+  GRITTY
+  BARK
+  MOSS
+}
+
+/// The way the nearest window faces.
+enum Window {
+  NORTH
+  EAST
+  SOUTH
+  WEST
+  NONE
+}
+
+/// Up to 3 feet, 3 to 5, 5 to 10, or more.
+enum WindowDistance {
+  BESIDE
+  NEAR
+  AWAY
+  FAR
 }
 
 /// Something you prune. At least one of nickname and species is set.
@@ -132,7 +164,7 @@ enum PlacementKind {
 
 /// How often one plant needs something, as chosen by a person. It moves with the
 /// plant, and is used as it is: never adjusted for the pot, soil or light. A job
-/// with no row follows the plant's care guide, if it has one.
+/// with no row follows the plant's care guide, if it has one. The guide's are adjusted.
 model Schedule {
   plant          Plant        @relation(fields: [plantId], references: [id], onDelete: Cascade)
   plantId        String

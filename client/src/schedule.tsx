@@ -10,6 +10,7 @@ import {
 } from '@potluck/shared'
 import { useState, type ReactNode } from 'react'
 import { api } from './api'
+import { fitReason } from './fit'
 import { read, type FormProps } from './forms'
 import { dryEnough, origin, strength } from './guide'
 import { Icon } from './pictures'
@@ -131,7 +132,7 @@ export function taskWords(due: Extract<Due, { on: string }>, job: ScheduleKind, 
 
 /** Why it's that day, whose number it is, and whether someone put it off. */
 export const whyThen = (due: Extract<Due, { on: string }>, job: ScheduleKind, together: Plant[]) =>
-  `${reason(due, origin(due, job, plantOf(due, together)))}${putOff(due)}${whose(due, job, together)}`
+  `${reason(due, origin(due, job, plantOf(due, together)))}${fitReason(due, plantOf(due, together))}${putOff(due)}${whose(due, job, together)}`
 
 const missing = {
   OUTDOORS: '',

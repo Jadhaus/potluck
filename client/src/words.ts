@@ -9,6 +9,7 @@ import type {
   Plant,
   PlantSummary,
   ScheduleKind,
+  SoilMix,
 } from '@potluck/shared'
 import type { Everything } from './api'
 
@@ -33,6 +34,23 @@ export const materialWords = {
   GLASS: 'Glass',
   OTHER: 'Other',
 } satisfies Record<NonNullable<ContainerSummary['material']>, string>
+
+export const mixWords = {
+  STANDARD: 'Regular potting mix',
+  MOISTURE: 'Moisture-holding mix',
+  CHUNKY: 'Chunky mix, with bark or perlite',
+  GRITTY: 'Cactus or succulent mix',
+  BARK: 'Orchid bark',
+  MOSS: 'Moss',
+} satisfies Record<SoilMix, string>
+
+export const windowWords = {
+  SOUTH: 'South',
+  WEST: 'West',
+  EAST: 'East',
+  NORTH: 'North',
+  NONE: 'No window nearby',
+} satisfies Record<NonNullable<NonNullable<Container['light']>['window']>, string>
 
 export const unitWords = { in: 'inches', cm: 'cm' }
 export type Unit = keyof typeof unitWords
@@ -72,7 +90,7 @@ export function skipWinter() {
 }
 export const toMm = (size: number, unit: Unit) => Math.round(size * mmPer[unit])
 export const fromMm = (mm: number, unit: Unit) => Math.round((mm / mmPer[unit]) * 10) / 10
-const sizeWords = (mm: number) =>
+export const sizeWords = (mm: number) =>
   savedUnit() === 'cm' ? `${fromMm(mm, 'cm')} cm` : `${fromMm(mm, 'in')}-inch`
 
 export const lowerFirst = (words: string) => words.charAt(0).toLowerCase() + words.slice(1)
@@ -230,7 +248,13 @@ export function potFacts(container: Container, plants: Plant[]): string[] {
 export const potDetails = (container: Container, plants: Plant[]): string =>
   [
     ...potFacts(container, plants),
-    container.soil,
+    // Their own words only when nothing says what kind it is, because they'd repeat it.
+    container.soilMix ? mixWords[container.soilMix].split(',')[0] : container.soil,
+    container.light?.window &&
+      (container.light.window === 'NONE'
+        ? windowWords.NONE
+        : `${windowWords[container.light.window]} window`),
+    container.light?.growLightHours && 'Grow light',
     container.hasMossPole && 'Moss pole',
     container.hasDrainage === false && 'No drainage',
   ]

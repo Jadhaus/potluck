@@ -1,6 +1,7 @@
 import type { Container, Destination, Location, Placement, Plant } from '@potluck/shared'
 import { useState, type ComponentProps } from 'react'
 import { api, ApiError, type Everything } from './api'
+import { GrowLightFields, readLight, WindowFields } from './fit'
 import { GuidePicker, NameFields, readGuide } from './guide'
 import { Button, Checkbox, Form, MoreDetails, SelectField, TextField } from './ui'
 import {
@@ -9,6 +10,7 @@ import {
   locationWords,
   nameAll,
   materialWords,
+  mixWords,
   pastPlace,
   plantName,
   plantsIn,
@@ -94,7 +96,10 @@ function useLocationPicker(saved: Location[], start?: Location | null) {
     return location.id
   }
 
-  return { fields, resolve }
+  const outdoors = [...saved, ...added].some(
+    ({ id, environment }) => id === value && environment === 'OUTDOOR',
+  )
+  return { fields, resolve, value, outdoors }
 }
 
 function options(words: Record<string, string>) {
@@ -160,6 +165,8 @@ export function PotForm(props: FormProps & { pot?: Container; startIn?: Location
   const { everything, pot, startIn, onDone, onCancel } = props
   const location = useLocationPicker(everything.locations, pot ? pot.location : startIn)
   const width = useWidth(pot?.diameterMm ?? null)
+  const light = pot && location.value === (pot.location?.id ?? '') ? pot.light : null
+  const leftBehind = !light && Boolean(pot?.light)
   const drainage = { true: 'yes', false: 'no', null: '' }[String(pot?.hasDrainage ?? null)]
 
   async function save(data: FormData) {
@@ -170,9 +177,11 @@ export function PotForm(props: FormProps & { pot?: Container; startIn?: Location
       material: read(data, 'material') as Container['material'],
       diameterMm: width.mm(),
       hasDrainage: holes === null ? null : holes === 'yes',
+      soilMix: read(data, 'soilMix') as Container['soilMix'],
       soil: read(data, 'soil'),
       hasMossPole: data.has('mossPole'),
       locationId: await location.resolve(data),
+      light: readLight(data),
     }
     const saved = await (pot ? api.editContainer(pot.id, input) : api.addContainer(input))
     saveUnit(width.unit)
@@ -193,6 +202,15 @@ export function PotForm(props: FormProps & { pot?: Container; startIn?: Location
         {options(typeWords)}
       </SelectField>
       {location.fields}
+      {/* A window says nothing about a spot outdoors, and has no dates to change there. */}
+      {!location.outdoors && (
+        <WindowFields
+          key={location.value}
+          light={light}
+          season={everything.season}
+          leftBehind={leftBehind}
+        />
+      )}
       {width.fields}
       <SelectField label="Material" name="material" defaultValue={pot?.material ?? ''}>
         <option value="">Not sure</option>
@@ -205,7 +223,12 @@ export function PotForm(props: FormProps & { pot?: Container; startIn?: Location
           <option value="yes">Yes</option>
           <option value="no">No</option>
         </SelectField>
-        <TextField label="Soil" name="soil" maxLength={500} defaultValue={pot?.soil ?? ''} />
+        <SelectField label="Soil" name="soilMix" defaultValue={pot?.soilMix ?? ''}>
+          <option value="">Not sure, or something else</option>
+          {options(mixWords)}
+        </SelectField>
+        <TextField label="Soil notes" name="soil" maxLength={500} defaultValue={pot?.soil ?? ''} />
+        {!location.outdoors && <GrowLightFields key={location.value} light={light} />}
         <Checkbox label="Has a moss pole" name="mossPole" defaultChecked={pot?.hasMossPole} />
       </MoreDetails>
     </Form>

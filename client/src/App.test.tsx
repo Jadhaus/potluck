@@ -12,6 +12,8 @@ const pot = (id: string, name: string, plants: Container['plants'] = []): Contai
   heightMm: null,
   hasDrainage: null,
   soil: null,
+  soilMix: null,
+  light: null,
   hasMossPole: false,
   plants,
   lastWatering: null,
@@ -33,6 +35,7 @@ const plant = (id: string, nickname: string, inside: Container | null): Plant =>
   guide: null,
   schedule: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
   follows: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
+  fit: null,
   next: null,
 })
 
@@ -496,6 +499,8 @@ describe('fixing mistakes', () => {
           diameterMm: 131,
           hasDrainage: false,
           soil: 'Mix',
+          soilMix: null,
+          light: null,
           hasMossPole: false,
           locationId: null,
         },
@@ -1071,6 +1076,7 @@ describe('due dates', () => {
     plantId: '1',
     postponed: null,
     uncounted: [],
+    usual: null,
     numbers: every(7),
     season: 'ALL_YEAR',
     paused: false,
@@ -1264,6 +1270,7 @@ describe('the care guide', () => {
             plantId: '1',
             postponed: null,
             uncounted: [],
+            usual: null,
             numbers: { days: 10, winterDays: 14, pausesInWinter: false },
             season: 'WINTER',
             paused: false,
@@ -1315,6 +1322,98 @@ describe('the care guide', () => {
     })
   })
 
+  it("says why it isn't the guide's day, and how sure that is", async () => {
+    const small = { ...pot('a', 'Small pot'), diameterMm: 102, material: 'TERRACOTTA' as const }
+    const day = (ago: number) =>
+      new Date(Date.parse(today()) - ago * 86_400_000).toISOString().slice(0, 10)
+    const water: Due = {
+      on: day(-5),
+      last: day(4),
+      plantId: '1',
+      postponed: null,
+      uncounted: [],
+      usual: day(-10),
+      numbers: { days: 6, winterDays: 9, pausesInWinter: false },
+      season: 'WINTER',
+      paused: false,
+      winterNow: true,
+    }
+    const next = { water, fertilizer: { on: null, why: 'NOT_WANTED' as const } }
+    const ivy = plant('1', 'Ivy', small)
+    data['/api/containers'] = [{ ...small, plants: [ivy], next }]
+    data['/api/plants'] = [
+      {
+        ...ivy,
+        placement: { ...ivy.placement!, container: { ...summary, ...small } },
+        guide: 'golden-pothos',
+        schedule: { WATER: water.numbers, FERTILIZE: null, CHANGE_WATER: null },
+        follows: { WATER: 'GUIDE', FERTILIZE: 'OFF', CHANGE_WATER: null },
+        fit: {
+          usual: { days: 10, winterDays: 14, pausesInWinter: false },
+          by: [
+            { rule: 'SIZE_SMALL', times: 0.8 },
+            { rule: 'TERRACOTTA', times: 0.8 },
+          ],
+          limited: false,
+        },
+        next,
+      },
+    ]
+    data['/api/plants/1'] = { ...(data['/api/plants'] as Plant[])[0], history: [], care: [] }
+    data['/api/containers/a'] = { ...small, plants: [ivy], next, history: [], care: [] }
+    render(<App />)
+    await openDetails('Ivy', 'Small pot')
+    expect(
+      screen.getByText(
+        `9 days after ${dayWords(day(4))}: Potluck's estimate for golden pothos in winter. Usually 14 days. Sooner for its 4-inch pot and terracotta.`,
+      ),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Care guide/ }))
+    expect(screen.getByText('Watering becomes about every 6 days, 9 in winter.')).toBeInTheDocument()
+    expect(screen.getByText('Terracotta').closest('li')).toHaveTextContent('Terracotta 20% sooner')
+    expect(screen.getByText('For a closer date, edit the pot and add its soil and light.')).toBeInTheDocument()
+  })
+
+  it("records a pot's light, and forgets it when the pot changes rooms", async () => {
+    const room = (id: string, name: string) => ({ id, name, environment: 'INDOOR' as const })
+    const den = room('d', 'Den')
+    data['/api/locations'] = [den, room('h', 'Hall'), { ...room('g', 'Garden'), environment: 'OUTDOOR' }]
+    const lit = {
+      ...pot('a', 'Blue'),
+      location: den,
+      light: { window: 'EAST', distance: 'NEAR', growLightHours: null },
+    }
+    data['/api/containers'] = [lit]
+    data['/api/containers/a'] = { ...lit, history: [], care: [] }
+    data['saved'] = data['/api/containers/a']
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Blue, empty' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    const faces = () => screen.getByLabelText(/Nearest window faces/)
+    expect(faces()).toHaveValue('EAST')
+    expect(screen.getByLabelText('Distance from the window')).toHaveValue('NEAR')
+
+    const location = screen.getByLabelText(/^Location/)
+    fireEvent.change(location, { target: { value: 'g' } })
+    expect(screen.queryByLabelText(/Nearest window faces/)).not.toBeInTheDocument()
+    fireEvent.change(location, { target: { value: 'h' } })
+    expect(faces()).toHaveValue('')
+    expect(screen.getByText(/The light was for its old spot/)).toBeInTheDocument()
+    fireEvent.change(faces(), { target: { value: 'SOUTH' } })
+    expect(screen.getByText(/North and south count only once/)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Distance from the window'), { target: { value: 'BESIDE' } })
+    fireEvent.click(screen.getByLabelText('Has a grow light'))
+    fireEvent.change(screen.getByLabelText(/Hours a day/), { target: { value: '8' } })
+    fireEvent.change(screen.getByLabelText(/^Soil \(/), { target: { value: 'CHUNKY' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(posts).toHaveLength(1))
+    expect(posts[0]?.body).toMatchObject({
+      locationId: 'h',
+      soilMix: 'CHUNKY',
+      light: { window: 'SOUTH', distance: 'BESIDE', growLightHours: 8 },
+    })
+  })
+
   it('only says it needs it first when another plant has a date to compare', async () => {
     const next = {
       water: {
@@ -1323,6 +1422,7 @@ describe('the care guide', () => {
         plantId: '1',
         postponed: null,
         uncounted: [],
+        usual: null,
         numbers: { days: 10, winterDays: 14, pausesInWinter: false },
         season: 'WINTER' as const,
         paused: false,

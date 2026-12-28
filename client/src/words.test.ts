@@ -52,6 +52,8 @@ describe('telling pots and plants apart', () => {
     heightMm: null,
     hasDrainage: null,
     soil: null,
+    soilMix: null,
+    light: null,
     hasMossPole: false,
     plants: [],
     lastWatering: null,
@@ -76,6 +78,7 @@ describe('telling pots and plants apart', () => {
     guide: null,
     schedule: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
     follows: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
+    fit: null,
     next: null,
   })
   const all = (containers: Container[], plants: Plant[] = []) => ({

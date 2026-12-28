@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { fitRuleKeys, soilMixes, windowDistances, windows } from './fit.js'
 import { guideKeys } from './guide.js'
 
 export const environments = ['INDOOR', 'OUTDOOR'] as const
@@ -36,6 +37,19 @@ export const locationInput = z.strictObject({
   environment: z.enum(environments),
 })
 
+/** The light where a pot stands. */
+const light = z.object({
+  window: z.enum(windows).nullable(),
+  /** From that window. Set only when it faces a known way. */
+  distance: z.enum(windowDistances).nullable(),
+  /** Hours a day. */
+  growLightHours: z.number().int().min(1).max(24).nullable(),
+})
+const lightInput = light.strict().refine(
+  ({ window, distance }) => (window !== null && window !== 'NONE') === (distance !== null),
+  { message: 'Say how far it is from the window.', path: ['distance'] },
+)
+
 const containerFields = {
   name: text(100).nullable(),
   type: z.enum(containerTypes),
@@ -43,9 +57,13 @@ const containerFields = {
   diameterMm: sizeMm.nullable(),
   heightMm: sizeMm.nullable(),
   hasDrainage: z.boolean().nullable(),
+  /** What kind of mix it is, which changes dates. `soil` is only a note. */
+  soilMix: z.enum(soilMixes).nullable(),
   soil: text(500).nullable(),
   hasMossPole: z.boolean(),
   locationId: id.nullable(),
+  /** It belongs to the spot, so a new location without it clears it. */
+  light: lightInput.nullable(),
 }
 export const containerPatch = z.strictObject(containerFields).partial()
 export const containerInput = containerPatch.required({ type: true })
@@ -216,6 +234,8 @@ const dueSchema = z.union([
     /** Others in the pot with no date for this, so any of them could need it sooner. */
     uncounted: z.array(id),
     numbers,
+    /** The day it would be without the pot, soil and light. Null when they change nothing. */
+    usual: day.nullable(),
     /** Which number it used. BETWEEN is part of each. */
     season: z.enum(['ALL_YEAR', 'GROWING', 'WINTER', 'BETWEEN']),
     /** It's winter now, and this waits until it's over. */
@@ -256,6 +276,18 @@ export const plantSchema = plantSummary.extend({
   guide: guideKey.nullable(),
   schedule: scheduleSchema,
   follows: followsSchema,
+  /**
+   * How its pot, soil and light changed the guide's watering days, which are in `usual`. The
+   * result is in `schedule`. Null when nothing did, or the number is someone's own.
+   */
+  fit: z
+    .object({
+      usual: numbers,
+      by: z.array(z.object({ rule: z.enum(fitRuleKeys), times: z.number() })).min(1),
+      /** Together they went past the limits, so the limit was used. */
+      limited: z.boolean(),
+    })
+    .nullable(),
   /** Its pot's, or its own if it has none. */
   next: nextCareSchema.nullable(),
 })
@@ -268,7 +300,9 @@ export const plantDetailSchema = plantSchema.extend({
 export const containerSchema = containerSummary.extend({
   heightMm: z.number().nullable(),
   hasDrainage: z.boolean().nullable(),
+  soilMix: z.enum(soilMixes).nullable(),
   soil: z.string().nullable(),
+  light: light.nullable(),
   hasMossPole: z.boolean(),
   /** The plants in it now. */
   plants: z.array(plantSummary),

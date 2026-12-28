@@ -320,6 +320,9 @@ Never fold away a warning, or a question that has to be answered before there's 
   "late" or "overdue", and one job per pot however long it's been. What to check first, and a
   warning when plants need different care, are in its details.
 - **Details** has a tile for each job, then the reason and the numbers behind it one tap down.
+- When the pot, soil or light moved a date, the reason adds one line: "Usually 14 days. Sooner for
+  its 4-inch pot and terracotta, later for low light." How much each one did is in the care guide's
+  sheet, under **For its pot and spot**.
 - With no date, say what's missing and how to fix it. Don't guess a number.
 - A shared pot follows the plant that needs it first. Say which one, and warn when another
   needs it half as often or less.

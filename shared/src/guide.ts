@@ -3,6 +3,7 @@
  *
  * Plants keep a guide's key, so never rename or remove a published one.
  */
+import type { SoilMix } from './fit.js'
 
 /** Where a value came from. An estimate is Potluck's own, and always says so. */
 export type Basis = 'SOURCE' | 'WORKED_OUT' | 'ESTIMATE'
@@ -32,6 +33,8 @@ export interface GuideEntry {
   genera?: string[]
   /** What it doesn't cover. */
   limits?: string
+  /** The soil its watering days are for. Regular potting mix when missing. */
+  mix?: SoilMix
   dryness: GuideDryness
   /** Missing when no source says anything different for winter. */
   winterDryness?: GuideDryness
@@ -213,6 +216,7 @@ const entries = {
   },
   'snake-plant': {
     name: 'snake plant',
+    mix: 'GRITTY',
     names: [
       'snake plant',
       'dracaena trifasciata',
@@ -273,6 +277,7 @@ const entries = {
   },
   'moth-orchid': {
     name: 'moth orchid',
+    mix: 'BARK',
     names: ['moth orchid', 'phalaenopsis', 'phalaenopsis orchid'],
     genera: ['phalaenopsis'],
     limits: 'For one potted in bark. Moss stays wet for longer.',
@@ -397,6 +402,7 @@ const entries = {
   },
   succulent: {
     name: 'most succulents',
+    mix: 'GRITTY',
     // Too broad to match by itself, so it's only ever picked.
     names: [],
     limits: 'Not for Christmas, Thanksgiving or Easter cactus.',
@@ -415,6 +421,7 @@ const entries = {
   },
   'string-of-pearls': {
     name: 'string of pearls',
+    mix: 'GRITTY',
     names: ['string of pearls', 'curio rowleyanus', 'senecio rowleyanus'],
     dryness: { when: 'the soil is completely dry', ...stated(pearlsWisconsin) },
     water: { days: 21, ...everyTwoOrThreeWeeks },
@@ -450,6 +457,7 @@ const entries = {
   },
   'string-of-hearts': {
     name: 'string of hearts',
+    mix: 'GRITTY',
     names: [
       'string of hearts',
       'hearts on a string',
@@ -472,6 +480,7 @@ const entries = {
   },
   'ponytail-palm': {
     name: 'ponytail palm',
+    mix: 'GRITTY',
     names: ['ponytail palm', 'pony tail palm', 'beaucarnea recurvata'],
     dryness: { when: 'the soil is dry', ...stated(ponytailWisconsin) },
     water: { days: 21, ...everyTwoOrThreeWeeks },
@@ -485,6 +494,7 @@ const entries = {
   },
   'burros-tail': {
     name: "burro's tail",
+    mix: 'GRITTY',
     names: [
       "burro's tail",
       'burros tail',
@@ -640,6 +650,7 @@ const entries = {
   },
   'african-milk-tree': {
     name: 'African milk tree',
+    mix: 'GRITTY',
     names: ['african milk tree', 'euphorbia trigona'],
     dryness: { when: 'the soil is nearly dry', ...stated(nybg('Africanmilktree')) },
     winterDryness: {
@@ -709,6 +720,7 @@ const entries = {
   },
   'woolly-senecio': {
     name: 'woolly senecio',
+    mix: 'GRITTY',
     names: [
       'woolly senecio',
       'cocoon plant',
@@ -787,6 +799,7 @@ const entries = {
   },
   dendrobium: {
     name: 'evergreen dendrobium',
+    mix: 'BARK',
     // Not "dendrobium", because the kinds that drop their leaves need a dry winter.
     names: [
       'evergreen dendrobium',
@@ -827,6 +840,7 @@ const entries = {
   },
   'desert-cactus': {
     name: 'desert cactus',
+    mix: 'GRITTY',
     // Which cacti count is for the person to say, so it's nearly always picked.
     names: ['desert cactus'],
     limits: 'General advice for cacti. Not for Christmas, Thanksgiving or Easter cactus.',

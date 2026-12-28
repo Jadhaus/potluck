@@ -1,4 +1,4 @@
-import { findGuide, guide, guideKeys, type GuideFact } from '@potluck/shared'
+import { findGuide, fitRules, guide, guideKeys, type GuideFact } from '@potluck/shared'
 import { describe, expect, it } from 'vitest'
 
 describe('the care guide', () => {
@@ -58,7 +58,7 @@ describe('the care guide', () => {
   })
 
   it('uses only sources whose terms were checked', () => {
-    const links = JSON.stringify(guide).matchAll(/https:\/\/([^/"]+)/g)
+    const links = JSON.stringify([guide, fitRules]).matchAll(/https:\/\/([^/"]+)/g)
     expect([...new Set([...links].map(([, host]) => host))].sort()).toEqual([
       'ag.purdue.edu',
       'extension.illinois.edu',

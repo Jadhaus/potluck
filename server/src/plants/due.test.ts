@@ -90,7 +90,7 @@ describe('something that pauses in winter', () => {
 describe('a shared pot', () => {
   const on = (day: string, plantId: string) => ({
     plantId,
-    due: { ...next(day, every(1), null), on: day, plantId, uncounted: [], postponed: null } as Due,
+    due: { ...next(day, every(1), null), on: day, plantId, usual: null, uncounted: [], postponed: null } as Due,
   })
   it('goes by the first date, or the most useful reason for having none', () => {
     const noNumber = { plantId: 'c', due: { on: null, why: 'NO_NUMBER' } as Due }

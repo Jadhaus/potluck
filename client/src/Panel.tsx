@@ -314,7 +314,11 @@ export function OpenPanel(props: {
       const { plant, back } = panel
       const { guide } = plant
       return guide ? (
-        <GuideSheet plant={{ ...plant, guide }} onBack={() => go(back)} />
+        <GuideSheet
+          plant={{ ...plant, guide }}
+          pot={everything.containers.find(({ id }) => id === plant.placement?.container?.id)}
+          onBack={() => go(back)}
+        />
       ) : (
         <UseGuide {...adding} plant={plant} onGuided={onGuided} onCancel={() => go(back)} />
       )

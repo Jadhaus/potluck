@@ -37,7 +37,7 @@ export function nextDue(
   numbers: ScheduleNumbers,
   season: Season | null,
   today: string,
-): Omit<Extract<Due, { on: string }>, 'plantId' | 'uncounted' | 'postponed'> | Extract<Due, { on: null }> {
+): Omit<Extract<Due, { on: string }>, 'plantId' | 'usual' | 'uncounted' | 'postponed'> | Extract<Due, { on: null }> {
   const { days, winterDays, pausesInWinter } = numbers
   const winterNow = season !== null && winterShare(today, season) >= mostlyWinter
   if (!pausesInWinter && (winterDays ?? days) === days) {

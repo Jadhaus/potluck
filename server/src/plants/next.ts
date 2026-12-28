@@ -95,7 +95,7 @@ export async function nextCare(database: Database): Promise<Map<string, NextCare
     last: string | undefined,
     at: string,
   ): Due {
-    const { schedule, follows } = toSchedule(plant)
+    const { schedule, follows, fit } = toSchedule(plant, plant.placements[0]?.container, season)
     const numbers = schedule[kind]
     if (follows[kind] === 'OFF') return noDate('NOT_WANTED')
     if (!numbers) return noDate('NO_NUMBER')
@@ -105,7 +105,9 @@ export async function nextCare(database: Database): Promise<Map<string, NextCare
     const postponed = found && found.on > last ? found : null
     const from = postponed && postponed.until === null ? postponed.on : last
     const next = nextDue(from, numbers, season, today)
-    return next.on === null ? next : { ...next, plantId: plant.id, uncounted: [], postponed }
+    if (next.on === null) return next
+    const usual = kind === 'WATER' && fit ? nextDue(from, fit.usual, season, today).on : null
+    return { ...next, usual, plantId: plant.id, uncounted: [], postponed }
   }
 
   const next = new Map<string, NextCare>()

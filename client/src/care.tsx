@@ -32,10 +32,11 @@ export function nameOf(of: Subject, everything: Everything): string {
     : (names.plants.get(of.plant.id) ?? plantName(of.plant))
 }
 
-/** A plant with no pot gets everything on itself. In water, there's no soil to care for. */
-function kindsFor(of: Subject): CareKind[] {
-  if ('pot' in of) return [...potCare, ...(of.pot.pole ? poleJobs : []), 'CUSTOM']
-  if (of.plant.placement?.container) return [...plantCare, 'CUSTOM']
+/** A plant's form has its pot's care too. In water, there's no soil to care for. */
+function kindsFor(of: Subject, itsPot: Container | undefined): CareKind[] {
+  const pot = 'pot' in of ? of.pot : itsPot
+  if (pot) return [...potCare, ...(pot.pole ? poleJobs : []), ...('pot' in of ? [] : plantCare), 'CUSTOM']
+  if ('pot' in of) return []
   if (of.plant.placement?.kind === 'GROUND') return [...potCare, ...plantCare, 'CUSTOM']
   return ['WATER', 'FERTILIZE', 'ROTATE', ...plantCare, 'CUSTOM']
 }
@@ -74,30 +75,37 @@ export function LogCare(
     of: Subject
     /** Starts ticked, with the day left to fill in. */
     past?: CareKind
-    onLogPot?: () => void
   },
 ) {
-  const { of, everything, onDone, onCancel, past, onLogPot } = props
+  const { of, everything, onDone, onCancel, past } = props
   const [kinds, setKinds] = useState<CareKind[]>(past ? [past] : [])
   const name = nameOf(of, everything)
   const me = useMe()
   const itsPot =
-    'plant' in of && everything.containers.find(({ id }) => id === of.plant.placement?.container?.id)
+    'plant' in of
+      ? everything.containers.find(({ id }) => id === of.plant.placement?.container?.id)
+      : undefined
+  const shared = itsPot && itsPot.plants.length > 1
   const seen = useRef<string[]>([])
 
   async function save(data: FormData) {
     if (kinds.length === 0) throw new ApiError('Tick at least one thing you did.')
     const customName = read(data, 'customName')
+    const details = {
+      kinds,
+      on: read(data, 'on') ?? '',
+      amountMl: readAmount(data),
+      customName,
+      notes: read(data, 'notes'),
+      seen: seen.current,
+    }
     await api
-      .logCare({
-        to: [target(of)],
-        kinds,
-        on: read(data, 'on') ?? '',
-        amountMl: readAmount(data),
-        customName,
-        notes: read(data, 'notes'),
-        seen: seen.current,
-      })
+      .logCare(
+        // The server puts each on the plant or its pot, and saves all of it or none.
+        'plant' in of && itsPot
+          ? { ...details, withPot: true, to: [{ kind: 'PLANT', plantId: of.plant.id }] }
+          : { ...details, to: [target(of)] },
+      )
       .catch((err: unknown) => {
         if (!(err instanceof ApiError && err.already)) throw err
         // Now they've seen it, so saving again is meant.
@@ -116,7 +124,7 @@ export function LogCare(
       <fieldset>
         <legend className="mb-1 font-semibold">What did you do?</legend>
         <div className="grid grid-cols-2 gap-x-3">
-          {kindsFor(of).map((kind) => (
+          {kindsFor(of, itsPot).map((kind) => (
             <Checkbox
               key={kind}
               label={careWords[kind]}
@@ -131,21 +139,12 @@ export function LogCare(
         </div>
       </fieldset>
       {kinds.includes('CUSTOM') && <CustomField label="What else did you do?" />}
-      {onLogPot && (
-        <div>
-          <p className="text-muted">
-            Water, fertilizer{itsPot && itsPot.pole ? ', soil and the moss pole' : ' and soil'} are
-            logged on its pot.
-          </p>
-          <Button look="quiet" onClick={onLogPot}>
-            Log care for its pot
-          </Button>
-        </div>
-      )}
-      {'pot' in of && (
+      {('pot' in of || itsPot) && (
         <p className="text-muted">
-          This counts for every plant in the pot. Repotted into a different one? Use Move in the
-          plant's details.
+          {'pot' in of
+            ? 'This counts for every plant in the pot. '
+            : shared && 'Care for the pot, such as water and fertilizer, counts for every plant in it. '}
+          Repotted into a different one? Use Move in the plant's details.
         </p>
       )}
       {/* Empty, because saving today by habit would record care that never happened. */}

@@ -1,5 +1,5 @@
 import type { CareEntry, Container, Due, JobKind, Plant, SoilFeel } from '@potluck/shared'
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { api, ApiError, type Everything } from './api'
 import type { Subject } from './care'
 import type { Saved } from './forms'
@@ -13,10 +13,11 @@ export const canCheck = (due: Due, job: JobKind, together: Plant[]): boolean =>
   due.on !== null &&
   together.find(({ id }) => id === due.plantId)?.follows.WATER === 'GUIDE'
 
-const answers: { soil: SoilFeel; label: string }[] = [
-  { soil: 'DAMP', label: 'Still damp' },
-  { soil: 'RIGHT', label: 'Just right' },
-  { soil: 'DRY', label: 'Bone dry' },
+/** `then` is what choosing it says you did, so nobody has to log the watering as well. */
+const answers: { soil: SoilFeel; label: string; then: string }[] = [
+  { soil: 'DAMP', label: 'Still damp', then: 'Ask me later' },
+  { soil: 'RIGHT', label: 'Just right', then: 'I watered it' },
+  { soil: 'DRY', label: 'Bone dry', then: 'I watered it' },
 ]
 
 interface AnswerProps {
@@ -30,7 +31,6 @@ interface AnswerProps {
 export function SoilAnswers({ pot, everything, onDone, onAlready }: AnswerProps) {
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string>()
-  const hintId = useId()
   const name = nameAll(everything).pots.get(pot.id) ?? 'Pot'
 
   async function answer(soil: SoilFeel) {
@@ -57,17 +57,20 @@ export function SoilAnswers({ pot, everything, onDone, onAlready }: AnswerProps)
   }
 
   return (
-    <div role="group" aria-label="How's the soil?" aria-describedby={hintId}>
+    <div role="group" aria-label="How's the soil?">
       <div className="grid grid-cols-3 gap-2">
-        {answers.map(({ soil, label }) => (
-          <Button key={soil} className="px-2!" disabled={busy} onClick={() => void answer(soil)}>
-            {label}
+        {answers.map(({ soil, label, then }) => (
+          <Button
+            key={soil}
+            className="px-1! py-2 leading-[1.25]"
+            disabled={busy}
+            onClick={() => void answer(soil)}
+          >
+            {label}{' '}
+            <span className="block text-[0.9375rem] font-normal text-muted">{then}</span>
           </Button>
         ))}
       </div>
-      <p id={hintId} className="mt-2 text-[0.9375rem] text-muted">
-        Just right and bone dry also log a watering.
-      </p>
       {problem && (
         <p role="alert" className="mt-2 font-semibold text-warning">
           {problem}

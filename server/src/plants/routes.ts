@@ -1,6 +1,7 @@
 import {
   careDay,
   careInput,
+  plantCareInput,
   carePatch,
   containerInput,
   containerPatch,
@@ -160,7 +161,8 @@ export function plantRoutes(database: Database, files: PhotoFiles) {
   })
 
   router.post('/care', async (req, res) => {
-    const saved = await logCare(database, careInput.parse(req.body), { personId: personOf(res)?.id })
+    const input = (req.body?.withPot ? plantCareInput : careInput).parse(req.body)
+    const saved = await logCare(database, input, { personId: personOf(res)?.id })
     res.status(201).json(saved.map(toCareEntry))
   })
 

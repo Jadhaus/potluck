@@ -328,13 +328,14 @@ Never fold away a warning, or a question that has to be answered before there's 
   until the person has seen who did it and when. **Leave it** is the main button, and logging
   another is one more tap. This covers water and fertilizer. Say what happened, never whose fault.
 - **Everything else** is **Other care** in Details: tick what was done, then save. The day
-  starts as today; the amount and notes fold under More details.
+  starts as today; the amount and notes fold under More details. A plant's form has its pot's jobs
+  too, and Potluck puts each where it belongs.
 - **A whole room** starts with everything ticked, so people untick what they skipped.
   Anything already watered that day starts unticked, and the form says why. If someone waters one
   while the form is open, saving unticks it and says so. The button counts what will be saved. It
   saves all of it or none.
-- Offer only what fits. Water, fertilizer and soil belong to the pot, so a potted plant's
-  form links to its pot's.
+- Offer only what fits. Water, fertilizer and soil belong to the pot, so a pot's form
+  leaves out pruning, and a plant's form says when care counts for others in the pot.
 - Say when it was last done, never that it's late.
 
 ### Due dates
@@ -418,8 +419,10 @@ top", and a 34px round tick with a 44px tap area. One card per room.
 ### Soil checks
 
 - **Still damp**, **Just right** and **Bone dry** are three equal buttons, in a watering's sheet and
-  under **Check the soil** in Details. One tap answers. The last two log the watering as well, and a line
-  under them says so.
+  under **Check the soil** in Details. One tap answers. A second line in each says what it logs: **Ask me
+  later** or **I watered it**.
+- In a watering's sheet they take the place of **Watered**, so there's one question and one tap.
+  **Watered, didn't check** is under them.
 - They're only for dates from the care guide. Someone's own number never changes, so it isn't asked.
 - In a watering's sheet, **Not now** folds away under them, because "Still damp" is the usual reason.
 - The message afterwards says when to check again, and whether the waits change.

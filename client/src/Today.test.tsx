@@ -273,12 +273,15 @@ describe('Today', () => {
       checked = { id: 'check', step: 1, askOn: inDays(2) }
       render(<App />)
       fireEvent.click(await screen.findByRole('button', { name: 'Blue' }))
-      expect(screen.getByRole('group', { name: "How's the soil?" })).toHaveAccessibleDescription(/log a watering/)
+      // One question: each answer says what it logs, and there's one for not checking.
+      expect(screen.queryByRole('button', { name: 'Watered' })).not.toBeInTheDocument()
+      expect(button('Bone dry I watered it')).toBeInTheDocument()
+      expect(button("Watered, didn't check")).toBeInTheDocument()
       refuse = 'Try later.'
-      click('Still damp')
+      click(/^Still damp/)
       expect(await screen.findByRole('alert')).toHaveTextContent('Not saved. Try later.')
       refuse = undefined
-      click('Still damp')
+      click(/^Still damp/)
       await said('Blue: check again on')
       expect(screen.getByRole('status')).toHaveTextContent('Longer waits from now on.')
       expect(requests[1]).toEqual({
@@ -286,6 +289,15 @@ describe('Today', () => {
         path: '/api/containers/Blue/soil-checks',
         body: { soil: 'DAMP', on: today() },
       })
+    })
+
+    it('logs a watering without an answer', async () => {
+      guided('Blue', due(0) as never)
+      render(<App />)
+      fireEvent.click(await screen.findByRole('button', { name: 'Blue' }))
+      click("Watered, didn't check")
+      await said('Blue watered.')
+      expect(requests).toMatchObject([{ path: '/api/care', body: { kinds: ['WATER'] } }])
     })
 
     it('shows a check instead of a tick once it was damp, and leaves it out of a room', async () => {
@@ -302,9 +314,9 @@ describe('Today', () => {
 
       checked = { id: 'x', step: 0, askOn: null }
       click('Blue')
-      expect(screen.queryByRole('button', { name: 'Watered' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^Watered/ })).not.toBeInTheDocument()
       expect(screen.getByText(/It was still damp on .*, so check again now/)).toBeInTheDocument()
-      click('Just right')
+      click(/^Just right/)
       await said('Blue watered.')
     })
 

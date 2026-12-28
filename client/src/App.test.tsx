@@ -878,16 +878,22 @@ describe('care', () => {
     ])
   })
 
-  it('sends watering from a plant to its pot', async () => {
+  it("logs a plant's care and its pot's in one form", async () => {
     sharedPot()
+    data['/api/containers'] = (data['/api/containers'] as Container[]).map((item) =>
+      item.id === 'a' ? { ...item, plants: data['/api/plants'] as never } : item,
+    )
     render(<App />)
     await openDetails('Ivy', 'Long pot')
     click('Other care')
-    expect(screen.queryByRole('checkbox', { name: 'Watered' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Pruned' }))
-    click('Log care for its pot')
-    expect(screen.getByRole('heading', { name: 'Log care for Long pot' })).toBeInTheDocument()
-    expect(screen.getByRole('checkbox', { name: 'Watered' })).not.toBeChecked()
+    expect(screen.getByText(/counts for every plant in it/)).toBeInTheDocument()
+    for (const name of ['Watered', 'Pruned']) fireEvent.click(screen.getByRole('checkbox', { name }))
+    data['saved'] = []
+    click('Save care')
+    await said('Ivy: watered, pruned.')
+    expect(posts).toMatchObject([
+      { path: '/api/care', body: { to: [{ kind: 'PLANT', plantId: '1' }], withPot: true, kinds: ['WATER', 'PRUNE'] } },
+    ])
   })
 
   it("shows a plant its own care and its pot's, and corrects or removes an entry", async () => {

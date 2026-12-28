@@ -23,6 +23,7 @@ import {
   type MoveInput,
   type MyPlantsInput,
   type PersonInput,
+  type PlantCareInput,
   type PlantInput,
   type PlantPatch,
   type PoleSchedulePatch,
@@ -150,7 +151,7 @@ export const api = {
     call(plantDetailSchema, `/plants/${id}/stays/${stayId}`, undefined, 'DELETE'),
   /** The ids of the pots and plants watered on a day. */
   wateredOn: (day: string) => call(z.array(z.string()), `/care/watered?on=${day}`),
-  logCare: (input: CareInput) => call(z.array(careEntrySchema), '/care', input),
+  logCare: (input: CareInput | PlantCareInput) => call(z.array(careEntrySchema), '/care', input),
   correctCare: (id: string, input: CarePatch) =>
     call(careEntrySchema, `/care/${id}`, input, 'PATCH'),
   removeCare: (id: string) => call(idOnly, `/care/${id}`, undefined, 'DELETE'),

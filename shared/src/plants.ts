@@ -177,10 +177,9 @@ const careFields = {
 }
 export const careDay = z.object({ on: day })
 export const carePatch = z.strictObject(careFields).partial()
-const careTarget = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('CONTAINER'), containerId: id }),
-  z.strictObject({ kind: z.literal('PLANT'), plantId: id }),
-])
+const potTarget = z.strictObject({ kind: z.literal('CONTAINER'), containerId: id })
+const plantTarget = z.strictObject({ kind: z.literal('PLANT'), plantId: id })
+const careTarget = z.discriminatedUnion('kind', [potTarget, plantTarget])
 /** Saves one entry for each kind on each pot or plant, or nothing at all. */
 export const careInput = carePatch.required({ on: true }).extend({
   to: z
@@ -200,6 +199,13 @@ export const careInput = carePatch.required({ on: true }).extend({
    * watering or fertilizing on one day is refused.
    */
   seen: z.array(id).max(1000).optional(),
+})
+
+/** From one plant's form, where someone ticks care for the plant and for its pot together. */
+export const plantCareInput = careInput.extend({
+  /** Water, fertilizer, soil and pole care go on the pot the plant was in that day. */
+  withPot: z.literal(true),
+  to: z.tuple([plantTarget]),
 })
 
 // What the API returns.
@@ -433,6 +439,7 @@ export type CareEntry = z.infer<typeof careEntrySchema>
 export type Already = z.infer<typeof alreadySchema>
 export type CareKind = CareEntry['kind']
 export type CareInput = z.infer<typeof careInput>
+export type PlantCareInput = z.infer<typeof plantCareInput>
 export type CarePatch = z.infer<typeof carePatch>
 export type SoilCheckInput = z.infer<typeof soilCheckInput>
 export type PostponeInput = z.infer<typeof postponeInput>

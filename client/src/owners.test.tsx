@@ -39,6 +39,8 @@ function add(name: string, owners: ((typeof kim) | null)[]) {
     placement: { id: `${name}-${i}-stay`, kind: 'CONTAINER', container: pot, location: kitchen, startedOn: '2026-01-01', endedOn: null },
     lastWatering: null,
     guide: null,
+    photo: null,
+    photoMonths: null,
     schedule: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
     follows: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
     next,
@@ -102,6 +104,17 @@ describe('whose plants', () => {
     expect(rows()).toEqual(['Mixed', 'Red'])
     click('All')
     expect(screen.getByText('4 to do')).toBeInTheDocument()
+  })
+
+  it('narrows the reminders for a new photo too', async () => {
+    add('Blue', [kim])
+    add('Red', [sam])
+    plants = plants.map((plant) => ({ ...plant, photo: { id: 'a', on: '2025-01-01', width: 3, height: 4 }, photoMonths: 1 }))
+    show()
+    fireEvent.click(await find('All'))
+    expect(screen.getAllByRole('button', { name: /^Photos of/, hidden: true })).toHaveLength(2)
+    click('Mine')
+    expect(screen.getAllByRole('button', { name: /^Photos of/, hidden: true })).toHaveLength(1)
   })
 
   it.each([

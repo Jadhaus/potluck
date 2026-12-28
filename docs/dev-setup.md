@@ -9,7 +9,7 @@ npm run dev
 
 Then open <http://localhost:5174>. The page says whether the server and database are connected.
 
-`npm run dev` creates `server/.env` if it's missing, starts the database, applies any new migrations, and starts the app. Stop the app with Ctrl+C. The database keeps running until you stop it with `npm run db:down`; your data is kept.
+`npm run dev` creates `server/.env` if it's missing, starts the database, applies any new migrations, and starts the app. Stop the app with Ctrl+C. The database keeps running until you stop it with `npm run db:down`; your data is kept. Photos are in `server/uploads`, which stays out of Git.
 
 | What | Address |
 |---|---|

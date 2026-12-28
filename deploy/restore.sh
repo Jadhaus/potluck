@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 
 if [ $# -ne 1 ]; then
   echo "Name the backup to restore: ./restore.sh <file>. The backups are:"
-  docker compose exec -T backup ls -1t /backups
+  docker compose exec -T backup sh -c 'cd /backups && ls -1t *.dump'
   exit 1
 fi
 

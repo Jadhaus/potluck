@@ -1,4 +1,4 @@
-import { guide, type Container, type Plant } from '@potluck/shared'
+import { guide, type Container, type Photo, type Plant } from '@potluck/shared'
 import type { MouseEvent, ReactNode } from 'react'
 import type { Everything } from './api'
 import type { Subject } from './care'
@@ -6,6 +6,7 @@ import type { Saved } from './forms'
 import { listItems, type Item } from './LogRoom'
 import { belongs, ChooseMine, useMe, useSharing, whoseWords, type Whose } from './owners'
 import type { Panel } from './Panel'
+import { latestPhoto } from './photos'
 import { Icon, Plate } from './pictures'
 import { nextWords } from './schedule'
 import { Button, card, Chip, Chips, wholeRow } from './ui'
@@ -111,16 +112,17 @@ export function Plants(props: {
     /** The same, but never the same as another row's. */
     label: string
     facts: (string | false | null | undefined)[]
+    photo?: Photo
     panel: Panel
     action: ReactNode
   }) => {
-    const { id, of, name, label, facts, panel, action } = props
+    const { id, of, name, label, facts, photo, panel, action } = props
     const isSaved = saved && !saved.removed && rowOf(saved.id, everything) === id
     const known = facts.filter(Boolean).join('\u00a0· ')
     return (
       <li key={id} className={`scroll-mt-4 scroll-mb-24 py-2.5 ${isSaved ? 'just-saved' : ''}`}>
         <div className="relative flex items-center gap-3">
-          <Plate of={of} id={id} />
+          <Plate of={of} id={id} photo={photo} />
           <div className="min-w-0 flex-1 wrap-anywhere">
             <h3 className="text-lg leading-[1.2]">
               <button
@@ -167,6 +169,7 @@ export function Plants(props: {
         short.extra,
         watered ? recentWords(watered, me) : nextWords(next, lastWatering),
       ],
+      photo: latestPhoto('pot' in of ? inside : [of.plant]),
       panel: only ? { show: 'plant', plant: only } : { show: 'pot', pot: (of as { pot: Container }).pot },
       action: (
         <button

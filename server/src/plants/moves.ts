@@ -156,15 +156,18 @@ export function removeStay(database: Database, plantId: string, id: string) {
 }
 
 /** Deletes a plant that was added by mistake, its history and its own care. Pot care stays. */
+/** Gives back the ids of its photos, whose files are still there. */
 export function removePlant(database: Database, id: string) {
   return database.$transaction(async (tx) => {
     await lockPlant(tx, id)
     if (await tx.plantParent.findFirst({ where: { parentId: id } })) {
       throw new RequestError(409, "Other plants were grown from this one, so it can't be removed.")
     }
+    const photos = await tx.photo.findMany({ where: { plantId: id }, select: { id: true } })
     await tx.careEntry.deleteMany({ where: { plantId: id } })
     await tx.placement.deleteMany({ where: { plantId: id } })
     await tx.plant.delete({ where: { id } })
+    return photos.map((photo) => photo.id)
   })
 }
 

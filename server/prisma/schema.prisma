@@ -75,23 +75,26 @@ enum ContainerMaterial {
 
 /// Something you prune. At least one of nickname and species is set.
 model Plant {
-  id         String        @id
-  nickname   String?
-  species    String?
+  id          String         @id
+  nickname    String?
+  species     String?
   /// Its entry in the care guide (shared/src/guide.ts), as chosen by a person.
-  guide      String?
+  guide       String?
   /// Whose it is. Null when it's shared.
-  owner      Person?       @relation(fields: [ownerId], references: [id], onDelete: Restrict)
-  ownerId    String?
-  createdAt  DateTime      @default(now())
-  updatedAt  DateTime      @updatedAt
-  placements Placement[]
-  care       CareEntry[]
-  schedules  Schedule[]
-  putOff     Postponement[]
+  owner       Person?        @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  ownerId     String?
+  /// How often to suggest a new photo. Null for never.
+  photoMonths Int?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  placements  Placement[]
+  care        CareEntry[]
+  schedules   Schedule[]
+  putOff      Postponement[]
+  photos      Photo[]
   /// For the family tree (#39). A cutting has one parent, a seed cross two.
-  parents    PlantParent[] @relation("child")
-  children   PlantParent[] @relation("parent")
+  parents     PlantParent[]  @relation("child")
+  children    PlantParent[]  @relation("parent")
 }
 
 model PlantParent {
@@ -253,4 +256,19 @@ model Postponement {
 
   @@unique([containerId, kind])
   @@unique([plantId, kind])
+}
+
+/// One picture of a plant. The files are in PHOTOS_DIR, named after the id
+/// (src/photos/files.ts), and are never changed once written.
+model Photo {
+  id        String   @id
+  plant     Plant    @relation(fields: [plantId], references: [id], onDelete: Cascade)
+  plantId   String
+  takenOn   DateTime @db.Date
+  /// Of the stored picture, in pixels.
+  width     Int
+  height    Int
+  createdAt DateTime @default(now())
+
+  @@index([plantId, takenOn])
 }

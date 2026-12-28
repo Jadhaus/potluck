@@ -71,6 +71,8 @@ function add(name: string, water: Due, fertilizer: Due = none, location: Contain
     },
     lastWatering: null,
     guide: null,
+    photo: null,
+    photoMonths: null,
     owner: null,
     schedule: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
     follows: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },

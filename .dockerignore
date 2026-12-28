@@ -5,7 +5,7 @@
 **/.env
 **/.env.*
 server/src/generated
-uploads
+**/uploads
 .git
 .github
 deploy

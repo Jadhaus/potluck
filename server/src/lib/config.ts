@@ -13,6 +13,8 @@ const configSchema = z.object({
   API_HOST: z.string().min(1).default('127.0.0.1'),
   /** The built client, to serve it from here. In development, Vite serves it. */
   CLIENT_DIR: z.string().min(1).optional(),
+  /** Where photos are kept. */
+  PHOTOS_DIR: z.string().min(1).optional(),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   // Sign-in through Cloudflare Access: all three, or none for no sign-in.
   ACCESS_TEAM_DOMAIN: optional(z.string().regex(/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/)),

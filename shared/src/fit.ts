@@ -110,6 +110,29 @@ export const fitRuleKeys = Object.keys(fitRules) as [FitRule, ...FitRule[]]
 /** Together they never take the wait below half or above 1.75 times the guide's. */
 export const fitLimits = { least: 0.5, most: 1.75 }
 
+/** How the soil felt: still too damp to water, ready, or drier than it should get. */
+export const soilFeels = ['DAMP', 'RIGHT', 'DRY'] as const
+export type SoilFeel = (typeof soilFeels)[number]
+
+/**
+ * What soil checks change, on top of the rest. Each one that counts moves the wait by a tenth, so
+ * one longer and one shorter cancel out. Potluck's estimate, like the amounts above.
+ */
+export const learning = { perStep: 0.1, mostSteps: 5 }
+
+export const limitSteps = (steps: number) =>
+  Math.min(learning.mostSteps, Math.max(-learning.mostSteps, steps))
+
+/** Rounded away from where it was, so the first check always moves it by at least a day. */
+export function learnDays(days: number, steps: number): number {
+  // Tenths of a day as whole numbers, because 10 * 1.1 is a little over 11.
+  const tenths = days * (10 + steps * learning.perStep * 10)
+  return Math.max(1, steps > 0 ? Math.ceil(tenths / 10) : Math.floor(tenths / 10))
+}
+
+/** How many days to wait before checking damp soil again: about a fifth of the usual wait. */
+export const recheckDays = (wait: number) => Math.min(7, Math.max(1, Math.round(wait / 5)))
+
 /** A pot from about 5.5 to 8.5 inches wide is the medium one the guide's days are for. */
 function sizeRule(mm: number | null): FitRule | undefined {
   if (mm === null) return undefined

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { fitRuleKeys, soilMixes, windowDistances, windows } from './fit.js'
+import { fitRuleKeys, soilFeels, soilMixes, windowDistances, windows } from './fit.js'
 import { guideKeys } from './guide.js'
 import { poleJobs, poleMaterials } from './pole.js'
 
@@ -255,6 +255,16 @@ export const postponeInput = z.strictObject({
   until: day.nullable(),
 })
 
+/** How a pot's soil felt. Anything but damp also logs the watering it was ready for. */
+export const soilCheckInput = z.strictObject({ soil: z.enum(soilFeels), on: day })
+export const soilCheckSchema = z.object({
+  id,
+  /** 1 when it made the waits longer, -1 for shorter, and 0 for no change. */
+  step: z.number(),
+  /** When to check again, if it was due and still damp. */
+  askOn: day.nullable(),
+})
+
 /** Flushing soaks the soil, so it counts as a watering. */
 export const wateringKinds = ['WATER', 'FLUSH'] as const satisfies readonly (typeof careKinds)[number][]
 
@@ -266,15 +276,18 @@ const dueSchema = z.union([
     last: day,
     /**
      * Set when someone put it off. `on` stays the worked out day, so a wait until later is in
-     * `until`. That's null when it was skipped, and `on` already counts from then.
+     * `until`. That's null when it was skipped, and `on` already counts from then. When `damp`,
+     * it's because the soil still was, and `id` is the soil check's.
      */
-    postponed: z.object({ id, on: day, until: day.nullable() }).nullable(),
+    postponed: z
+      .object({ id, on: day, until: day.nullable(), damp: z.boolean() })
+      .nullable(),
     /** Whose number it is. In a shared pot, the plant that needs it first. Null for a moss pole. */
     plantId: id.nullable(),
     /** Others in the pot with no date for this, so any of them could need it sooner. */
     uncounted: z.array(id),
     numbers,
-    /** The day it would be without the pot, soil and light. Null when they change nothing. */
+    /** The day by the guide's own days, without the pot, soil, light and checks. Null when they change nothing. */
     usual: day.nullable(),
     /** Which number it used. BETWEEN is part of each. */
     season: z.enum(['ALL_YEAR', 'GROWING', 'WINTER', 'BETWEEN']),
@@ -328,15 +341,17 @@ export const plantSchema = plantSummary.extend({
   schedule: scheduleSchema,
   follows: followsSchema,
   /**
-   * How its pot, soil and light changed the guide's watering days, which are in `usual`. The
-   * result is in `schedule`. Null when nothing did, or the number is someone's own.
+   * How its pot, soil, light and soil checks changed the guide's watering days, which are in
+   * `usual`. The result is in `schedule`. Null when nothing did, or the number is someone's own.
    */
   fit: z
     .object({
       usual: numbers,
-      by: z.array(z.object({ rule: z.enum(fitRuleKeys), times: z.number() })).min(1),
+      by: z.array(z.object({ rule: z.enum(fitRuleKeys), times: z.number() })),
       /** Together they went past the limits, so the limit was used. */
       limited: z.boolean(),
+      /** Tenths longer the wait got from soil checks, or shorter when it's below 0. */
+      learned: z.number(),
     })
     .nullable(),
   /** Its pot's, or its own if it has none. */
@@ -408,6 +423,7 @@ export type Already = z.infer<typeof alreadySchema>
 export type CareKind = CareEntry['kind']
 export type CareInput = z.infer<typeof careInput>
 export type CarePatch = z.infer<typeof carePatch>
+export type SoilCheckInput = z.infer<typeof soilCheckInput>
 export type PostponeInput = z.infer<typeof postponeInput>
 export type MoveInput = z.infer<typeof moveInput>
 

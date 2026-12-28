@@ -65,7 +65,8 @@ It's working when:
   off or skip it. Find a plant by name, common name or room. Add pots and plants, move a plant, and see where it has lived. Water
   a pot with one tap, a whole room at once, log other care, and see its history. Set how
   often a plant needs water and fertilizer, with a winter number, and see when it's next due
-  and why. The care guide's watering days change with the pot, its soil and its light. A care guide covers 31 common
+  and why. The care guide's watering days change with the pot, its soil and its light, and with
+  what someone finds in the soil: still damp, just right or bone dry. A care guide covers 31 common
   kinds of plant. Each person can sign in with their own account, and care shows who logged it. If someone
   already watered or fertilized a plant that day, the app says who and asks before saving another.
   A pot's moss pole has its own dates for wetting it, tying in new growth and extending it.

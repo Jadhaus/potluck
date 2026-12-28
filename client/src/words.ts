@@ -389,6 +389,8 @@ const pausedWords: Partial<Record<JobKind, string>> = {
   EXTEND_POLE: 'Extending the pole',
 }
 
+const checkWords = ['Check the soil', 'Check the soil'] as const
+
 export const every = (days: number) => (days === 1 ? 'every day' : `every ${days} days`)
 export const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1)
 
@@ -397,10 +399,10 @@ export const capital = (words: string) => words.charAt(0).toUpperCase() + words.
  * or use on the day, such as " if the surface is dry".
  */
 export function careStatus(due: Extract<Due, { on: string }>, job: JobKind, more = '') {
-  const { paused } = due
+  const { paused, postponed } = due
   const on = askOn(due)
   const days = Math.round((Date.parse(on) - Date.parse(today())) / (24 * 60 * 60 * 1000))
-  const [verb, ready] = jobWords[job]
+  const [verb, ready] = postponed?.damp ? checkWords : jobWords[job]
   if (paused && days > 0) return `${pausedWords[job] ?? verb} is paused for winter, back around ${dayWords(on)}`
   if (days < 0) return `${ready}${more}`
   if (days === 0) return `${verb} today${more}`

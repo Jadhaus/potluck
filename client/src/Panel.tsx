@@ -30,6 +30,7 @@ import { PoleSchedule } from './pole'
 import { needsSeason, ScheduleForm, SeasonForm } from './schedule'
 import { RemovePlant, RemovePot, RemoveStay } from './remove'
 import { Sheet } from './Sheet'
+import { SoilSheet } from './soil'
 import type { Task } from './Today'
 import { Button, SheetActions } from './ui'
 import { nameAll, plantName, skipWinter, winterSkipped } from './words'
@@ -66,6 +67,7 @@ export type Panel = { from?: Panel } & (
   | { show: 'season'; back?: Panel; saved?: Saved; then?: Panel }
   | { show: 'last-watered'; plant: Plant; saved: Saved; then?: Panel }
   | { show: 'guide'; plant: Plant; back: Panel }
+  | { show: 'soil'; pot: Container; back: Panel }
   | { show: 'log-care'; of: Subject }
   | { show: 'watered' | 'already' | 'correct-care' | 'remove-care'; of: Subject; entry: CareEntry }
 )
@@ -223,6 +225,7 @@ export function OpenPanel(props: {
           onPoleSchedule={(pot) => go({ show: 'pole-schedule', pot, back: panel })}
           onSeason={() => go({ show: 'season', back: panel })}
           onGuide={(plant) => go({ show: 'guide', plant, back: panel })}
+          onSoil={() => pot && go({ show: 'soil', pot, back: panel })}
           onMove={() => onward({ show: 'move', plant })}
           onLogCare={() => onward({ show: 'log-care', of: { plant } })}
           onCorrectCare={(entry) => onward({ show: 'correct-care', of: { plant }, entry })}
@@ -315,6 +318,7 @@ export function OpenPanel(props: {
           onPoleSchedule={(pot) => go({ show: 'pole-schedule', pot, back: panel })}
           onSeason={() => go({ show: 'season', back: panel })}
           onGuide={(plant) => go({ show: 'guide', plant, back: panel })}
+          onSoil={() => go({ show: 'soil', pot, back: panel })}
           onAddPlant={() => go({ show: 'add-plant', potId: pot.id, back: panel })}
           onLogCare={() => onward({ show: 'log-care', of: { pot } })}
           onCorrectCare={(entry) => onward({ show: 'correct-care', of: { pot }, entry })}
@@ -406,7 +410,25 @@ export function OpenPanel(props: {
             onClose()
             onTick(task)
           }}
+          onAlready={onAlready}
           onDetails={() => go('pot' in of ? { show: 'pot', ...of } : { show: 'plant', ...of })}
+        />
+      )
+    }
+    case 'soil': {
+      const { pot, back } = panel
+      const due = pot.next?.water
+      const plant = due && due.on !== null && everything.plants.find(({ id }) => id === due.plantId)
+      if (!plant) return null
+      return (
+        <SoilSheet
+          pot={pot}
+          due={due}
+          plant={plant}
+          everything={everything}
+          onDone={onDone}
+          onAlready={onAlready}
+          onBack={() => go(back)}
         />
       )
     }

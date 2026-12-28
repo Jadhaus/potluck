@@ -11,6 +11,7 @@ import {
   plantDetailSchema,
   plantSchema,
   seasonSchema,
+  soilCheckSchema,
   type Already,
   type CareInput,
   type CarePatch,
@@ -27,6 +28,7 @@ import {
   type ReminderInput,
   type SchedulePatch,
   type Season,
+  type SoilCheckInput,
 } from '@potluck/shared'
 import { z } from 'zod'
 
@@ -150,6 +152,12 @@ export const api = {
   /** Puts off one job. Gives back an id for bringing it back. */
   postpone: (input: PostponeInput) => call(idOnly, '/postponements', input),
   bringBack: (id: string) => call(idOnly, `/postponements/${id}`, undefined, 'DELETE'),
+  checkSoil: (potId: string, input: SoilCheckInput) =>
+    call(soilCheckSchema, `/containers/${potId}/soil-checks`, input),
+  /** Takes back one that found it damp. */
+  removeSoilCheck: (id: string) => call(idOnly, `/soil-checks/${id}`, undefined, 'DELETE'),
+  /** Forgets what a pot's soil checks taught. */
+  startOver: (potId: string) => call(idOnly, `/containers/${potId}/soil-checks`, undefined, 'DELETE'),
   /** `on` is today, for a photo that doesn't say when it was taken. */
   addPhoto: (plantId: string, file: File, on: string) =>
     call(photoSchema, `/plants/${plantId}/photos?on=${on}`, file),

@@ -115,7 +115,8 @@ export function useTicks(
 
   const bringBack = (task: Task) =>
     run(task.key, async () => {
-      if (task.due.postponed) await api.bringBack(task.due.postponed.id)
+      const { postponed } = task.due
+      if (postponed) await (postponed.damp ? api.removeSoilCheck : api.bringBack)(postponed.id)
       await refresh()
       say({ id: undefined, message: `${task.item.name} is back in the list.` })
       // Its button is gone, so go to where the job is now.
@@ -148,6 +149,10 @@ const looks = {
   FERTILIZE: { icon: 'fertilize', look: 'bg-tag-fertilize text-tag-fertilize-ink' },
   ...poleLooks,
 } as const
+const checkLook = { icon: 'check', look: 'bg-tag-check text-tag-check-ink' } as const
+
+/** It was due and still damp, so this asks a question instead of offering a tick. */
+export const isCheck = ({ due }: Task) => due.postponed?.damp === true
 
 /** Everything in the pot, or just the plant if it has none. */
 export const togetherIn = ({ id, of }: Item, { plants }: Everything) =>
@@ -263,10 +268,11 @@ export function Today(props: {
   const details = ({ of }: Item): Panel =>
     'pot' in of ? { show: 'pot', pot: of.pot } : { show: 'plant', plant: of.plant }
 
-  const taskLine = ({ key, item, job, due }: Task) => {
+  const taskLine = (task: Task) => {
+    const { key, item, job, due } = task
     const isDone = key in ticks
     const { verb, more } = taskWords(due, job, togetherIn(item, everything))
-    const { icon, look } = looks[job]
+    const { icon, look } = isCheck(task) ? checkLook : looks[job]
     return (
       <p key={key} className="flex min-h-11 items-center gap-1.5 text-[0.9375rem] leading-[1.3]">
         <span className={`grid size-6 shrink-0 place-items-center rounded-full ${look}`}>
@@ -287,6 +293,13 @@ export function Today(props: {
   const tick = (task: Task) => {
     const { key, item, job } = task
     const isDone = key in ticks
+    if (isCheck(task) && !isDone) {
+      return (
+        <span key={key} className="pointer-events-none grid size-11 place-items-center text-muted">
+          <Icon of="more" className="size-5" />
+        </span>
+      )
+    }
     return (
       <button
         key={key}
@@ -413,7 +426,7 @@ export function Today(props: {
       {rooms.map((room) => {
         const dry = room.rows
           .flat()
-          .filter(({ key, job }) => job === 'WATER' && !(key in ticks))
+          .filter((task) => task.job === 'WATER' && !(task.key in ticks) && !isCheck(task))
           .map(({ item }) => item.id)
         return (
           <section key={room.id} aria-labelledby={`room-${room.id}`} className="grid gap-1">
@@ -455,8 +468,8 @@ export function Today(props: {
                 {next.map((task) => {
                   const { key, item, job, due } = task
                   const { postponed } = due
-                  const why = postponed && (postponed.until ? ', put off' : ', skipped this time')
-                  return small(key, item, careStatus(due, job) + (why ?? ''), {
+                  const why = postponed && !postponed.damp && (postponed.until ? ', put off' : ', skipped this time')
+                  return small(key, item, careStatus(due, job) + (why || ''), {
                     action: postponed && (
                       <Button
                         look="quiet"

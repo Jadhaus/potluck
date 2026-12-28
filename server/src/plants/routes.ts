@@ -13,6 +13,8 @@ import {
   schedulePatch,
   seasonSchema,
   poleJobs,
+  soilCheckInput,
+  type ContainerDetail,
   type ContainerInput,
 } from '@potluck/shared'
 import { Router } from 'express'
@@ -24,6 +26,7 @@ import { personOf } from '../people/signIn.js'
 import { careOfPlant, containerCare, correctCare, lastWateringOf, logCare, removeCare, wateredOn } from './care.js'
 import { nextCare } from './next.js'
 import { bringBack, postpone } from './postpone.js'
+import { checkSoil, readSoilChecks, removeSoilCheck, startOver } from './soil.js'
 import { readSeason, setPoleSchedule, setSchedule, setSeason } from './schedule.js'
 import {
   addPlant,
@@ -69,13 +72,14 @@ export function plantRoutes(database: Database, files: PhotoFiles) {
   async function plantDetail(id: string) {
     const plant = await database.plant.findUnique({ where: { id }, include: plantInclude })
     if (!plant) throw new RequestError(404, "That plant doesn't exist.")
-    const [care, next, season, photos] = await Promise.all([
+    const [care, next, season, checks, photos] = await Promise.all([
       careOfPlant(database, id, plant.placements),
       nextCare(database),
       readSeason(database),
+      readSoilChecks(database),
       database.photo.findMany({ where: { plantId: id }, orderBy: photosNewestFirst }),
     ])
-    return toPlantDetail(plant, care, next.get(id), season, photos)
+    return toPlantDetail(plant, care, next.get(id), season, checks, photos)
   }
 
   async function containerDetail(id: string) {
@@ -152,6 +156,11 @@ export function plantRoutes(database: Database, files: PhotoFiles) {
           ]
         : []),
     ])
+    // What was learned was about the pot as it was, and would count what's new twice.
+    const after = await containerDetail(id)
+    const facts = ({ diameterMm, material, soilMix, light, location }: ContainerDetail) =>
+      JSON.stringify([diameterMm, material, soilMix, light, location?.id])
+    if (facts(after) !== facts(before)) await startOver(database, id)
     res.json(await containerDetail(id))
   })
 
@@ -166,11 +175,28 @@ export function plantRoutes(database: Database, files: PhotoFiles) {
     res.json({ id: req.params.id })
   })
 
+  router.post('/containers/:id/soil-checks', async (req, res) => {
+    const input = soilCheckInput.parse(req.body)
+    res.status(201).json(await checkSoil(database, req.params.id, input, personOf(res)?.id))
+  })
+
+  /** Back to the guide's days, as fitted to the pot. */
+  router.delete('/containers/:id/soil-checks', async (req, res) => {
+    await startOver(database, req.params.id)
+    res.json({ id: req.params.id })
+  })
+
+  router.delete('/soil-checks/:id', async (req, res) => {
+    await removeSoilCheck(database, req.params.id)
+    res.json({ id: req.params.id })
+  })
+
   router.get('/plants', async (_req, res) => {
-    const [plants, next, season] = await Promise.all([
+    const [plants, next, season, checks] = await Promise.all([
       database.plant.findMany({ orderBy: { createdAt: 'asc' }, include: plantInclude }),
       nextCare(database),
       readSeason(database),
+      readSoilChecks(database),
     ])
     // Few plants have no pot, so one small query each is fine.
     res.json(
@@ -178,7 +204,7 @@ export function plantRoutes(database: Database, files: PhotoFiles) {
         plants.map(async (plant) => {
           const inPot = plant.placements.some((stay) => !stay.endedOn && stay.containerId)
           const care = inPot ? [] : await lastWateringOf(database, plant.id, plant.placements)
-          return toPlant(plant, care, next.get(plant.id), season)
+          return toPlant(plant, care, next.get(plant.id), season, checks)
         }),
       ),
     )
@@ -196,12 +222,18 @@ export function plantRoutes(database: Database, files: PhotoFiles) {
   router.patch('/plants/:id', async (req, res) => {
     const { id } = req.params
     const data = plantPatch.parse(req.body)
-    const { nickname, species } = { ...(await plantDetail(id)), ...data }
+    const before = await plantDetail(id)
+    const { nickname, species } = { ...before, ...data }
     if (!nickname && !species) {
       throw new RequestError(400, 'Give the plant a nickname or a species.', 'nickname')
     }
     await checkOwner(database, data.ownerId)
     await database.plant.update({ where: { id }, data })
+    // What was learned was how far off the old guide's days were.
+    const potId = before.placement?.container?.id
+    if (potId && data.guide !== undefined && data.guide !== before.guide) {
+      await startOver(database, potId)
+    }
     res.json(await plantDetail(id))
   })
 

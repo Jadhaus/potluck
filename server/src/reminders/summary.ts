@@ -3,12 +3,15 @@ import type { Database } from '../lib/database.js'
 import { nextCare } from '../plants/next.js'
 import type { Message } from './push.js'
 
+/** Once a pot was due and still damp, its soil needs a look before any water. */
+type Job = JobKind | 'CHECK_SOIL'
+
 /** A pot, or a plant with no pot, and what it needs. */
 export interface Needy {
   name: string
   /** Null when it isn't set. */
   room: string | null
-  jobs: JobKind[]
+  jobs: Job[]
 }
 
 const mostNames = 4
@@ -16,11 +19,12 @@ const verbs = {
   WATER: 'water',
   FERTILIZE: 'fertilize',
   CHANGE_WATER: 'change the water for',
+  CHECK_SOIL: 'check the soil',
   WET_POLE: 'wet the pole',
   TIE_IN: 'tie in new growth',
   EXTEND_POLE: 'extend the pole',
-} satisfies Record<JobKind, string>
-const isPoleJob = (job: JobKind): job is PoleJob => poleJobs.some((one) => one === job)
+} satisfies Record<Job, string>
+const isPoleJob = (job: Job): job is PoleJob => poleJobs.some((one) => one === job)
 
 function groupBy<T, K>(items: T[], keyOf: (item: T) => K): Map<K, T[]> {
   const groups = new Map<K, T[]>()
@@ -37,17 +41,23 @@ export function summaryWords(all: Needy[]): Message | null {
   const [first] = all
   if (!first) return null
   if (all.length === 1) {
-    const care = list(first.jobs.filter((job) => !isPoleJob(job)).map((job) => verbs[job]))
-    const pole = list(first.jobs.filter(isPoleJob).map((job) => verbs[job]))
-    const title = care ? [`${care} ${first.name}`, pole].filter(Boolean).join(', ') : `${pole} for ${first.name}`
+    // Jobs that already say what they're done to can't also take the plant's name.
+    const [others = [], care = []] = [true, false].map((other) =>
+      first.jobs.filter((job) => (job === 'CHECK_SOIL' || isPoleJob(job)) === other).map((job) => verbs[job]),
+    )
+    const title = care.length
+      ? [`${list(care)} ${first.name}`, list(others)].filter(Boolean).join(', ')
+      : `${list(others)} for ${first.name}`
     return { title: capital(title), body: first.room ?? '' }
   }
 
   const fertilize = all.filter(({ jobs }) => jobs.includes('FERTILIZE')).length
-  const water = all.filter(({ jobs }) => jobs.some((job) => job !== 'FERTILIZE' && !isPoleJob(job))).length
+  const water = all.filter(({ jobs }) => jobs.some((job) => job === 'WATER' || job === 'CHANGE_WATER')).length
+  const check = all.filter(({ jobs }) => jobs.includes('CHECK_SOIL')).length
   const poles = all.filter(({ jobs }) => jobs.some(isPoleJob)).length
   const title = [
     water && `${water} to water`,
+    check && `${check} to check`,
     fertilize && `${fertilize} to fertilize`,
     poles && `${poles} ${poles === 1 ? 'pole' : 'poles'} to care for`,
   ]
@@ -99,8 +109,11 @@ export async function needsCare(database: Database, personId: string, day: strin
     const due = next.get(at)
     if (!theirs || !due) return []
     const { container, location, kind } = together[0]!.stay
-    const jobs: JobKind[] = []
-    if (isDue(due.water, day)) jobs.push(kind === 'WATER' ? 'CHANGE_WATER' : 'WATER')
+    const jobs: Job[] = []
+    if (isDue(due.water, day)) {
+      const stillDamp = due.water?.on && due.water.postponed?.damp
+      jobs.push(stillDamp ? 'CHECK_SOIL' : kind === 'WATER' ? 'CHANGE_WATER' : 'WATER')
+    }
     if (isDue(due.fertilizer, day)) jobs.push('FERTILIZE')
     jobs.push(...poleJobs.filter((job) => isDue(due.pole?.[job] ?? null, day)))
     if (jobs.length === 0) return []

@@ -1,10 +1,11 @@
 import type { Person } from '@potluck/shared'
 import { useCallback, useEffect, useState } from 'react'
 import { api } from './api'
+import { DailyReminder, reminderWords, useReminder } from './reminders'
 import { Sheet } from './Sheet'
-import { Button, Form, SheetActions, SignOut, TextField } from './ui'
+import { Button, Form, GoRow, SheetActions, SignOut, TextField } from './ui'
 
-type Step = 'list' | 'invite' | 'rename' | { remove: Person }
+type Step = 'list' | 'invite' | 'rename' | 'reminder' | { remove: Person }
 
 /** Everyone who can use this Potluck, and inviting or removing them. */
 export function People(props: {
@@ -17,6 +18,7 @@ export function People(props: {
   const [people, setPeople] = useState<Person[] | 'failed'>()
   const [step, setStep] = useState<Step>('list')
   const [done, setDone] = useState('')
+  const reminder = useReminder()
 
   const load = useCallback(
     () =>
@@ -91,6 +93,19 @@ export function People(props: {
     )
   }
 
+  if (step === 'reminder') {
+    return (
+      <DailyReminder
+        key="reminder"
+        me={me}
+        sharing={Array.isArray(people) && people.length > 1}
+        state={reminder}
+        onDone={(message) => void finish(message)}
+        onBack={() => go('list')}
+      />
+    )
+  }
+
   if (step !== 'list') {
     const { id, name } = step.remove
     return (
@@ -149,7 +164,10 @@ export function People(props: {
           ))}
         </ul>
       )}
-      <div>
+      <div className="border-y border-line">
+        <GoRow title="Daily reminder" value={reminderWords(reminder)} onClick={() => go('reminder')} />
+      </div>
+      <div className="-mt-2">
         <SignOut>Sign out</SignOut>
         <p className="text-[0.9375rem] text-muted">
           This also signs you out of other apps that use the same login.

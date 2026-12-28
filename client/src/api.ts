@@ -7,6 +7,7 @@ import {
   photoSchema,
   meSchema,
   personSchema,
+  reminderSchema,
   plantDetailSchema,
   plantSchema,
   seasonSchema,
@@ -22,6 +23,7 @@ import {
   type PlantInput,
   type PlantPatch,
   type PostponeInput,
+  type ReminderInput,
   type SchedulePatch,
   type Season,
 } from '@potluck/shared'
@@ -112,6 +114,11 @@ export const api = {
   people: () => call(z.array(personSchema), '/people'),
   invite: (input: PersonInput) => call(personSchema, '/people', input),
   removePerson: (id: string) => call(idOnly, `/people/${id}`, undefined, 'DELETE'),
+  /** My daily reminder, and which of my devices get it. */
+  reminder: () => call(reminderSchema, '/reminder'),
+  setReminder: (input: ReminderInput) => call(reminderSchema, '/reminder', input, 'PUT'),
+  dropDevice: (endpoint: string) => call(reminderSchema, '/reminder/device', { endpoint }, 'DELETE'),
+  testReminder: (endpoint: string) => call(reminderSchema, '/reminder/test', { endpoint }),
   plant: (id: string) => call(plantDetailSchema, `/plants/${id}`),
   container: (id: string) => call(containerDetailSchema, `/containers/${id}`),
   addLocation: (input: LocationInput) => call(locationSchema, '/locations', input),

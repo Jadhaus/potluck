@@ -4,6 +4,7 @@ import { earliest, nextDue } from './due.js'
 import { postponements } from './postpone.js'
 import { readSeason } from './schedule.js'
 import { toDay, toSchedule } from './serialize.js'
+import { readSoilChecks } from './soil.js'
 
 type Job = 'water' | 'fertilizer'
 /** The latest day each job was done, by pot or plant id. */
@@ -70,7 +71,7 @@ const outdoors: NextCare = { water: noDate('OUTDOORS'), fertilizer: noDate('OUTD
  * pot's. Worked out each time and never saved, so correcting the past corrects the dates.
  */
 export async function nextCare(database: Database): Promise<Map<string, NextCare>> {
-  const [season, plants, ofPots, ofPlants, putOff] = await Promise.all([
+  const [season, plants, ofPots, ofPlants, putOff, checks] = await Promise.all([
     readSeason(database),
     database.plant.findMany({
       orderBy: { createdAt: 'asc' },
@@ -85,6 +86,7 @@ export async function nextCare(database: Database): Promise<Map<string, NextCare
     latestOfPots(database),
     latestOfPlants(database),
     postponements(database),
+    readSoilChecks(database),
   ])
   const today = toDay(new Date())
 
@@ -95,14 +97,17 @@ export async function nextCare(database: Database): Promise<Map<string, NextCare
     last: string | undefined,
     at: string,
   ): Due {
-    const { schedule, follows, fit } = toSchedule(plant, plant.placements[0]?.container, season)
+    const pot = plant.placements[0]?.container
+    const found = checks.get(pot?.id ?? '')
+    const { schedule, follows, fit } = toSchedule(plant, pot, season, found?.learned ?? 0)
     const numbers = schedule[kind]
     if (follows[kind] === 'OFF') return noDate('NOT_WANTED')
     if (!numbers) return noDate('NO_NUMBER')
     if (!last) return noDate('NEVER_DONE')
     // Doing the job on the same day or later ends the wait.
-    const found = putOff.get(at)?.[kind]
-    const postponed = found && found.on > last ? found : null
+    // Finding it damp removes the earlier one, so any that's left was chosen after.
+    const waits = [putOff.get(at)?.[kind], kind === 'WATER' ? found?.damp : undefined]
+    const postponed = waits.find((wait) => wait && wait.on > last) ?? null
     const from = postponed && postponed.until === null ? postponed.on : last
     const next = nextDue(from, numbers, season, today)
     if (next.on === null) return next

@@ -106,6 +106,9 @@ function whose(due: Extract<Due, { on: string }>, job: ScheduleKind, together: P
 /** What someone chose instead of the usual day. */
 function putOff({ postponed }: Extract<Due, { on: string }>): string {
   if (!postponed) return ''
+  if (postponed.damp && postponed.until) {
+    return ` It was still damp on ${dayWords(postponed.on)}, so check again ${postponed.until > today() ? `on ${dayWords(postponed.until)}` : 'now'}.`
+  }
   return postponed.until
     ? ` Put off until ${dayWords(postponed.until)}.`
     : ` It was skipped on ${dayWords(postponed.on)}, so it counts from then.`
@@ -123,6 +126,7 @@ function onTheDay(due: Extract<Due, { on: string }>, job: ScheduleKind, plant: P
 
 /** The instruction in as few words as it takes, such as "Water" and " if dry on top". */
 export function taskWords(due: Extract<Due, { on: string }>, job: ScheduleKind, plants: Plant[]) {
+  if (due.postponed?.damp) return { verb: 'Check the soil', more: '' }
   const more = onTheDay(due, job, plantOf(due, plants))
   return {
     verb: verbs[job],
@@ -148,11 +152,14 @@ const tiles = {
   CHANGE_WATER: { icon: 'water', look: 'bg-tag-water text-tag-water-ink', log: 'changed' },
   FERTILIZE: { icon: 'fertilize', look: 'bg-tag-fertilize text-tag-fertilize-ink', log: 'fertilized' },
 } as const
+const checkTile = { icon: 'check', look: 'bg-tag-check text-tag-check-ink' } as const
 
 /** When one job is next, and what to check or use then. */
 function Tile({ due, job, together }: { due: Due; job: ScheduleKind; together: Plant[] }) {
   if (due.on === null && due.why === 'NOT_WANTED') return null
-  const { icon, look, log } = tiles[job]
+  const { log } = tiles[job]
+  const isCheck = due.on !== null && due.postponed?.damp
+  const { icon, look } = isCheck ? checkTile : tiles[job]
   const paused = due.on !== null && due.paused && askOn(due) > today()
   const when =
     due.on !== null ? whenWords(due) : due.why === 'PAUSED' ? 'Paused for winter' : 'No date yet'
@@ -168,7 +175,7 @@ function Tile({ due, job, together }: { due: Due; job: ScheduleKind; together: P
     <li className={`flex-1 basis-32 rounded-control p-3 wrap-anywhere ${look}`}>
       <h3 className="flex items-center gap-1.5 font-sans text-[0.9375rem] leading-[1.35] font-semibold">
         <Icon of={icon} className="size-[18px] shrink-0" />
-        {verbs[job]}
+        {isCheck ? 'Check the soil' : verbs[job]}
       </h3>
       <p className="mt-1 text-lg leading-[1.2] font-semibold">{when}</p>
       {more && <p className="mt-1 text-[0.9375rem] leading-[1.35]">{more}</p>}
@@ -239,7 +246,7 @@ export function WhyDates({ next, together }: { next: NextCare; together: Plant[]
         {dated.map(({ job, due }) => (
           <p key={job} className="wrap-anywhere">
             <span className="block font-semibold">
-              {careStatus(due, job, onTheDay(due, job, plantOf(due, together)))}
+              {careStatus(due, job, due.postponed?.damp ? '' : onTheDay(due, job, plantOf(due, together)))}
             </span>
             <span className="block text-muted">{whyThen(due, job, together)}</span>
           </p>

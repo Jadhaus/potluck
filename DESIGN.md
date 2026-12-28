@@ -162,8 +162,7 @@ same colour, not a separate one.
 
 ### Tertiary
 
-- **Task colours** (`tag-*`): pale blue for Water, pale green for Fertilize. Apricot for Check is
-  **planned** (#14).
+- **Task colours** (`tag-*`): pale blue for Water, pale green for Fertilize, apricot for Check.
 
 ### Neutral
 
@@ -380,8 +379,19 @@ top", and a 34px round tick with a 44px tap area. One card per room.
   care, and both hold for everyone. **Bring back** under **Coming up** undoes it.
 - **Coming up** covers 7 days. **No watering date** lists what Today can't speak for, so an empty
   list is never mistaken for "nothing needs water".
-- "Check" tasks are **planned** (#14). They'll show an arrow instead of a tick because they ask a
-  question.
+- **Check the soil** takes the place of Water once a pot was due and still damp. It has an arrow
+  instead of a tick because it asks a question, and **Log room** leaves it unticked.
+
+### Soil checks
+
+- **Still damp**, **Just right** and **Bone dry** are three equal buttons, in a watering's sheet and
+  under **Check the soil** in Details. One tap answers. The last two log the watering as well, and a line
+  under them says so.
+- They're only for dates from the care guide. Someone's own number never changes, so it isn't asked.
+- In a watering's sheet, **Not now** folds away under them, because "Still damp" is the usual reason.
+- The message afterwards says when to check again, and whether the waits change.
+- **Check the soil** in Details shows what was learned, such as "Waits 20% longer", and has **Start
+  over**, which asks first.
 
 ### Plant list
 

@@ -1,14 +1,15 @@
-import type { ScheduleKind } from '@potluck/shared'
+import type { CareEntry, ScheduleKind } from '@potluck/shared'
 import { useState } from 'react'
 import { api, ApiError, type Everything } from './api'
-import { target } from './care'
+import { target, type Subject } from './care'
 import type { Saved } from './forms'
 import { useOwnerWords } from './owners'
 import { Icon } from './pictures'
 import { taskWords, whyThen } from './schedule'
 import { Sheet } from './Sheet'
-import { doneWords, itemFacts, togetherIn, type Task } from './Today'
-import { Button, SheetActions } from './ui'
+import { canCheck, SoilAnswers } from './soil'
+import { doneWords, isCheck, itemFacts, togetherIn, type Task } from './Today'
+import { Button, Fold, SheetActions } from './ui'
 import { capital, dayWords, today } from './words'
 
 const jobNames = {
@@ -36,10 +37,11 @@ export function JobSheet(props: {
   everything: Everything
   onTick: (task: Task) => void
   onDetails: () => void
+  onAlready: (of: Subject, entry: CareEntry) => void
   onDone: (saved: Saved) => Promise<void>
   onCancel: () => void
 }) {
-  const { tasks, everything, onTick, onDetails, onDone, onCancel } = props
+  const { tasks, everything, onTick, onDetails, onAlready, onDone, onCancel } = props
   const { item } = tasks[0]
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string>()
@@ -75,6 +77,31 @@ export function JobSheet(props: {
         const { key, job, due } = task
         const together = togetherIn(item, everything)
         const { verb, more } = taskWords(due, job, together)
+        const asksSoil = 'pot' in item.of && canCheck(due, job, together)
+        const notNow = (
+          <>
+            <div className="grid grid-cols-3 gap-2">
+              {waits.map(({ label, days }) => (
+                <Button key={days} disabled={busy} onClick={() => void wait(job, daysFromToday(days))}>
+                  {label}
+                </Button>
+              ))}
+            </div>
+            <div className="mt-1 flex flex-wrap items-center gap-x-3">
+              <Button
+                look="quiet"
+                disabled={busy}
+                aria-describedby={`${key}-skip`}
+                onClick={() => void wait(job, null)}
+              >
+                Skip this time
+              </Button>
+              <span id={`${key}-skip`} className="text-[0.9375rem] text-muted">
+                It isn't logged as done.
+              </span>
+            </div>
+          </>
+        )
         return (
           <section
             key={key}
@@ -85,31 +112,29 @@ export function JobSheet(props: {
               <span className="block text-lg font-semibold">{`${verb}${more}`}</span>
               <span className="block text-muted">{whyThen(due, job, together)}</span>
             </p>
-            <Button look="primary" disabled={busy} onClick={() => onTick(task)}>
-              {capital(doneWords[job])}
-            </Button>
+            {!isCheck(task) && (
+              <Button look="primary" disabled={busy} onClick={() => onTick(task)}>
+                {capital(doneWords[job])}
+              </Button>
+            )}
+            {asksSoil && 'pot' in item.of && (
+              <div>
+                <h3 className="mb-2 text-lg leading-[1.15]">How's the soil?</h3>
+                <SoilAnswers {...{ pot: item.of.pot, everything, onDone, onAlready }} />
+              </div>
+            )}
             <div role="group" aria-label={`Not now: ${jobNames[job]}`}>
-              <h3 className="mb-2 text-lg leading-[1.15]">Not now? Ask again</h3>
-              <div className="grid grid-cols-3 gap-2">
-                {waits.map(({ label, days }) => (
-                  <Button key={days} disabled={busy} onClick={() => void wait(job, daysFromToday(days))}>
-                    {label}
-                  </Button>
-                ))}
-              </div>
-              <div className="mt-1 flex flex-wrap items-center gap-x-3">
-                <Button
-                  look="quiet"
-                  disabled={busy}
-                  aria-describedby={`${key}-skip`}
-                  onClick={() => void wait(job, null)}
-                >
-                  Skip this time
-                </Button>
-                <span id={`${key}-skip`} className="text-[0.9375rem] text-muted">
-                  It isn't logged as done.
-                </span>
-              </div>
+              {/* "Still damp" is the usual reason, so the rest can wait behind it. */}
+              {asksSoil ? (
+                <Fold as="h3" title="Not now? Ask again">
+                  {notNow}
+                </Fold>
+              ) : (
+                <>
+                  <h3 className="mb-2 text-lg leading-[1.15]">Not now? Ask again</h3>
+                  {notNow}
+                </>
+              )}
             </div>
           </section>
         )

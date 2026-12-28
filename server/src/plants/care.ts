@@ -163,34 +163,36 @@ async function checkNotDone(
 }
 
 /** Saves one entry for each kind on each target, and returns them. Saves all or nothing. */
-export function logCare(database: Database, input: CareInput, doneById?: string) {
+export const logCare = (database: Database, input: CareInput, doneById?: string) =>
+  database.$transaction((tx) => saveCare(tx, input, doneById))
+
+/** The same, as part of something bigger. */
+export async function saveCare(tx: Prisma.TransactionClient, input: CareInput, doneById?: string) {
   const { to, kinds, on, amountMl, customName, notes } = input
   checkNotFuture(on)
   checkDetails(kinds, input)
   const doneOn = fromDay(on)
-  return database.$transaction(async (tx) => {
-    const data: Prisma.CareEntryCreateManyInput[] = []
-    for (const one of to) {
-      const target = await checkTarget(tx, one, kinds, doneOn)
-      for (const kind of kinds) {
-        data.push({
-          id: shortId(),
-          kind,
-          ...target,
-          doneOn,
-          amountMl: kind === 'WATER' ? amountMl : null,
-          customName: kind === 'CUSTOM' ? customName : null,
-          notes,
-          doneById,
-        })
-      }
+  const data: Prisma.CareEntryCreateManyInput[] = []
+  for (const one of to) {
+    const target = await checkTarget(tx, one, kinds, doneOn)
+    for (const kind of kinds) {
+      data.push({
+        id: shortId(),
+        kind,
+        ...target,
+        doneOn,
+        amountMl: kind === 'WATER' ? amountMl : null,
+        customName: kind === 'CUSTOM' ? customName : null,
+        notes,
+        doneById,
+      })
     }
-    await checkNotDone(tx, input, doneOn)
-    await tx.careEntry.createMany({ data })
-    return tx.careEntry.findMany({
-      where: { id: { in: data.map(({ id }) => id) } },
-      include: careInclude,
-    })
+  }
+  await checkNotDone(tx, input, doneOn)
+  await tx.careEntry.createMany({ data })
+  return tx.careEntry.findMany({
+    where: { id: { in: data.map(({ id }) => id) } },
+    include: careInclude,
   })
 }
 

@@ -2,6 +2,7 @@ import {
   fitPot,
   guide,
   isGuideKey,
+  learnDays,
   scheduleKinds,
   wateringKinds,
   type CareEntry as ApiCareEntry,
@@ -22,6 +23,7 @@ import {
   type ScheduleNumbers,
 } from '@potluck/shared'
 import type { Container, Location, Photo, Plant, Prisma, Schedule } from '../generated/prisma/client.js'
+import type { SoilChecks } from './soil.js'
 
 const newestFirst = [
   { startedOn: 'desc' },
@@ -153,22 +155,30 @@ const toLight = ({ window, windowDistance, growLightHours }: Container) =>
 
 type Pot = Container & { location: Location | null }
 
-/** The guide's watering days, made to fit the pot it's in, its soil and its light. */
-function fitted(key: string | null, pot: Pot | null | undefined, season: Season | null) {
+/** The guide's watering days, made to fit the pot it's in, its soil, its light and what soil checks found. */
+function fitted(
+  key: string | null,
+  pot: Pot | null | undefined,
+  season: Season | null,
+  learned: number,
+) {
   const usual = fromGuide(key, 'WATER')
   // Outdoors has no dates (#34), and a window says nothing about it.
   if (!usual || !isGuideKey(key) || !pot || pot.location?.environment === 'OUTDOOR') return null
   const latitude = season?.kind === 'DAY_LENGTH' ? season.latitude : null
   const facts = { ...pot, light: toLight(pot) }
   const { by, times, limited } = fitPot(facts, guide[key].mix ?? 'STANDARD', latitude)
-  if (by.length === 0) return null
-  const change = (days: number) => Math.max(1, Math.round(days * times))
+  if (by.length === 0 && learned === 0) return null
+  const change = (days: number) => {
+    const forPot = Math.max(1, Math.round(days * times))
+    return learned === 0 ? forPot : learnDays(forPot, learned)
+  }
   const numbers: ScheduleNumbers = {
     ...usual,
     days: change(usual.days),
     winterDays: usual.winterDays && change(usual.winterDays),
   }
-  return { numbers, fit: { usual, by, limited } }
+  return { numbers, fit: { usual, by, limited, learned } }
 }
 
 /** The numbers in use and whose they are. A person's own always win over the guide's. */
@@ -177,10 +187,12 @@ export function toSchedule(
   /** The pot it's in now, if any. */
   pot: Pot | null | undefined,
   season: Season | null,
+  /** From the pot's soil checks. */
+  learned: number,
 ) {
   const fit = plant.schedules.some(({ kind }) => kind === 'WATER')
     ? null
-    : fitted(plant.guide, pot, season)
+    : fitted(plant.guide, pot, season, learned)
   const all = scheduleKinds.map((kind) => {
     const own = plant.schedules.find((row) => row.kind === kind)
     if (own) {
@@ -202,8 +214,15 @@ export function toSchedule(
 type Next = NextCare | undefined
 
 /** `care` is newest first, and only needed for a plant with no pot. */
-export function toPlant(row: PlantRow, care: CareRow[], next: Next, season: Season | null): ApiPlant {
+export function toPlant(
+  row: PlantRow,
+  care: CareRow[],
+  next: Next,
+  season: Season | null,
+  checks: SoilChecks,
+): ApiPlant {
   const current = row.placements.find((placement) => placement.endedOn === null)
+  const learned = checks.get(current?.containerId ?? '')?.learned ?? 0
   return {
     ...toPlantSummary(row),
     placement: current ? toPlacement(current) : null,
@@ -216,7 +235,7 @@ export function toPlant(row: PlantRow, care: CareRow[], next: Next, season: Seas
     photoMonths: row.photoMonths,
     // Nobody would see the plant's jobs as theirs once its owner is gone.
     owner: row.owner && !row.owner.removedAt ? { id: row.owner.id, name: row.owner.name } : null,
-    ...toSchedule(row, current?.container, season),
+    ...toSchedule(row, current?.container, season, learned),
     next: next ?? null,
   }
 }
@@ -226,9 +245,10 @@ export const toPlantDetail = (
   care: CareRow[],
   next: Next,
   season: Season | null,
+  checks: SoilChecks,
   photos: Photo[],
 ): PlantDetail => ({
-  ...toPlant(row, care, next, season),
+  ...toPlant(row, care, next, season, checks),
   photos: photos.map(toPhoto),
   history: row.placements.map(toPlacement),
   care: care.map(toCareEntry),

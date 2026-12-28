@@ -766,6 +766,121 @@ describe('due dates', () => {
     })
   })
 
+  describe('soil checks', () => {
+    type Check = { id: string; step: number; askOn: string | null }
+    /** A pothos, every 10 days, last watered so long ago. */
+    async function pothos(wateredAgo: number) {
+      const pot = await addPot()
+      const plant = await post<PlantDetail>('/plants', {
+        species: 'Epipremnum aureum',
+        guide: 'golden-pothos',
+        to: inPot(pot),
+        on: day(90),
+      })
+      await api.put('/api/season').send({ kind: 'GROWING' }).expect(200)
+      await log(pot, ['WATER'], day(wateredAgo))
+      const check = (soil: string, status = 201) =>
+        post<Check>(`/containers/${pot.id}/soil-checks`, { soil, on: day(0) }, status)
+      const days = async () => (await get<PlantDetail>(`/plants/${plant.id}`)).schedule.WATER?.days
+      return { pot, plant, check, days }
+    }
+
+    it('waits and lengthens the wait when it is still damp, once for each wait', async () => {
+      const { pot, plant, check, days } = await pothos(10)
+      await post('/postponements', { to: inPot(pot), job: 'WATER', on: day(0), until: day(-1) })
+      const first = await check('DAMP')
+      expect(first).toMatchObject({ step: 1, askOn: day(-2) })
+      expect(await next(pot)).toMatchObject({
+        water: { on: day(-1), usual: day(0), postponed: { id: first.id, until: day(-2), damp: true } },
+      })
+      expect(await get(`/plants/${plant.id}`)).toMatchObject({ fit: { by: [], learned: 1 }, schedule: { WATER: { days: 11, winterDays: 16 } } })
+      expect((await get<ContainerDetail>(`/containers/${pot.id}`)).care).toHaveLength(1)
+      // It isn't due by the new wait, and this one has counted.
+      expect(await check('DAMP')).toMatchObject({ step: 0, askOn: null })
+      expect(await days()).toBe(11)
+
+      await api.delete(`/api/soil-checks/${first.id}`).expect(200)
+      expect(await days()).toBe(10)
+      expect(await next(pot)).toMatchObject({ water: { on: day(0), postponed: null } })
+    })
+
+    it('counts only once when two people tap at once', async () => {
+      const { check, days } = await pothos(20)
+      const steps = (await Promise.all([check('DAMP'), check('DAMP')])).map(({ step }) => step)
+      expect(steps.sort()).toEqual([0, 1])
+      expect(await days()).toBe(11)
+    })
+
+    it('waters and shortens the wait when it is bone dry in time, and undoes both together', async () => {
+      const { pot, check, days } = await pothos(8)
+      expect(await check('DRY')).toMatchObject({ step: -1, askOn: null })
+      expect(await days()).toBe(9)
+      const { lastWatering } = await get<ContainerDetail>(`/containers/${pot.id}`)
+      expect(lastWatering).toMatchObject({ kind: 'WATER', on: day(0) })
+      // Already watered, so nothing more is saved.
+      await check('DRY', 409)
+      await api.delete(`/api/care/${lastWatering!.id}`).expect(200)
+      expect(await days()).toBe(10)
+      expect(await database.soilCheck.count()).toBe(0)
+    })
+
+    it('learns nothing from soil that is just right, damp early, or dry because someone was late', async () => {
+      for (const [ago, soil] of [[10, 'RIGHT'], [6, 'DAMP'], [12, 'DRY']] as const) {
+        const { check, days } = await pothos(ago)
+        expect(await check(soil), soil).toMatchObject({ step: 0, askOn: null })
+        expect(await days(), soil).toBe(10)
+      }
+      const { check } = await pothos(11)
+      expect(await check('DRY')).toMatchObject({ step: -1 })
+    })
+
+    it('starts over when asked, and when the pot, its soil, its guide or its plants change', async () => {
+      const learnedPot = async () => {
+        const all = await pothos(10)
+        await all.check('DAMP')
+        expect(await all.days()).toBe(11)
+        return all
+      }
+      const asked = await learnedPot()
+      await api.delete(`/api/containers/${asked.pot.id}/soil-checks`).expect(200)
+      expect(await asked.days()).toBe(10)
+
+      const edited = await learnedPot()
+      const edit = (body: object) => api.patch(`/api/containers/${edited.pot.id}`).send(body).expect(200)
+      await edit({ name: 'Green' })
+      expect(await edited.days()).toBe(11)
+      await edit({ material: 'TERRACOTTA' })
+      expect(await edited.days()).toBe(8)
+
+      const repotted = await learnedPot()
+      await log(repotted.pot, ['FRESH_SOIL'], day(0))
+      expect(await repotted.days()).toBe(10)
+
+      const joined = await learnedPot()
+      await addPlant('Fern', inPot(joined.pot), day(0))
+      expect(await joined.days()).toBe(10)
+
+      const other = await learnedPot()
+      await api.patch(`/api/plants/${other.plant.id}`).send({ guide: 'monstera' }).expect(200)
+      expect(await get(`/plants/${other.plant.id}`)).toMatchObject({ fit: null })
+      await api.delete('/api/containers/nope/soil-checks').expect(404)
+    })
+
+    it("never changes someone's own number, but still asks again", async () => {
+      const { pot, plant, check, days } = await pothos(10)
+      await set(plant, { WATER: every(10) })
+      expect(await check('DAMP')).toMatchObject({ step: 0, askOn: day(-2) })
+      expect(await days()).toBe(10)
+      expect(await next(pot)).toMatchObject({ water: { on: day(0), postponed: { until: day(-2) } } })
+    })
+
+    it('needs a pot with a date', async () => {
+      const empty = await addPot()
+      await post(`/containers/${empty.id}/soil-checks`, { soil: 'DAMP', on: day(0) }, 409)
+      await post('/containers/nope/soil-checks', { soil: 'DAMP', on: day(0) }, 404)
+    })
+  })
+
   it('treats a guide entry it does not know as none', async () => {
     const ivy = await addPlant('Ivy', inPot(await addPot()))
     await database.plant.update({ where: { id: ivy.id }, data: { guide: 'from-the-future' } })
@@ -861,6 +976,19 @@ describe('the database itself refuses', () => {
     await expect(put({ containerId, plantId })).rejects.toThrow()
     await expect(put({ plantId })).rejects.toThrow()
     await expect(put({ containerId, until: madeOn })).rejects.toThrow()
+  })
+
+  it('contradictory soil checks', async () => {
+    const { id: containerId } = await database.container.create({ data: { id: 'p', type: 'POT' } })
+    const checkedOn = new Date('2026-01-02')
+    const put = (id: string, data: object) =>
+      database.soilCheck.create({
+        data: { id, containerId, checkedOn, soil: 'DAMP', step: 0, ...data },
+      })
+    await expect(put('a', { step: 2 })).rejects.toThrow()
+    await expect(put('b', { soil: 'DRY' })).rejects.toThrow()
+    await expect(put('c', { askOn: checkedOn })).rejects.toThrow()
+    await expect(put('d', { step: 1 })).resolves.toBeTruthy()
   })
 
   it('contradictory schedules and settings', async () => {

@@ -8,6 +8,7 @@ import {
   isGuideKey,
   mediumGuide,
   place,
+  safetyOf,
   type Basis,
   type Container,
   type Due,
@@ -18,10 +19,10 @@ import {
   type GuideSource,
   type JobKind,
   type Plant,
-  type Safety,
 } from '@potluck/shared'
 import { useState, type ReactNode } from 'react'
 import { fitChanges, wouldHelp } from './fit'
+import { SafetyRows } from './safety'
 import { Sheet } from './Sheet'
 import { Button, Fold, SelectField, SheetActions, TextField } from './ui'
 import { capital, dayWords, degrees, every, plantName } from './words'
@@ -239,11 +240,11 @@ const unique = (sources: GuideSource[]) => [
 const list = (sources: GuideSource[]) =>
   new Intl.ListFormat('en').format([...new Set(sources.map(({ name }) => name))])
 
-const basisOf = ({ basis, sources, note }: GuideFact) =>
+export const basisOf = ({ basis, sources, note }: GuideFact) =>
   `${basisWords[basis]} ${list(sources)}.${note ? ` ${note}` : ''}`
 
 /** For a row whose value already says it. */
-const Origin = ({ fact }: { fact: GuideFact }) => <p className="text-muted">{basisOf(fact)}</p>
+export const Origin = ({ fact }: { fact: GuideFact }) => <p className="text-muted">{basisOf(fact)}</p>
 
 export function Value({ fact, children }: { fact: GuideFact; children: ReactNode }) {
   return (
@@ -280,45 +281,6 @@ const humidities = {
   AVERAGE: 'Average',
   HUMID: 'Likes it humid',
 }
-const safeties = {
-  HARMFUL: 'Harmful if eaten',
-  IRRITANT: 'Sap can irritate',
-  NOT_TOXIC: 'Listed as non-toxic',
-  UNKNOWN: 'Unknown if harmful',
-} satisfies Record<Safety['is'], string>
-
-/** The ASPCA doesn't allow copying its list, so Potluck only links to it. */
-const petList =
-  'https://www.aspca.org/pet-care/animal-poison-control/toxic-and-non-toxic-plants'
-
-/** "Not toxic" only counts for the plant its source names, and the guide may have been picked by hand. */
-function safetyFor(plant: Plant & { guide: GuideKey }, who: 'people' | 'pets'): Safety {
-  const safety = place[plant.guide][who]
-  if (safety.is !== 'NOT_TOXIC' || !plant.species) return safety
-  if (findGuide(plant.species, null) === plant.guide) return safety
-  return {
-    is: 'UNKNOWN',
-    note: `${capital(guide[plant.guide].name)} is listed as non-toxic, but this one is ${plant.species}.`,
-  }
-}
-
-function SafetyRow({ title, safety, link }: { title: string; safety: Safety; link?: ReactNode }) {
-  return (
-    <Fold as="h3" title={title} value={safeties[safety.is]}>
-      {safety.is === 'UNKNOWN' ? (
-        <>
-          <p>
-            {safety.note ?? "Potluck's sources don't say."} Treat it as harmful until you've checked.
-          </p>
-          {link}
-        </>
-      ) : (
-        <Origin fact={safety} />
-      )}
-    </Fold>
-  )
-}
-
 /** Where it does well and whether it's harmful. The answers show without opening anything. */
 function PlaceRows({ plant, garden }: { plant: Plant & { guide: GuideKey }; garden: boolean }) {
   const { light, warmth, coldest, humidity } = place[plant.guide]
@@ -342,21 +304,7 @@ function PlaceRows({ plant, garden }: { plant: Plant & { guide: GuideKey }; gard
           <Origin fact={humidity} />
         </Fold>
       )}
-      <SafetyRow title="For people" safety={safetyFor(plant, 'people')} />
-      <SafetyRow
-        title="For cats and dogs"
-        safety={safetyFor(plant, 'pets')}
-        link={
-          <a
-            href={petList}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex min-h-11 items-center underline underline-offset-4"
-          >
-            Look it up at the ASPCA
-          </a>
-        }
-      />
+      <SafetyRows plant={plant} />
     </>
   )
 }
@@ -364,7 +312,7 @@ function PlaceRows({ plant, garden }: { plant: Plant & { guide: GuideKey }; gard
 /** The sources of the rows above. */
 function placeSources(plant: Plant & { guide: GuideKey }): GuideSource[] {
   const { light, warmth, coldest, humidity, differs = [] } = place[plant.guide]
-  const safeties = [safetyFor(plant, 'people'), safetyFor(plant, 'pets')]
+  const safeties = [safetyOf(plant, 'people'), safetyOf(plant, 'pets')]
   return [
     ...[light, warmth, coldest, humidity].flatMap((fact) => fact?.sources ?? []),
     ...safeties.flatMap((safety) => (safety.is === 'UNKNOWN' ? [] : safety.sources)),

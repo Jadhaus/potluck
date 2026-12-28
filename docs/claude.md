@@ -9,7 +9,7 @@ In Potluck, choose **Settings**, then **Claude**:
 | Choice | What Claude can do |
 |---|---|
 | **Off** | Nothing. This is how everyone starts |
-| **Look only** | See plants, pots, rooms, care, soil mixes and people's names |
+| **Look only** | See plants and who they're harmful to, pots, rooms, care, soil mixes and people's names |
 | **Look and make changes** | Also log care, soil checks and new soil, add, move and update plants and pots, follow cuttings, and say a plant is gone |
 
 - It takes effect right away. Start a new chat so Claude notices.

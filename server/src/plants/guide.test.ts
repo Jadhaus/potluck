@@ -7,6 +7,7 @@ import {
   mixRecipes,
   place,
   poleGuide,
+  safetyOf,
   suitedMix,
   type GardenEntry,
   type GuideEntry,
@@ -126,6 +127,20 @@ describe('the care guide', () => {
   it('gives each name to one entry', () => {
     const names = guideKeys.flatMap((key) => [...guide[key].names])
     expect(new Set(names).size).toBe(names.length)
+  })
+
+  it.each([
+    // Picked by hand for another kind: warnings still count, and "non-toxic" doesn't.
+    ['Asparagus setaceus', 'boston-fern', 'UNKNOWN'],
+    ['Asparagus setaceus', 'golden-pothos', 'HARMFUL'],
+    ['Nephrolepis exaltata', 'boston-fern', 'NOT_TOXIC'],
+    [null, 'boston-fern', 'NOT_TOXIC'],
+    // Nobody picked a guide, but the species names one.
+    ['Epipremnum aureum', null, 'HARMFUL'],
+    ['Asparagus setaceus', null, 'UNKNOWN'],
+    [null, null, 'UNKNOWN'],
+  ] as const)('says whether %s with the guide %s is harmful to pets', (species, guide, is) => {
+    expect(safetyOf({ species, guide }, 'pets').is).toBe(is)
   })
 
   it.each([

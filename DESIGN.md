@@ -236,7 +236,7 @@ page behind it instead.
 
 - Circles for plates, photos and ticks.
 - 18px corners on cards, 12px on controls.
-- One pointed shape, **planned** for the tag on a real pot (#26), like a label pushed into it.
+- Printed tags are plain squares with a dashed cut line, because a QR code needs clear space around it.
 
 No wavy edges, tape or handwriting. Those were tried and dropped.
 
@@ -308,7 +308,7 @@ from Plants. The title is just the name, and the line under it has the room, siz
 1. A tile for each job, in its colours: the task mark's icon and verb, when, and what to check.
 2. **Water**, and **Other care** beside it. An empty pot has **Add a plant** instead of Water.
 3. The plants, if it's a pot.
-4. A row each for the moss pole if there is one, **Closer dates** while the pot has facts missing, why these dates, the schedule, the care guide, history and past homes. The value
+4. A row each for the moss pole if there is one, **Closer dates** while the pot has facts missing, why these dates, the schedule, the care guide, history, safety and past homes. The value
    on the right often saves opening it. A down arrow opens in place, and a right arrow goes to
    another sheet.
 5. Edit, Move or Add a plant, and Close stay at the bottom. **It's a cutting**, **Died or gone** and
@@ -365,6 +365,17 @@ Never fold away a warning, or a question that has to be answered before there's 
 - Every number is Potluck's estimate, or someone's own. The pole's schedule sheet says what they're
   based on.
 
+### Pot tags
+
+- A QR code or NFC sticker holds the pot's permanent link, so it survives renaming, moving and replanting.
+- Scanning opens a sheet for that pot over Today: what's next, a full-width 64px **Water**, then **Or say
+  how the soil was**. This is the one place a button fills the row, because it's what they came for.
+  Opening it never logs anything.
+- An empty pot offers **Move a plant here** and **Add a new plant** instead.
+- **Tag** in a pot's details prints one or writes a sticker. **Pot tags** in Settings prints many, all ticked.
+- Codes are always black on white, on screen and paper. Names are printed outside the cut line, because
+  they can change and the code can't.
+
 ### Cuttings
 
 - Every cutting is its own plant from the first day, so it can root, fail or be potted up alone. Several
@@ -410,12 +421,24 @@ from** and **Grown from it**. Each generation is indented under the last, and ev
 - Everything in the guide's sheet is a folded row: light, warmth, humidity and safety first, then watering,
   fertilizer, who disagrees and the sources. The answer is the row's value, so opening one only adds
   the detail and where it came from. Someone's own number being used instead is said above the rows.
+- **Safety** has its own row in a plant's details too, with the answers as its value, so a warning shows
+  without opening anything.
 - Safety always has two rows, for people and for cats and dogs, even when both are unknown. Unknown says to
   treat it as harmful. Never write "safe": write "Listed as non-toxic".
 - Outdoors, say when to water in place of a date: "Water in long dry spells". A plant in water keeps
   the guide without its advice for soil.
 - After adding a plant, ask only what its first date needs, one question at a time. Each can be
   skipped. Leave a day empty when a prefilled one would be saved by habit.
+
+### Which plants are harmful
+
+A quiet link at the end of Plants, and in each plant's **Safety** row. Two filters, **Cats and dogs** and
+**People**, then every plant under its answer, worst first: harmful, sap can irritate, unknown, listed as
+non-toxic.
+
+- Harmful and irritating start open. Unknown starts closed, but its count shows, above the ones listed
+  as non-toxic, and the line at the top says to treat it as harmful.
+- Plants go by room, because the next step is to find one and move it. Each says where its answer came from.
 
 ### Removing
 
@@ -544,12 +567,12 @@ A bottom bar with labelled icons: Today, which opens first, Plants and Propagati
 
 A quiet **Settings** button sits above the title on every screen. Everything that isn't about one plant
 or pot goes here, as a row with its value: **Daily reminder**, **Winter**, **Soil mixes**, **People**,
-**Claude** and **Your data**, then **Sign out**.
+**Claude**, **Pot tags** and **Your data**, then **Sign out**.
 
 - The line under the title says who is signed in. **People** holds everyone's names, **Change name**,
   **Remove** and **Invite someone**.
 - Saving goes back to the list the setting came from, which says what was saved.
-- With no sign-in, only **Winter**, **Soil mixes** and **Your data** show.
+- With no sign-in, only **Winter**, **Soil mixes**, **Pot tags** and **Your data** show.
 - **Soil mixes** lists the home's own recipes first, then Potluck's, each folded, with how Potluck's dry.
 - The winter question still comes up by itself once a plant's dates need it.
 

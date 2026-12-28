@@ -1,4 +1,4 @@
-import type { CareEntry, Due, ScheduleKind } from '@potluck/shared'
+import { poleJobs, type CareEntry, type Due, type JobKind } from '@potluck/shared'
 import { useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { api, ApiError, type Everything } from './api'
 import { target, type Subject } from './care'
@@ -7,10 +7,10 @@ import { listItems, type Item } from './LogRoom'
 import { belongs, ChooseMine, savedWhose, saveWhose, useSharing, whoseWords, type Whose } from './owners'
 import type { Panel } from './Panel'
 import { latestPhoto, needsPhoto } from './photos'
-import { Icon, Plate } from './pictures'
-import { taskWords } from './schedule'
+import { Icon, Plate, poleLooks } from './pictures'
+import { poleJobsOf, taskWords } from './schedule'
 import { Button, card, Chip, Chips, Fold, wholeRow } from './ui'
-import { agoWords, askOn, careStatus, nameAll, plantName, plantsIn, potFacts, today } from './words'
+import { agoWords, askOn, careStatus, careWords, lowerFirst, nameAll, plantName, plantsIn, potFacts, today } from './words'
 
 type Dated = Extract<Due, { on: string }>
 
@@ -18,12 +18,15 @@ type Dated = Extract<Due, { on: string }>
 export interface Task {
   key: string
   item: Item
-  job: ScheduleKind
+  job: JobKind
   due: Dated
 }
 
 const dayMs = 24 * 60 * 60 * 1000
 const soonDays = 7
+
+/** In a row, from top to bottom. */
+const jobOrder: JobKind[] = ['WATER', 'CHANGE_WATER', 'WET_POLE', 'FERTILIZE', 'TIE_IN', 'EXTEND_POLE']
 
 const nextOf = ({ of }: Item) => ('pot' in of ? of.pot.next : of.plant.next)
 
@@ -33,16 +36,17 @@ function listTasks(items: Item[]): Task[] {
     const next = nextOf(item)
     if (!next) return []
     const { water, fertilizer } = next
-    const jobs: [ScheduleKind, Due | null][] = [
+    const jobs: [JobKind, Due | null][] = [
       [fertilizer ? 'WATER' : 'CHANGE_WATER', water],
       ['FERTILIZE', fertilizer],
+      ...poleJobsOf(next).map(({ job, due }): [JobKind, Due] => [job, due]),
     ]
     return jobs.flatMap(([job, due]) => {
       if (!due || due.on === null) return []
       // Watered from Plants a moment ago, so this date is out of date.
       const { lastWatering } = item
       const wateredToday = lastWatering?.on === today() && due.last < today()
-      if (job !== 'FERTILIZE' && wateredToday) return []
+      if ((job === 'WATER' || job === 'CHANGE_WATER') && wateredToday) return []
       return [{ key: `${item.id} ${job}`, item, job, due }]
     })
   })
@@ -94,7 +98,8 @@ export function useTicks(
       }
       setTicks((now) => ({ ...now, [key]: { task } }))
       try {
-        const kind = job === 'FERTILIZE' ? 'FERTILIZE' : 'WATER'
+        // Fresh water is logged as watering. Everything else goes by its own name.
+        const kind = job === 'CHANGE_WATER' ? 'WATER' : job
         const [entry] = await api.logCare({ to: [target(item.of)], kinds: [kind], on: today() })
         setTicks((now) => ({ ...now, [key]: { task, entryId: entry?.id } }))
       } catch (err) {
@@ -103,7 +108,7 @@ export function useTicks(
         if (already) return onAlready(item.of, already.entry)
         throw err
       }
-      say({ id: undefined, message: `${item.name} ${doneWords[job]}.` })
+      say({ id: undefined, message: `${doneTo(item.name, job)}.` })
       void refresh()
     })
   }
@@ -128,12 +133,20 @@ export const doneWords = {
   WATER: 'watered',
   FERTILIZE: 'fertilized',
   CHANGE_WATER: 'given fresh water',
-} satisfies Record<ScheduleKind, string>
+  WET_POLE: 'moss pole wetted',
+  TIE_IN: 'new growth tied in',
+  EXTEND_POLE: 'moss pole extended',
+} satisfies Record<JobKind, string>
+
+const isPoleJob = (job: JobKind) => poleJobs.some((one) => one === job)
+/** "Basil watered", or "Basil: moss pole wetted". */
+const doneTo = (name: string, job: JobKind) => `${name}${isPoleJob(job) ? ':' : ''} ${doneWords[job]}`
 
 const looks = {
   WATER: { icon: 'water', look: 'bg-tag-water text-tag-water-ink' },
   CHANGE_WATER: { icon: 'water', look: 'bg-tag-water text-tag-water-ink' },
   FERTILIZE: { icon: 'fertilize', look: 'bg-tag-fertilize text-tag-fertilize-ink' },
+  ...poleLooks,
 } as const
 
 /** Everything in the pot, or just the plant if it has none. */
@@ -188,7 +201,8 @@ export function Today(props: {
     .sort((a, b) => askOn(a.due).localeCompare(askOn(b.due)))
 
   const done = items.flatMap((item) => {
-    const fertilizer = nextOf(item)?.fertilizer
+    const next = nextOf(item)
+    const fertilizer = next?.fertilizer
     const jobs = [
       item.lastWatering?.on === day && !ticks[`${item.id} WATER`] && !ticks[`${item.id} CHANGE_WATER`] && 'Watered',
       fertilizer?.on &&
@@ -197,8 +211,20 @@ export function Today(props: {
         !(fertilizer.postponed && !fertilizer.postponed.until) &&
         !ticks[`${item.id} FERTILIZE`] &&
         'Fertilized',
+      ...(next ? poleJobsOf(next) : []).map(
+        ({ job, due }) =>
+          'pot' in item.of &&
+          due.on !== null &&
+          due.last === day &&
+          // It counts from the day the pole was added too.
+          item.of.pot.pole?.addedOn !== day &&
+          !(due.postponed && !due.postponed.until) &&
+          !ticks[`${item.id} ${job}`] &&
+          careWords[job],
+      ),
     ].filter((job) => typeof job === 'string')
-    return jobs.length > 0 ? [{ item, words: jobs.join(' and ').replace('and F', 'and f') }] : []
+    const words = jobs.map((job, i) => (i === 0 ? job : lowerFirst(job)))
+    return words.length > 0 ? [{ item, words: new Intl.ListFormat('en').format(words) }] : []
   })
 
   const undated = items.flatMap((item) => {
@@ -229,7 +255,7 @@ export function Today(props: {
       // The same order each time, so ticking one never moves another.
       return {
         ...room,
-        rows: rows.map((jobs) => jobs.sort((a, b) => b.job.localeCompare(a.job))),
+        rows: rows.map((jobs) => jobs.sort((a, b) => jobOrder.indexOf(a.job) - jobOrder.indexOf(b.job))),
       }
     })
     .filter(({ rows }) => rows.length > 0)
@@ -266,7 +292,7 @@ export function Today(props: {
         key={key}
         type="button"
         aria-pressed={isDone}
-        aria-label={`${item.name} ${doneWords[job]}`}
+        aria-label={doneTo(item.name, job)}
         className="group grid size-11 place-items-center rounded-full"
         onClick={() => void toggle(task)}
       >
@@ -435,7 +461,7 @@ export function Today(props: {
                       <Button
                         look="quiet"
                         className="relative"
-                        aria-label={`Bring back ${item.name}, ${job === 'FERTILIZE' ? 'fertilize' : 'water'}`}
+                        aria-label={`Bring back ${item.name}, ${lowerFirst(taskWords(due, job, []).verb)}`}
                         onClick={() => void bringBack(task)}
                       >
                         Bring back

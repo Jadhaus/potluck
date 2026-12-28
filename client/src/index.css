@@ -27,6 +27,8 @@
   --color-tag-water-ink: light-dark(#173a86, #a9c6f5);
   --color-tag-fertilize: light-dark(#d5ecd8, #1b3522);
   --color-tag-fertilize-ink: light-dark(#1f4d28, #a5d6ae);
+  --color-tag-pole: light-dark(#e6dcf6, #2e2645);
+  --color-tag-pole-ink: light-dark(#4b2f7f, #cbb9ee);
 
   --color-rim-blue: light-dark(#2b50bd, #4a66a8);
   --color-rim-pink: light-dark(#e2557f, #96496a);

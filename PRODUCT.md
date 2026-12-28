@@ -68,6 +68,7 @@ It's working when:
   and why. The care guide's watering days change with the pot, its soil and its light. A care guide covers 31 common
   kinds of plant. Each person can sign in with their own account, and care shows who logged it. If someone
   already watered or fertilized a plant that day, the app says who and asks before saving another.
+  A pot's moss pole has its own dates for wetting it, tying in new growth and extending it.
   Each plant is someone's or shared, and lists narrow to mine or shared. Add photos of a plant,
   compare any two, and choose to be reminded to take a new one. Install it on a phone, and get one
   notification a day, at a time each person picks, with what their own and the shared plants need.

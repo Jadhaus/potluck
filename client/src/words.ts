@@ -5,12 +5,13 @@ import {
   type Container,
   type ContainerSummary,
   type Due,
+  type JobKind,
   type Location,
   type Person,
   type Placement,
   type Plant,
   type PlantSummary,
-  type ScheduleKind,
+  type Pole,
   type SoilMix,
 } from '@potluck/shared'
 import type { Everything } from './api'
@@ -248,6 +249,10 @@ export function potFacts(container: Container, plants: Plant[]): string[] {
   ].filter((fact) => typeof fact === 'string')
 }
 
+/** "24-inch moss pole", or just "moss pole". */
+const poleWords = ({ heightMm }: Pole) =>
+  heightMm ? `${sizeWords(heightMm)} moss pole` : 'moss pole'
+
 /** Everything known about a pot, on its card and in its details. */
 export const potDetails = (container: Container, plants: Plant[]): string =>
   [
@@ -259,7 +264,7 @@ export const potDetails = (container: Container, plants: Plant[]): string =>
         ? windowWords.NONE
         : `${windowWords[container.light.window]} window`),
     container.light?.growLightHours && 'Grow light',
-    container.hasMossPole && 'Moss pole',
+    container.pole && capital(poleWords(container.pole)),
     container.hasDrainage === false && 'No drainage',
   ]
     .filter(Boolean)
@@ -328,6 +333,9 @@ export const careWords = {
   PRUNE: 'Pruned',
   CLEAN_LEAVES: 'Cleaned the leaves',
   MIST: 'Misted',
+  WET_POLE: 'Wetted the moss pole',
+  TIE_IN: 'Tied in new growth',
+  EXTEND_POLE: 'Extended the moss pole',
   CUSTOM: 'Something else',
 } satisfies Record<CareKind, string>
 
@@ -370,7 +378,16 @@ const jobWords = {
   WATER: ['Water', 'Ready for water'],
   FERTILIZE: ['Fertilize', 'Ready for fertilizer'],
   CHANGE_WATER: ['Change the water', 'Ready for fresh water'],
-} satisfies Record<ScheduleKind, [string, string]>
+  WET_POLE: ['Wet the pole', 'Time to wet the pole'],
+  TIE_IN: ['Tie in new growth', 'Time to tie in new growth'],
+  EXTEND_POLE: ['Extend the pole', 'Time to extend the pole'],
+} satisfies Record<JobKind, [string, string]>
+/** Only these ever pause. */
+const pausedWords: Partial<Record<JobKind, string>> = {
+  FERTILIZE: 'Fertilizer',
+  TIE_IN: 'Tying in',
+  EXTEND_POLE: 'Extending the pole',
+}
 
 export const every = (days: number) => (days === 1 ? 'every day' : `every ${days} days`)
 export const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1)
@@ -379,12 +396,12 @@ export const capital = (words: string) => words.charAt(0).toUpperCase() + words.
  * "Water in about 3 days", then "Ready for water". Never that it's late. `more` is what to check
  * or use on the day, such as " if the surface is dry".
  */
-export function careStatus(due: Extract<Due, { on: string }>, job: ScheduleKind, more = '') {
+export function careStatus(due: Extract<Due, { on: string }>, job: JobKind, more = '') {
   const { paused } = due
   const on = askOn(due)
   const days = Math.round((Date.parse(on) - Date.parse(today())) / (24 * 60 * 60 * 1000))
   const [verb, ready] = jobWords[job]
-  if (paused && days > 0) return `Fertilizer is paused for winter, back around ${dayWords(on)}`
+  if (paused && days > 0) return `${pausedWords[job] ?? verb} is paused for winter, back around ${dayWords(on)}`
   if (days < 0) return `${ready}${more}`
   if (days === 0) return `${verb} today${more}`
   if (days === 1) return `${verb} tomorrow`

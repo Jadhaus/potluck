@@ -54,7 +54,7 @@ describe('telling pots and plants apart', () => {
     soil: null,
     soilMix: null,
     light: null,
-    hasMossPole: false,
+    pole: null,
     plants: [],
     lastWatering: null,
     next: null,

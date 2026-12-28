@@ -1,4 +1,4 @@
-import { potCare, wateringKinds, type Already, type CareInput, type CareKind, type CarePatch } from '@potluck/shared'
+import { poleJobs, potCare, wateringKinds, type Already, type CareInput, type CareKind, type CarePatch } from '@potluck/shared'
 import type { Placement, Plant, Prisma } from '../generated/prisma/client.js'
 import type { Database } from '../lib/database.js'
 import { AlreadyDone, RequestError } from '../lib/errors.js'
@@ -7,6 +7,7 @@ import { checkNotFuture } from './moves.js'
 import { careInclude, careNewestFirst, fromDay, isWatering, toCareEntry } from './serialize.js'
 
 const isPotCare = (kind: CareKind) => (potCare as readonly CareKind[]).includes(kind)
+const isPoleCare = (kind: CareKind) => (poleJobs as readonly CareKind[]).includes(kind)
 
 export const containerCare = (database: Database, containerId: string) =>
   database.careEntry.findMany({
@@ -107,16 +108,19 @@ async function checkTarget(
   doneOn: Date,
 ) {
   if (to.kind === 'CONTAINER') {
-    if (!(await tx.container.findUnique({ where: { id: to.containerId } }))) {
-      throw new RequestError(404, "That pot doesn't exist.")
+    const pot = await tx.container.findUnique({ where: { id: to.containerId }, include: { pole: true } })
+    if (!pot) throw new RequestError(404, "That pot doesn't exist.")
+    if (!pot.pole && kinds.some(isPoleCare)) {
+      throw new RequestError(409, 'That pot has no moss pole any more. Reload the page.', 'kinds')
     }
-    if (!kinds.every((kind) => kind === 'CUSTOM' || isPotCare(kind))) {
+    if (!kinds.every((kind) => kind === 'CUSTOM' || isPotCare(kind) || isPoleCare(kind))) {
       throw new RequestError(400, 'That care is for one plant, not a whole pot.', 'kinds')
     }
     return { containerId: to.containerId }
   }
   const plant = await tx.plant.findUnique({ where: { id: to.plantId } })
   if (!plant) throw new RequestError(404, "That plant doesn't exist.")
+  if (kinds.some(isPoleCare)) throw new RequestError(400, 'A moss pole belongs to a pot.', 'kinds')
   if (kinds.some(isPotCare)) await checkPotless(tx, plant, doneOn)
   return { plantId: plant.id }
 }

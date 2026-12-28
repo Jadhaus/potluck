@@ -311,7 +311,8 @@ from Plants. The title is just the name, and the line under it has the room, siz
 4. A row each for the moss pole if there is one, **Closer dates** while the pot has facts missing, why these dates, the schedule, the care guide, history and past homes. The value
    on the right often saves opening it. A down arrow opens in place, and a right arrow goes to
    another sheet.
-5. Edit, Move or Add a plant, and Close stay at the bottom. Remove is a quiet link at the end.
+5. Edit, Move or Add a plant, and Close stay at the bottom. **It's a cutting**, **Died or gone** and
+   **Remove** are quiet links at the end.
 
 The **moss pole** row says what it needs next, and holds its three jobs instead of tiles, so the pot's
 own stay first. It opens by itself while the pole has no dates.
@@ -363,6 +364,29 @@ Never fold away a warning, or a question that has to be answered before there's 
 - In a row on Today: Water, Wet the pole, Fertilize, Tie in, Extend the pole.
 - Every number is Potluck's estimate, or someone's own. The pole's schedule sheet says what they're
   based on.
+
+### Cuttings
+
+- Every cutting is its own plant from the first day, so it can root, fail or be potted up alone. Several
+  started together can share a jar, and the jar gets one water change.
+- **Propagation** lists what's growing roots, nearest to potting up first: **Ready to pot up**, **Roots
+  showing**, **No roots yet**. Then other plants that sit in water, each with **Follow**, and folded lists
+  of what was potted up and what was gone before that. Rows say how long it's been, never how long it
+  should have taken.
+- They're in Today and Plants like everything else. A jar says **Fresh water** in place of Water.
+- In Details, the stage comes right under the care buttons: what it is now, where it came from, and
+  one button for the next stage. That's one tap, for today. **Pot up** is there at every stage, because
+  Potluck can't see the roots. **Correct its days** fixes the rest.
+- Potting up asks for a place and a day, and nothing it already knows. The care guide takes over again.
+- What a cutting grows in decides its days, and the schedule says where each number comes from.
+
+### Past plants
+
+- **Died or gone** asks what happened: it didn't make it, given away, sold or lost. It leaves the lists
+  and dates, and its photos and history stay in **Past plants**, a quiet link at the end of Plants.
+  **It's still here, bring it back** undoes it.
+- Say what happened in plain words. Don't console, and don't ask why.
+- **Remove** is only for something added by mistake.
 
 ### Care guide
 
@@ -488,12 +512,12 @@ shows the download itself, so Potluck only says it's starting.
 
 ### Navigation
 
-A bottom bar with labelled icons: Today, which opens first, and Plants. Plants has one **Add**
-button, which asks "a plant or a pot?".
+A bottom bar with labelled icons: Today, which opens first, Plants and Propagation. Plants has one
+**Add** button, which asks "a plant, a pot or a cutting?". Propagation has **Add a cutting**.
 
 ### Settings
 
-A quiet **Settings** button sits above the title on both screens. Everything that isn't about one plant
+A quiet **Settings** button sits above the title on every screen. Everything that isn't about one plant
 or pot goes here, as a row with its value: **Daily reminder**, **Winter**, **People**, **Claude** and
 **Your data**, then **Sign out**.
 

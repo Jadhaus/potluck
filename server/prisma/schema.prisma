@@ -155,9 +155,54 @@ model Plant {
   schedules   Schedule[]
   putOff      Postponement[]
   photos      Photo[]
+  /// Set once it's gone. It leaves the lists, and keeps its history, photos and family.
+  ending      PlantEnding?
+  endedOn     DateTime?      @db.Date
+  endingNotes String?
+  /// Set if it was grown here from another plant. It stays once it's potted up.
+  propagation Propagation?
   /// For the family tree (#39). A cutting has one parent, a seed cross two.
   parents     PlantParent[]  @relation("child")
   children    PlantParent[]  @relation("parent")
+}
+
+enum PlantEnding {
+  DIED
+  GIVEN_AWAY
+  SOLD
+  LOST
+}
+
+/// How a cutting, division or offset is doing. Its stage is the latest of these days. One that
+/// died before it was potted up didn't work. Each is a plant of its own, even when several share a jar.
+model Propagation {
+  plant     Plant             @relation(fields: [plantId], references: [id], onDelete: Cascade)
+  plantId   String            @id
+  method    PropagationMethod
+  medium    PropagationMedium
+  startedOn DateTime          @db.Date
+  /// Null when it hasn't happened yet, or nobody saw the day.
+  rootedOn  DateTime?         @db.Date
+  readyOn   DateTime?         @db.Date
+  pottedOn  DateTime?         @db.Date
+}
+
+enum PropagationMethod {
+  STEM_CUTTING
+  LEAF_CUTTING
+  DIVISION
+  OFFSET
+  AIR_LAYER
+  OTHER
+}
+
+enum PropagationMedium {
+  WATER
+  SOIL
+  MOSS
+  PERLITE
+  LECA
+  OTHER
 }
 
 model PlantParent {

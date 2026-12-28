@@ -56,7 +56,7 @@ const placeWords = { CONTAINER: 'Pot', WATER: 'Water', GROUND: 'Ground' }
 
 /** The spreadsheets, by file name. */
 export function toSpreadsheets(everything: Everything): Record<string, string> {
-  const { Plant, Container, Placement, CareEntry, SoilCheck, MossPole, Schedule } = everything
+  const { Plant, Container, Placement, CareEntry, SoilCheck, MossPole, Schedule, PlantParent, Propagation } = everything
   const name = namer(everything)
 
   const staysOf = new Map(Plant.map(({ id }) => [id, Placement.filter((stay) => stay.plantId === id)]))
@@ -65,6 +65,10 @@ export function toSpreadsheets(everything: Everything): Record<string, string> {
     Schedule.find((row) => row.plantId === plant.id && row.kind === kind)
   const winter = (row: ReturnType<typeof own>) => (row?.pausesInWinter ? 'Paused' : row?.winterDays)
   const poles = new Map(MossPole.map((pole) => [pole.containerId, pole]))
+
+  const cameFrom = (id: string) =>
+    PlantParent.filter(({ childId }) => childId === id).map(({ parentId }) => name.plant(parentId)).join(', ')
+  const plantOf = byId(Plant)
 
   /** The plants a pot's care counted for: the ones there that day, or else the first one it got. */
   const caredFor = ({ containerId, doneOn }: CareEntry) => {
@@ -95,6 +99,10 @@ export function toSpreadsheets(everything: Everything): Record<string, string> {
       },
       Pot: (plant) => name.pot(now(plant)?.containerId ?? null),
       'There since': (plant) => day(now(plant)?.startedOn ?? null),
+      'Grown from': ({ id }) => cameFrom(id),
+      'What happened': ({ ending }) => words(ending),
+      'Gone since': ({ endedOn }) => day(endedOn),
+      'Notes on that': ({ endingNotes }) => endingNotes,
       'Own watering days': (plant) => own(plant, 'WATER')?.days,
       'Own watering days in winter': (plant) => winter(own(plant, 'WATER')),
       'Own fertilizer days': (plant) => own(plant, 'FERTILIZE')?.days,
@@ -142,6 +150,19 @@ export function toSpreadsheets(everything: Everything): Record<string, string> {
       'Plant ID': ({ plantId }) => plantId,
       'Pot ID': ({ containerId }) => containerId,
     }),
+    'cuttings.csv': toCsv<Everything['Propagation'][number]>(Propagation, {
+      Plant: ({ plantId }) => name.plant(plantId),
+      'Grown from': ({ plantId }) => cameFrom(plantId),
+      How: ({ method }) => words(method),
+      'Rooted in': ({ medium }) => (medium === 'LECA' ? 'LECA' : words(medium)),
+      Started: ({ startedOn }) => day(startedOn),
+      'Roots showing': ({ rootedOn }) => day(rootedOn),
+      'Ready to pot up': ({ readyOn }) => day(readyOn),
+      'Potted up': ({ pottedOn }) => day(pottedOn),
+      'What happened': ({ plantId }) => words(plantOf.get(plantId)?.ending ?? null),
+      'Gone since': ({ plantId }) => day(plantOf.get(plantId)?.endedOn ?? null),
+      'Plant ID': ({ plantId }) => plantId,
+    }),
     'soil-checks.csv': toCsv<Everything['SoilCheck'][number]>(SoilCheck, {
       Date: ({ checkedOn }) => day(checkedOn),
       Pot: ({ containerId }) => name.pot(containerId),
@@ -169,10 +190,11 @@ export const readMe = (missing: string[]) =>
 =========================
 
 To read in a spreadsheet:
-  plants.csv       each plant, and where it is now
+  plants.csv       each plant, and where it is now or what happened to it
   pots.csv         each pot
   care.csv         all care, oldest first
   moves.csv        where each plant has lived
+  cuttings.csv     plants grown from another, and when they rooted
   soil-checks.csv  how the soil felt
 
 photos/            every photo, as Potluck keeps it: up to 1600 pixels

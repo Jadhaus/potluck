@@ -39,6 +39,9 @@ const plant = (id: string, nickname: string, inside: Container | null): Plant =>
   schedule: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
   follows: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
   fit: null,
+  propagation: null,
+  parents: [],
+  ended: null,
   next: null,
 })
 
@@ -49,7 +52,7 @@ let refuse: { error: string; field?: string; already?: unknown } | undefined
 beforeEach(() => {
   localStorage.clear()
   window.location.hash = '#plants'
-  data = { '/api/locations': [], '/api/containers': [], '/api/plants': [], '/api/season': null }
+  data = { '/api/locations': [], '/api/containers': [], '/api/plants': [], '/api/plants/past': [], '/api/season': null }
   posts = []
   refuse = undefined
   vi.stubGlobal(

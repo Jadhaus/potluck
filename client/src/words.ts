@@ -334,6 +334,8 @@ export const dayWords = (day: string) =>
     timeZone: 'UTC',
   })
 
+/** Whole days from then until today. */
+export const daysSince = (day: string) => -daysTo(day)
 const daysTo = (day: string) => Math.round((Date.parse(day) - Date.parse(today())) / (24 * 60 * 60 * 1000))
 const nearDays = 180
 

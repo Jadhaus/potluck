@@ -1,7 +1,10 @@
 import {
   askOn,
+  cuttingDryness,
   guide,
+  mediumGuide,
   poleJobs,
+  propagationChecked,
   type CareEntry,
   type CareKind,
   type Due,
@@ -18,7 +21,7 @@ import { useState, type ReactNode } from 'react'
 import { api } from './api'
 import { fitReason } from './fit'
 import { read, type FormProps } from './forms'
-import { dryEnough, gardenWatering, guideOf, origin, strength } from './guide'
+import { dryEnough, gardenWatering, guideOf, isCuttingCare, origin, Sources, strength, Value } from './guide'
 import { Icon } from './pictures'
 import { Button, Fold, Form, GoRow, SelectField, TextField } from './ui'
 import {
@@ -34,9 +37,10 @@ import {
   whenWords,
 } from './words'
 
-const inWater = (plant: Plant) => plant.placement?.kind === 'WATER'
+/** Its water is changed: a plant in water, or a cutting in a jar. */
+const inWater = (plant: Plant) => plant.placement?.kind === 'WATER' || plant.next?.fertilizer === null
 const kindsFor = (plant: Plant): ScheduleKind[] =>
-  inWater(plant) ? ['CHANGE_WATER'] : ['WATER', 'FERTILIZE']
+  inWater(plant) ? ['CHANGE_WATER'] : isCuttingCare(plant) ? ['WATER'] : ['WATER', 'FERTILIZE']
 
 const winterMatters = (numbers: ScheduleNumbers | null) =>
   numbers !== null &&
@@ -263,7 +267,7 @@ export function NextUp(props: {
         ))}
       </ul>
       {forPot && (
-        <p className="-mt-2 text-[0.9375rem] text-muted">These dates are for the whole pot.</p>
+        <p className="-mt-2 text-[0.9375rem] text-muted">{next.fertilizer ? 'These dates are for the whole pot.' : 'This is for the whole jar.'}</p>
       )}
       {needsSeason(together) && !season && (
         <Button className="justify-self-start" onClick={onSeason}>
@@ -318,7 +322,7 @@ export function Schedules(props: {
   const set = (plant: Plant) => kindsFor(plant).some((kind) => plant.follows[kind])
   const [only, ...others] = shown
   // In a shared pot, each plant's own details have its guide. In water, only an old choice counts.
-  const guideRow = only && others.length === 0 && (only.guide || !inWater(only)) && (
+  const guideRow = only && others.length === 0 && (only.guide || !(inWater(only) || isCuttingCare(only))) && (
     <GoRow
       title="Care guide"
       value={only.guide ? capital(guide[only.guide].name) : 'Not chosen'}
@@ -326,7 +330,7 @@ export function Schedules(props: {
     />
   )
   if (isOutdoors(next)) return guideRow
-  const water = only && (only.schedule.WATER ?? only.schedule.CHANGE_WATER)
+  const water = only && only.schedule[inWater(only) ? 'CHANGE_WATER' : 'WATER']
   const summary =
     others.length > 0
       ? `${shown.length} plants`
@@ -400,10 +404,14 @@ type Follow = 'GUIDE' | 'OWN' | 'OFF'
 
 /** One job's number, and what winter does to it. */
 function useNumbers(kind: 'WATER' | 'FERTILIZE', plant: Plant) {
-  const guided = guideOf(plant) !== undefined
+  const byMedium = isCuttingCare(plant) && plant.propagation ? mediumGuide[plant.propagation.medium] : undefined
+  const guided = byMedium === undefined ? guideOf(plant) !== undefined : byMedium !== null
   // Someone's own number starts from the guide's.
   const start = plant.schedule[kind]
-  const [follow, setFollow] = useState<Follow>(guided ? (plant.follows[kind] ?? 'GUIDE') : 'OWN')
+  const follows = plant.follows[kind]
+  const [follow, setFollow] = useState<Follow>(
+    guided ? (follows === 'OWN' || follows === 'OFF' ? follows : 'GUIDE') : 'OWN',
+  )
   const [winter, setWinter] = useState<Winter>(
     start?.pausesInWinter ? 'PAUSED' : winterMatters(start) ? 'DIFFERENT' : 'SAME',
   )
@@ -447,7 +455,9 @@ function useNumbers(kind: 'WATER' | 'FERTILIZE', plant: Plant) {
           value={follow}
           onChange={(e) => setFollow(e.target.value as Follow)}
         >
-          <option value="GUIDE">Follow the care guide</option>
+          <option value="GUIDE">
+            {byMedium ? `Potluck's estimate (${every(byMedium.days)})` : 'Follow the care guide'}
+          </option>
           <option value="OWN">My own number</option>
           <option value="OFF">No date</option>
         </SelectField>
@@ -479,6 +489,8 @@ export function ScheduleForm(
   const water = useNumbers('WATER', plant)
   const fertilizer = useNumbers('FERTILIZE', plant)
   const name = nameAll(everything).plants.get(plant.id) ?? plantName(plant)
+  const medium = isCuttingCare(plant) ? plant.propagation?.medium : undefined
+  const byMedium = medium && mediumGuide[medium]
 
   async function save(data: FormData) {
     const days = readDays(data, 'CHANGE_WATER')
@@ -486,7 +498,7 @@ export function ScheduleForm(
       plant.id,
       inWater(plant)
         ? { CHANGE_WATER: days === null ? null : { days, winterDays: null, pausesInWinter: false } }
-        : { WATER: water.get(data), FERTILIZE: fertilizer.get(data) },
+        : { WATER: water.get(data), ...(!medium && { FERTILIZE: fertilizer.get(data) }) },
     )
     const result = { id: plant.id, message: `Schedule saved for ${name}.` }
     if (!everything.season && needsSeason([saved])) await onNeedsSeason(result)
@@ -497,7 +509,11 @@ export function ScheduleForm(
     <Form title={`Schedule for ${name}`} submit="Save schedule" onSubmit={save} onCancel={onCancel}>
       <p className="text-muted">
         Potluck uses your numbers as they are.{' '}
-        {inWater(plant)
+        {inWater(plant) && byMedium
+          ? `Leave it empty for Potluck's: fresh water ${every(byMedium.days)}.`
+          : medium && !inWater(plant)
+          ? "A cutting gets no fertilizer until it's potted up."
+          : inWater(plant)
           ? "Leave it empty if you don't want a date."
           : guideOf(plant)
             ? `The guide is for ${guideOf(plant)?.name}, and never changes them.`
@@ -507,13 +523,24 @@ export function ScheduleForm(
         <DaysField
           label="Days between water changes"
           name="CHANGE_WATER"
-          start={plant.schedule.CHANGE_WATER?.days}
+          start={plant.follows.CHANGE_WATER === 'MEDIUM' ? null : plant.schedule.CHANGE_WATER?.days}
         />
       ) : (
         <>
           {water.fields}
-          {fertilizer.fields}
+          {!medium && fertilizer.fields}
         </>
+      )}
+      {byMedium && (
+        <Fold as="h3" title="Where this number comes from">
+          <div className="grid gap-3">
+            <ul className="grid gap-3">
+              <Value fact={byMedium}>{capital(every(byMedium.days))}</Value>
+              {!inWater(plant) && <Value fact={cuttingDryness}>Water if {cuttingDryness.when}</Value>}
+            </ul>
+            <Sources of={byMedium.sources} checked={propagationChecked} />
+          </div>
+        </Fold>
       )}
     </Form>
   )

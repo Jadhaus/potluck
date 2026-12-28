@@ -19,6 +19,7 @@ export function readEverything(database: Database) {
         PoleSchedule: await tx.poleSchedule.findMany(),
         Plant: await tx.plant.findMany({ orderBy: { createdAt: 'asc' } }),
         PlantParent: await tx.plantParent.findMany(),
+        Propagation: await tx.propagation.findMany({ orderBy: { startedOn: 'asc' } }),
         Placement: await tx.placement.findMany({ orderBy: [{ startedOn: 'asc' }, { createdAt: 'asc' }] }),
         Schedule: await tx.schedule.findMany(),
         CareEntry: await tx.careEntry.findMany({ orderBy: [{ doneOn: 'asc' }, { createdAt: 'asc' }] }),

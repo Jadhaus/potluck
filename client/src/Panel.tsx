@@ -8,9 +8,11 @@ import type {
   Placement,
   Plant,
   PlantDetail,
+  PlantSummary,
 } from '@potluck/shared'
 import type { Everything } from './api'
 import { AlreadyDone, CorrectCare, LogCare, RemoveCare, WateredToday, type Subject } from './care'
+import { EditCutting, isGrowing, PotUp, StartCuttings, StopFollowing } from './cuttings'
 import { PlantDetails, PotDetails } from './Details'
 import {
   AddPlant,
@@ -26,6 +28,7 @@ import { GuideSheet } from './guide'
 import { JobSheet } from './Job'
 import { LogRoom } from './LogRoom'
 import { MyPlants } from './MyPlants'
+import { EndPlant, PastPlant, PastPlants } from './past'
 import { ComparePhotos, EditPhoto, Photos, RemovePhoto } from './photos'
 import { PoleSchedule } from './pole'
 import { needsSeason, ScheduleForm, SeasonForm } from './schedule'
@@ -41,11 +44,17 @@ export type Panel = { from?: Panel } & (
   | { show: 'add' }
   /** Leaving either goes to `back`. `run` is for adding one thing after another. */
   | { show: 'add-pot'; startIn?: Location | null; back?: Panel }
+  | { show: 'add-cutting'; parentId?: string; back?: Panel }
   | { show: 'add-plant'; potId?: string; back?: Panel; run?: true }
   | { show: 'next'; added: 'pot' | 'plant'; saved: Saved; potId: string | undefined }
   | { show: 'move'; plant: Plant }
   | { show: 'plant'; plant: Plant }
   | { show: 'edit-plant'; plant: Plant }
+  /** How it was grown. For a plant that isn't followed as a cutting, saving starts that. */
+  | { show: 'edit-cutting' | 'stop-following' | 'pot-up' | 'end-plant'; plant: Plant }
+  /** Plants that are gone. */
+  | { show: 'past-plants' }
+  | { show: 'past-plant'; plant: Plant }
   | { show: 'remove-plant'; plant: Plant; detail: PlantDetail }
   | { show: 'correct-stay'; plant: Plant; history: Placement[]; stay: Placement }
   | { show: 'remove-stay'; plant: Plant; history: Placement[]; stay: Placement }
@@ -125,9 +134,17 @@ export function OpenPanel(props: {
     onDone,
     onCancel: () => {
       const of = 'of' in panel ? panel.of : panel
-      if ('plant' in of) onward({ show: 'plant', plant: of.plant })
+      if ('plant' in of) onward({ show: of.plant.ended ? 'past-plant' : 'plant', plant: of.plant })
       if ('pot' in of) onward({ show: 'pot', pot: of.pot })
     },
+  }
+
+  /** To a parent, whether or not it's still here. */
+  const toRelative = ({ id }: PlantSummary) => {
+    const here = everything.plants.find((plant) => plant.id === id)
+    const gone = everything.past.find((plant) => plant.id === id)
+    if (here) visit({ show: 'plant', plant: here })
+    else if (gone) go({ show: 'past-plant', plant: gone, from: panel })
   }
 
   const onGuided = (saved: Saved) => onDone(saved, (now) => firstDate(now, saved))
@@ -135,7 +152,7 @@ export function OpenPanel(props: {
   /** Back to the photos, where the change can be seen. */
   const photoSaved = (of: Plant, message: string, photoId?: string, from?: Panel) =>
     onDone({ id: of.id, message }, (now) => {
-      const plant = now.plants.find(({ id }) => id === of.id)
+      const plant = [...now.plants, ...now.past].find(({ id }) => id === of.id)
       return plant && { show: 'photos', plant, photoId, from }
     })
 
@@ -143,9 +160,10 @@ export function OpenPanel(props: {
     case 'add':
       return (
         <Sheet title="What do you want to add?" onLeave={onClose}>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-3 gap-3">
             <Button onClick={() => go({ show: 'add-plant', back: panel })}>A plant</Button>
             <Button onClick={() => go({ show: 'add-pot', back: panel })}>A pot</Button>
+            <Button onClick={() => go({ show: 'add-cutting', back: panel })}>A cutting</Button>
           </div>
           <SheetActions>
             <Button onClick={onClose}>Cancel</Button>
@@ -162,6 +180,49 @@ export function OpenPanel(props: {
             onDone(saved, () => ({ show: 'next', added: 'pot', saved, potId: saved.id }))
           }
           onCancel={back ? () => go(back) : onClose}
+        />
+      )
+    }
+    case 'add-cutting': {
+      const { parentId, back } = panel
+      return <StartCuttings {...adding} parentId={parentId} onCancel={back ? () => go(back) : onClose} />
+    }
+    case 'edit-cutting':
+      return (
+        <EditCutting
+          {...changing}
+          plant={panel.plant}
+          onStop={() => go({ ...panel, show: 'stop-following' })}
+        />
+      )
+    case 'stop-following':
+      return <StopFollowing {...changing} plant={panel.plant} />
+    case 'pot-up':
+      return <PotUp {...changing} plant={panel.plant} />
+    case 'end-plant':
+      return <EndPlant {...changing} plant={panel.plant} how={isGrowing(panel.plant) ? 'DIED' : undefined} />
+    case 'past-plants':
+      return (
+        <PastPlants
+          everything={everything}
+          onPlant={(plant) => go({ show: 'past-plant', plant, from: panel })}
+          onClose={onClose}
+        />
+      )
+    case 'past-plant': {
+      const { plant } = panel
+      return (
+        <PastPlant
+          key={plant.id}
+          plant={plant}
+          everything={everything}
+          onDone={onDone}
+          onEdit={() => onward({ show: 'end-plant', plant })}
+          onCutting={() => onward({ show: 'edit-cutting', plant })}
+          onParent={toRelative}
+          onPhoto={(photo) => go({ show: 'photos', plant, photoId: photo.id, from: panel })}
+          onPhotoAdded={(photo) => photoSaved(plant, `Photo of ${plantName(plant)} added.`, photo.id, panel)}
+          {...leaving}
         />
       )
     }
@@ -219,6 +280,7 @@ export function OpenPanel(props: {
       const pot = everything.containers.find(({ id }) => id === plant.placement?.container?.id)
       return (
         <PlantDetails
+          key={plant.id}
           plant={plant}
           everything={everything}
           onSchedule={(plant) => go({ show: 'schedule', plant, back: panel })}
@@ -240,6 +302,17 @@ export function OpenPanel(props: {
           onRemove={(detail) => onward({ show: 'remove-plant', plant, detail })}
           onPhoto={(photo) => go({ show: 'photos', plant, photoId: photo.id, from: panel })}
           onPhotoAdded={(photo) => photoSaved(plant, `Photo of ${plantName(plant)} added.`, photo.id, panel)}
+          onStage={(saved) =>
+            onDone(saved, (now) => {
+              const updated = now.plants.find(({ id }) => id === plant.id)
+              return updated && { ...panel, plant: updated }
+            })
+          }
+          onPotUp={() => onward({ show: 'pot-up', plant })}
+          onCutting={() => onward({ show: 'edit-cutting', plant })}
+          onStartCutting={() => go({ show: 'add-cutting', parentId: plant.id, back: panel })}
+          onEnd={() => onward({ show: 'end-plant', plant })}
+          onParent={toRelative}
           onPot={pot && (() => visit({ show: 'pot', pot }))}
           {...leaving}
         />

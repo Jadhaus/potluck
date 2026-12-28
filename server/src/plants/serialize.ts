@@ -3,6 +3,7 @@ import {
   houseplant,
   isGuideKey,
   learnDays,
+  mediumGuide,
   poleDays,
   poleJobs,
   scheduleKinds,
@@ -19,13 +20,15 @@ import {
   type Plant as ApiPlant,
   type PlantDetail,
   type PlantSummary,
+  type PropagationMedium,
+  type Propagation as ApiPropagation,
   type Follows,
   type Schedule as ApiSchedule,
   type Season,
   type ScheduleKind,
   type ScheduleNumbers,
 } from '@potluck/shared'
-import type { Container, Location, Photo, Placement, Plant, Prisma, Schedule } from '../generated/prisma/client.js'
+import type { Container, Location, Photo, Placement, Plant, Prisma, Propagation, Schedule } from '../generated/prisma/client.js'
 import type { SoilChecks } from './soil.js'
 
 const newestFirst = [
@@ -38,8 +41,14 @@ export const photosNewestFirst = [
   { createdAt: 'desc' },
 ] satisfies Prisma.PhotoOrderByWithRelationInput[]
 
+/** The plants in a pot now, for whether it only has cuttings in it. */
+export const togetherInclude = {
+  where: { endedOn: null },
+  select: { plant: { select: { propagation: true } } },
+} satisfies Prisma.Container$placementsArgs
+
 const placementInclude = {
-  container: { include: { location: true } },
+  container: { include: { location: true, placements: togetherInclude } },
   location: true,
 } satisfies Prisma.PlacementInclude
 
@@ -66,6 +75,8 @@ export const plantInclude = {
   schedules: true,
   photos: { orderBy: photosNewestFirst, take: 1 },
   owner: true,
+  propagation: true,
+  parents: { include: { parent: true }, orderBy: { parentId: 'asc' } },
 } satisfies Prisma.PlantInclude
 
 const pole = { include: { schedules: true } } satisfies Prisma.Container$poleArgs
@@ -210,6 +221,37 @@ function fitted(
   return { numbers, fit: { usual, by, limited, learned } }
 }
 
+interface Stay {
+  kind: Placement['kind']
+  container: { placements: { plant: { propagation: Propagation | null } }[] } | null
+}
+
+/**
+ * What a cutting grows in, while that decides its care. Null for any other plant, and for one that
+ * shares its pot with a grown plant: that needs the usual care more than the cutting needs its own.
+ */
+export function mediumOf(propagation: Propagation | null, stay: Stay | undefined): PropagationMedium | null {
+  if (!propagation || propagation.pottedOn || !stay) return null
+  if (stay.kind === 'WATER') return 'WATER'
+  const together = stay.container?.placements ?? []
+  const allCuttings = together.every(({ plant }) => plant.propagation && !plant.propagation.pottedOn)
+  return allCuttings ? propagation.medium : null
+}
+
+/** Whether a pot is a jar of cuttings: its water is changed, and there's no soil. */
+export const isJar = (stay: Stay) =>
+  stay.container !== null &&
+  stay.container.placements.length > 0 &&
+  stay.container.placements.every(({ plant }) => mediumOf(plant.propagation, stay) === 'WATER')
+
+/** A cutting's numbers. It has no use for fertilizer until it has roots and a pot. */
+function fromMedium(medium: PropagationMedium, kind: ScheduleKind): ScheduleNumbers | null {
+  const days = mediumGuide[medium]?.days
+  const changes = kind === 'CHANGE_WATER'
+  if (!days || kind === 'FERTILIZE' || changes !== (medium === 'WATER')) return null
+  return { days, winterDays: null, pausesInWinter: false }
+}
+
 /** The numbers in use and whose they are. A person's own always win over the guide's. */
 export function toSchedule(
   plant: { guide: string | null; schedules: Schedule[] },
@@ -218,17 +260,24 @@ export function toSchedule(
   season: Season | null,
   /** From the pot's soil checks. */
   learned: number,
+  /** From mediumOf. */
+  medium: PropagationMedium | null,
 ) {
-  const fit = plant.schedules.some(({ kind }) => kind === 'WATER')
+  const fit = medium || plant.schedules.some(({ kind }) => kind === 'WATER')
     ? null
     : fitted(plant.guide, pot, season, learned)
   const all = scheduleKinds.map((kind) => {
     const own = plant.schedules.find((row) => row.kind === kind)
+    if (medium && kind === 'FERTILIZE') return { kind, numbers: null, follows: 'MEDIUM' as const }
     if (own) {
       const { days, winterDays, pausesInWinter } = own
       return days === null
         ? { kind, numbers: null, follows: 'OFF' as const }
         : { kind, numbers: { days, winterDays, pausesInWinter }, follows: 'OWN' as const }
+    }
+    if (medium) {
+      const numbers = fromMedium(medium, kind)
+      return { kind, numbers, follows: numbers && ('MEDIUM' as const) }
     }
     const numbers = (kind === 'WATER' && fit?.numbers) || fromGuide(plant.guide, kind)
     return { kind, numbers, follows: numbers && ('GUIDE' as const) }
@@ -239,6 +288,15 @@ export function toSchedule(
     fit: fit?.fit ?? null,
   }
 }
+
+const toPropagation = (row: Propagation): ApiPropagation => ({
+  method: row.method,
+  medium: row.medium,
+  startedOn: toDay(row.startedOn),
+  rootedOn: row.rootedOn && toDay(row.rootedOn),
+  readyOn: row.readyOn && toDay(row.readyOn),
+  pottedOn: row.pottedOn && toDay(row.pottedOn),
+})
 
 type Next = NextCare | undefined
 
@@ -264,7 +322,13 @@ export function toPlant(
     photoMonths: row.photoMonths,
     // Nobody would see the plant's jobs as theirs once its owner is gone.
     owner: row.owner && !row.owner.removedAt ? { id: row.owner.id, name: row.owner.name } : null,
-    ...toSchedule(row, current?.container, season, learned),
+    propagation: row.propagation && toPropagation(row.propagation),
+    parents: row.parents.map(({ parent }) => toPlantSummary(parent)),
+    ended:
+      row.ending && row.endedOn
+        ? { how: row.ending, on: toDay(row.endedOn), notes: row.endingNotes }
+        : null,
+    ...toSchedule(row, current?.container, season, learned, mediumOf(row.propagation, current)),
     next: next ?? null,
   }
 }

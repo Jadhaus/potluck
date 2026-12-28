@@ -1,4 +1,5 @@
 import type { Container, ContainerDetail, Plant, PlantDetail } from '@potluck/shared'
+import type { Prisma } from '../generated/prisma/client.js'
 import type { Database } from '../lib/database.js'
 import { RequestError } from '../lib/errors.js'
 import { careOfPlant, containerCare, lastWateringOf } from './care.js'
@@ -24,9 +25,20 @@ export async function listContainers(database: Database): Promise<Container[]> {
   return containers.map((container) => toContainer(container, next.get(container.id)))
 }
 
-export async function listPlants(database: Database): Promise<Plant[]> {
+/** Without the ones that are gone. */
+export const listPlants = (database: Database) => readPlants(database, { endedOn: null })
+
+/** Only the ones that are gone, latest first. */
+export const listPastPlants = (database: Database) =>
+  readPlants(database, { endedOn: { not: null } }, [{ endedOn: 'desc' }, { createdAt: 'desc' }])
+
+async function readPlants(
+  database: Database,
+  where: Prisma.PlantWhereInput,
+  orderBy: Prisma.PlantOrderByWithRelationInput[] = [{ createdAt: 'asc' }],
+): Promise<Plant[]> {
   const [plants, next, season, checks] = await Promise.all([
-    database.plant.findMany({ orderBy: { createdAt: 'asc' }, include: plantInclude }),
+    database.plant.findMany({ where, orderBy, include: plantInclude }),
     nextCare(database),
     readSeason(database),
     readSoilChecks(database),

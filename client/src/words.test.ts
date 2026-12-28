@@ -86,13 +86,16 @@ describe('telling pots and plants apart', () => {
     schedule: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
     follows: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
     fit: null,
+    propagation: null,
+    parents: [],
+    ended: null,
     next: null,
   })
   const all = (containers: Container[], plants: Plant[] = []) => ({
     locations: [kitchen, office],
     containers,
     plants,
-    season: null,
+    past: [], season: null,
   })
   const potNames = (containers: Container[], plants?: Plant[]) => [
     ...nameAll(all(containers, plants)).pots.values(),

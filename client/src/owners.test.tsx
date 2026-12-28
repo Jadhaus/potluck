@@ -45,6 +45,9 @@ function add(name: string, owners: ((typeof kim) | null)[]) {
     schedule: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
     follows: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
     fit: null,
+    propagation: null,
+    parents: [],
+    ended: null,
     next,
   }))
   containers.push({ ...pot, heightMm: null, hasDrainage: null, soil: null, soilMix: null, light: null, pole: null, plants: inside, lastWatering: null, next })
@@ -72,6 +75,7 @@ beforeEach(() => {
         '/api/locations': [kitchen],
         '/api/containers': containers,
         '/api/plants': plants,
+        '/api/plants/past': [],
         '/api/season': null,
       }
       const detail = { ...plants.find(({ id }) => path.endsWith(id)), history: [], care: [] }

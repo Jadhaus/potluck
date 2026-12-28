@@ -1,10 +1,12 @@
 import {
+  cuttingDryness,
   findGuide,
   guide,
   guideChecked,
   guideKeys,
   houseplant,
   isGuideKey,
+  mediumGuide,
   place,
   type Basis,
   type Container,
@@ -38,8 +40,25 @@ export function gardenWatering(plant: Plant | undefined): string | undefined {
   return entry && entry.garden ? entry.watering.when : undefined
 }
 
+/** Whether what a cutting grows in sets its care, not what kind of plant it is. */
+export const isCuttingCare = (plant: Plant) => plant.follows.FERTILIZE === 'MEDIUM'
+
+const cuttingsIn = {
+  WATER: 'cuttings in water',
+  SOIL: 'cuttings in soil',
+  MOSS: 'cuttings in moss',
+  PERLITE: 'cuttings in perlite',
+  LECA: 'cuttings in LECA',
+  OTHER: 'cuttings',
+}
+
 /** Whose number a date used, such as "Potluck's estimate for hoya". Nothing if it's their own. */
 export function origin(due: Dated, kind: JobKind, plant: Plant | undefined): string {
+  const medium = plant?.propagation?.medium
+  if ((kind === 'WATER' || kind === 'CHANGE_WATER') && plant?.follows[kind] === 'MEDIUM' && medium) {
+    const from = mediumGuide[medium]?.basis === 'SOURCE' ? 'from a source for' : "Potluck's estimate for"
+    return `${from} ${cuttingsIn[medium]}`
+  }
   const entry = guideOf(plant)
   if (!entry || (kind !== 'WATER' && kind !== 'FERTILIZE') || plant?.follows[kind] !== 'GUIDE') return ''
   const { name, water, winterWater, fertilizer, winterFertilizer } = entry
@@ -64,6 +83,7 @@ export function origin(due: Dated, kind: JobKind, plant: Plant | undefined): str
 
 /** What the soil should be like before watering, such as "the surface is dry". */
 export function dryEnough(plant: Plant | undefined, winterNow: boolean): string | undefined {
+  if (plant && isCuttingCare(plant)) return cuttingDryness.when
   const entry = guideOf(plant)
   if (!entry) return undefined
   const { dryness, winterDryness } = entry
@@ -479,7 +499,8 @@ export function GuideSheet(props: {
 }) {
   const { plant, pot, onBack } = props
   const entry: GuideEntry | GardenEntry = guide[plant.guide]
-  const inWater = plant.placement?.kind === 'WATER'
+  const cutting = isCuttingCare(plant)
+  const inWater = plant.placement?.kind === 'WATER' || cutting
   // Its watering and fertilizer advice is for soil.
   const differs = [...(inWater ? [] : entry.differs), ...(place[plant.guide].differs ?? [])]
   const sources = [
@@ -492,7 +513,11 @@ export function GuideSheet(props: {
     <Sheet title={`Care guide: ${capital(entry.name)}`} onLeave={onBack}>
       {entry.limits && <p>{entry.limits}</p>}
       {inWater && (
-        <p>The guide's watering and fertilizer advice is for soil, so it isn't used here.</p>
+        <p>
+          {cutting
+            ? "It's still growing roots, so the guide's watering and fertilizer advice isn't used until it's potted up."
+            : "The guide's watering and fertilizer advice is for soil, so it isn't used here."}
+        </p>
       )}
       {!inWater && !entry.garden && <OwnChoice plant={plant} />}
       <div className="-mt-2 divide-y divide-line border-b border-line">

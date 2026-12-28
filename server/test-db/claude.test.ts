@@ -368,4 +368,37 @@ describe('making changes', () => {
     expect(future).toMatchObject({ refused: true, text: "The date can't be in the future." })
     expect(await database.careEntry.count()).toBe(before)
   })
+
+  it('follows a cutting from its parent to a pot, and says when one is gone', async () => {
+    const { plant } = await pothos()
+    await allow(kim, 'CHANGE')
+    const call = await connect(kim)
+    const added = await call('add_cuttings', {
+      parentIds: [plant.id],
+      method: 'STEM_CUTTING',
+      medium: 'WATER',
+      on: day(10),
+      count: 2,
+      to: { kind: 'NEW', together: true, locationId: null },
+    })
+    const [one, two] = added.data.saved
+    expect(one.saved).toMatchObject({ name: 'Goldie cutting', grownFrom: [{ name: 'Goldie' }], cutting: { medium: 'WATER' } })
+    const { data: jar } = await call('get_pot', { potId: one.livesIn.container.id })
+    expect(jar.next).toMatchObject([{ job: 'CHANGE_WATER', numbersFrom: expect.stringMatching(/^What it's growing roots in/) }])
+
+    await call('update_cutting', { plantId: one.saved.plantId, rootedOn: day(2) })
+    const { data: pot } = await call('add_pot', { type: 'POT' })
+    const potted = await call('pot_up_cutting', {
+      plantId: one.saved.plantId,
+      to: { kind: 'CONTAINER', containerId: pot.saved.potId },
+      watered: true,
+    })
+    expect(potted.data.saved.cutting).toMatchObject({ rootedOn: day(2), pottedOn: day(0) })
+    const [watering] = await database.careEntry.findMany({ where: { containerId: pot.saved.potId }, include: { doneBy: true } })
+    expect(watering).toMatchObject({ source: 'ASSISTANT', doneBy: { name: 'Kim' } })
+
+    const gone = await call('end_plant', { plantId: two.saved.plantId, how: 'DIED' })
+    expect(gone.data.saved.gone).toEqual({ how: 'DIED', on: day(0), notes: null })
+    expect((await call('find_plants', { search: 'cutting 2' })).data).toEqual([])
+  })
 })

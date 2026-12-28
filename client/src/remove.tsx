@@ -53,8 +53,8 @@ export function RemovePlant(props: FormProps & { plant: Plant; detail: PlantDeta
         . It can't be undone.
       </p>
       <p>
-        Only remove a plant you added by mistake. If it died or went to a new home, keep it, so its
-        history isn't lost.
+        Only remove a plant you added by mistake. If it died or went to a new home, choose “Died or
+        gone” instead, so its history isn't lost.
       </p>
     </Form>
   )

@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { fitRuleKeys, soilFeels, soilMixes, windowDistances, windows } from './fit.js'
 import { guideKeys } from './guide.js'
 import { poleJobs, poleMaterials } from './pole.js'
+import { propagationMedia, propagationMethods } from './propagation.js'
 
 export const environments = ['INDOOR', 'OUTDOOR'] as const
 export const containerTypes = [
@@ -113,6 +114,64 @@ export const plantInput = z
     message: 'Give the plant a nickname or a species.',
     path: ['nickname'],
   })
+
+const propagation = z.object({
+  method: z.enum(propagationMethods),
+  /** What it grows roots in, which decides its care until it's potted up. */
+  medium: z.enum(propagationMedia),
+  startedOn: day,
+  /** Each is null when it hasn't happened yet, or nobody saw the day. */
+  rootedOn: day.nullable(),
+  readyOn: day.nullable(),
+  pottedOn: day.nullable(),
+})
+/** One for a cutting, two for a cross. */
+const parentIds = z
+  .array(id)
+  .max(2)
+  .refine((ids) => new Set(ids).size === ids.length, 'Pick each parent once.')
+
+/** Adds cuttings from one plant, each as a plant of its own. */
+export const cuttingsInput = z
+  .strictObject({
+    /** What isn't given comes from the parent: its species, guide and owner, and a name made from its own. */
+    parentIds,
+    nickname: text(90).nullish(),
+    species: text(200).nullish(),
+    guide: guideKey.nullish(),
+    ownerId: id.nullish(),
+    method: z.enum(propagationMethods),
+    medium: z.enum(propagationMedia),
+    on: day,
+    count: z.number().int().min(1).max(20),
+    /** NEW makes what they grow in: one to share, or one each. */
+    to: z.union([
+      destination,
+      z.strictObject({ kind: z.literal('NEW'), together: z.boolean(), locationId: id.nullable() }),
+    ]),
+  })
+  .refine(({ parentIds, nickname, species }) => parentIds.length > 0 || nickname || species, {
+    message: 'Pick the plant it came from, or give it a nickname or a species.',
+    path: ['nickname'],
+  })
+
+/** Changes what's known. For a plant that isn't followed as a cutting yet, it needs the first three. */
+export const propagationPatch = z.strictObject({ ...propagation.shape, parentIds }).partial()
+
+/** `to` is null when it stays in the pot it's in. */
+export const potUpInput = z.strictObject({
+  on: day,
+  to: destination.nullable(),
+  /** It got water in its new pot that day. */
+  watered: z.boolean(),
+})
+
+export const plantEndings = ['DIED', 'GIVEN_AWAY', 'SOLD', 'LOST'] as const
+export const endingInput = z.strictObject({
+  how: z.enum(plantEndings),
+  on: day,
+  notes: text(1000).nullable(),
+})
 
 /** CHANGE_WATER is only for a plant in water. It's logged as WATER, but has its own number. */
 export const scheduleKinds = ['WATER', 'FERTILIZE', 'CHANGE_WATER'] as const
@@ -312,15 +371,21 @@ const dueSchema = z.union([
 export const nextCareSchema = z.object({
   /** For a plant in water, when to change it. */
   water: dueSchema,
-  /** Null for a plant in water. */
+  /** Null for a plant in water, and for a jar of cuttings in water. */
   fertilizer: dueSchema.nullable(),
   /** Null without a moss pole. Apart from watering, because a pole dries out faster than soil. */
   pole: z.record(z.enum(poleJobs), dueSchema).nullable(),
 })
 /** The numbers in use, wherever they came from. */
 const scheduleSchema = z.record(z.enum(scheduleKinds), numbers.nullable())
-/** Whose numbers those are. OFF means no date is wanted, and null that there's no number. */
-const followsSchema = z.record(z.enum(scheduleKinds), z.enum(['OWN', 'GUIDE', 'OFF']).nullable())
+/**
+ * Whose numbers those are. OFF means no date is wanted, and null that there's no number. MEDIUM is a
+ * cutting's, from what it grows in. Its fertilizer is always that with no number: it gets none yet.
+ */
+const followsSchema = z.record(
+  z.enum(scheduleKinds),
+  z.enum(['OWN', 'GUIDE', 'MEDIUM', 'OFF']).nullable(),
+)
 
 /** A picture of a plant. The picture itself is at /api/photos/:id, or /api/photos/:id/small. */
 export const photoSchema = z.object({ id, on: day, width: z.number(), height: z.number() })
@@ -351,6 +416,12 @@ export const plantSchema = plantSummary.extend({
   photoMonths: z.number().nullable(),
   /** Whose it is, or null when it's shared. */
   owner: z.object({ id, name: z.string() }).nullable(),
+  /** How it was grown from another plant, if it was. */
+  propagation: propagation.nullable(),
+  /** The plants it came from, which may be gone by now. */
+  parents: z.array(plantSummary),
+  /** Set once it's gone. Those aren't in the list of plants. */
+  ended: z.object({ how: z.enum(plantEndings), on: day, notes: z.string().nullable() }).nullable(),
   schedule: scheduleSchema,
   follows: followsSchema,
   /**
@@ -412,6 +483,12 @@ export type ContainerSummary = z.infer<typeof containerSummary>
 export type ContainerDetail = z.infer<typeof containerDetailSchema>
 export type ContainerInput = z.infer<typeof containerInput>
 export type Destination = z.infer<typeof destination>
+export type Propagation = z.infer<typeof propagation>
+export type CuttingsInput = z.infer<typeof cuttingsInput>
+export type PropagationPatch = z.infer<typeof propagationPatch>
+export type PotUpInput = z.infer<typeof potUpInput>
+export type EndingInput = z.infer<typeof endingInput>
+export type PlantEnding = EndingInput['how']
 export type Placement = z.infer<typeof placementSchema>
 export type Plant = z.infer<typeof plantSchema>
 export type PlantSummary = z.infer<typeof plantSummary>

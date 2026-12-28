@@ -76,7 +76,9 @@ export async function checkSoil(
   if (!(await database.container.findUnique({ where: { id: containerId } }))) {
     throw new RequestError(404, "That pot doesn't exist.")
   }
-  const due = (await nextCare(database)).get(containerId)?.water
+  const next = (await nextCare(database)).get(containerId)
+  if (next && !next.fertilizer) throw new RequestError(409, 'There is no soil in a jar of cuttings.')
+  const due = next?.water
   if (!due || due.on === null || due.plantId === null) {
     throw new RequestError(409, "This pot has no watering date, so there's nothing to check against.")
   }
@@ -97,10 +99,11 @@ export async function checkSoil(
     })
     const plant = await tx.plant.findUniqueOrThrow({
       where: { id: plantId },
-      include: { schedules: { where: { kind: 'WATER' } } },
+      include: { schedules: { where: { kind: 'WATER' } }, propagation: true },
     })
-    // Someone's own number stays exactly as it is.
-    const canLearn = counted === 0 && plant.schedules.length === 0
+    // Someone's own number stays exactly as it is, and a cutting's isn't about its pot.
+    const growing = plant.propagation && !plant.propagation.pottedOn
+    const canLearn = counted === 0 && plant.schedules.length === 0 && !growing
     const learned = (await readSoilChecks(tx)).get(containerId)?.learned ?? 0
     const step = canLearn ? limitSteps(learned + says) - learned : 0
 

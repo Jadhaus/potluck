@@ -8,12 +8,15 @@ import type {
   Placement,
   Plant,
   PlantDetail,
+  PlantSummary,
 } from '@potluck/shared'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { api, ApiError, type Everything } from './api'
 import { idOf, nameOf, target, type Subject } from './care'
+import { CuttingBlock, HowItStarted, isGrowing } from './cuttings'
 import { wouldHelp } from './fit'
 import type { Saved } from './forms'
+import { Lived, useLoaded } from './lived'
 import { useMe, useOwnerWords } from './owners'
 import { PoleRow } from './pole'
 import { Icon } from './pictures'
@@ -40,21 +43,6 @@ import {
   titleOf,
   today,
 } from './words'
-
-export function useLoaded<T>(get: (id: string) => Promise<T>, id: string) {
-  const [state, setState] = useState<T | 'loading' | 'failed'>('loading')
-  useEffect(() => {
-    let current = true
-    get(id).then(
-      (loaded) => current && setState(loaded),
-      () => current && setState('failed'),
-    )
-    return () => {
-      current = false
-    }
-  }, [get, id])
-  return state
-}
 
 interface DetailsProps {
   everything: Everything
@@ -138,14 +126,20 @@ export function PlantDetails(
     onRemove: (detail: PlantDetail) => void
     onPhoto: (photo: Photo) => void
     onPhotoAdded: (photo: Photo) => Promise<void>
+    onStage: (saved: Saved) => Promise<void>
+    onPotUp: () => void
+    /** How it was grown: corrects it, or starts following it. */
+    onCutting: () => void
+    onStartCutting: () => void
+    onEnd: () => void
+    onParent: (parent: PlantSummary) => void
   },
 ) {
   const { plant, everything } = props
   const state = useLoaded<PlantDetail>(api.plant, plant.id)
   const detail = typeof state === 'object' ? state : undefined
-  const stays =
-    detail?.history.map((stay) => ({ stay, ...pastPlace(stay, plant.id, everything) })) ?? []
-  const correct = numbered(stays.map(({ stay, name }) => `Correct ${name}, ${stayWords(stay)}`))
+  const { propagation } = plant
+  const growing = isGrowing(plant)
 
   const potId = plant.placement?.container?.id
   function whichPot({ container }: CareEntry) {
@@ -158,6 +152,7 @@ export function PlantDetails(
   const pot = everything.containers.find(({ id }) => id === potId)
   const together = pot ? plantsIn(pot.id, everything.plants) : [plant]
   const shared = together.length > 1
+  const jar = (pot ?? plant).next?.fertilizer === null
   const ownerWords = useOwnerWords()
   const title = titleOf(plant.id, everything)
   const room = plant.placement?.location
@@ -169,7 +164,7 @@ export function PlantDetails(
       about={[title.tie, plant.nickname && plant.species, room && locationWords(room), ownerWords([plant])].filter(Boolean).join('\u00a0· ')}
       water={{
         of: pot ? { pot } : { plant },
-        words: shared ? 'Water the pot' : 'Water',
+        words: jar ? 'Fresh water' : shared ? 'Water the pot' : 'Water',
       }}
       next={(pot ?? plant).next}
       pot={pot}
@@ -181,51 +176,65 @@ export function PlantDetails(
       care={detail && <Care care={detail.care} where={whichPot} onCorrect={props.onCorrectCare} />}
       last={detail && lastCare(detail.care)[0]}
       onRemove={detail && (() => props.onRemove(detail))}
+      quiet={
+        <>
+          {!propagation && (
+            <Button look="quiet" onClick={props.onCutting}>
+              It's a cutting
+            </Button>
+          )}
+          {!growing && (
+            <Button look="quiet" onClick={props.onEnd}>
+              Died or gone
+            </Button>
+          )}
+        </>
+      }
       top={
-        detail && (
-          <PhotoStrip
-            plant={plant}
-            photos={detail.photos}
-            onOpen={props.onPhoto}
-            onAdded={props.onPhotoAdded}
-          />
-        )
+        <>
+          {growing && (
+            <CuttingBlock
+              plant={plant}
+              onStage={props.onStage}
+              onPotUp={props.onPotUp}
+              onEdit={props.onCutting}
+              onEnd={props.onEnd}
+            />
+          )}
+          {detail && (
+            <PhotoStrip
+              plant={plant}
+              photos={detail.photos}
+              onOpen={props.onPhoto}
+              onAdded={props.onPhotoAdded}
+            />
+          )}
+        </>
       }
     >
       {pot && props.onPot && (
         <GoRow title="Its pot" value={pot.name ?? describeContainer(pot)} onClick={props.onPot} />
       )}
-      {detail && (
-        <Fold as="h3" title="Where it has lived" value={placeCount(stays.length)}>
-          <ol className="grid gap-3">
-            {stays.map(({ stay, name, facts }, i) => (
-              <li key={stay.id} className={line}>
-                <div className="min-w-0 flex-1">
-                  <span className="font-semibold">{name}</span>
-                  {facts.length > 0 && (
-                    <span className="block text-muted">{facts.join('\u00a0· ')}</span>
-                  )}
-                  <span className="block text-muted">
-                    {[stayWords(stay), stay.withClaude && 'logged with Claude'].filter(Boolean).join('\u00a0· ')}
-                  </span>
-                </div>
-                <Button
-                  look="quiet"
-                  aria-label={correct[i]}
-                  onClick={() => props.onCorrect(detail.history, stay)}
-                >
-                  Correct
-                </Button>
-              </li>
-            ))}
-          </ol>
+      {plant.parents.map((parent) => (
+        <GoRow key={parent.id} title="Grown from" value={plantName(parent)} onClick={() => props.onParent(parent)} />
+      ))}
+      {propagation && !growing && (
+        <Fold as="h3" title="How it started" value={dayWords(propagation.startedOn)}>
+          <HowItStarted plant={{ ...plant, propagation }} onEdit={props.onCutting} />
         </Fold>
+      )}
+      {!growing && <GoRow title="Start a cutting" value="" onClick={props.onStartCutting} />}
+      {detail && (
+        <Lived
+          plant={plant}
+          history={detail.history}
+          everything={everything}
+          onCorrect={(stay) => props.onCorrect(detail.history, stay)}
+        />
       )}
     </Frame>
   )
 }
-
-const placeCount = (count: number) => (count === 1 ? '1 place' : `${count} places`)
 
 /** What's known about a pot, its care, and every plant that has lived in it. */
 export function PotDetails(
@@ -249,7 +258,7 @@ export function PotDetails(
       {...props}
       name={title.name}
       about={[title.tie, potDetails(pot, everything.plants)].filter(Boolean).join('\u00a0· ')}
-      water={inside.length > 0 && { of: { pot }, words: 'Water' }}
+      water={inside.length > 0 && { of: { pot }, words: pot.next?.fertilizer === null ? 'Fresh water' : 'Water' }}
       next={pot.next}
       together={inside}
       shown={inside}
@@ -407,6 +416,8 @@ function Frame(props: {
   onClose: () => void
   closeWords?: string
   top?: ReactNode
+  /** Beside Remove, for what's rarely needed. */
+  quiet?: ReactNode
   children: ReactNode
 }) {
   const { state, water, next, pot, together, shown, forPot = false, care } = props
@@ -472,14 +483,12 @@ function Frame(props: {
       </div>
       {state === 'loading' && <p role="status">Loading…</p>}
       {state === 'failed' && <p role="alert">Couldn't load the history. Close this and try again.</p>}
-      <Button
-        look="quiet"
-        className="justify-self-start"
-        disabled={!props.onRemove}
-        onClick={props.onRemove}
-      >
-        Remove
-      </Button>
+      <div className="flex flex-wrap gap-x-5">
+        {props.quiet}
+        <Button look="quiet" disabled={!props.onRemove} onClick={props.onRemove}>
+          Remove
+        </Button>
+      </div>
       <SheetActions>
         <Button onClick={props.onEdit}>Edit</Button>
         {water && props.action}

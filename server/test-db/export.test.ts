@@ -63,6 +63,11 @@ describe('the export', () => {
     await log('2026-01-15', '=1+1')
     await log('2026-02-10')
     await post(`/plants/${ivy.id}/moves`, { to: { kind: 'CONTAINER', containerId: plain.id }, on: '2026-03-01' })
+    await api
+      .patch(`/api/plants/${basil.id}/propagation`)
+      .send({ parentIds: [ivy.id], method: 'STEM_CUTTING', medium: 'LECA', startedOn: '2026-01-10', pottedOn: '2026-02-01' })
+      .expect(200)
+    await api.put(`/api/plants/${basil.id}/ending`).send({ how: 'GIVEN_AWAY', on: '2026-03-05', notes: 'To a friend' }).expect(200)
     const picture = await sharp({ create: { width: 40, height: 20, channels: 3, background: '#3f8f4c' } }).jpeg().toBuffer()
     const { body: photo } = await api
       .post(`/api/plants/${ivy.id}/photos?on=2026-03-02`)
@@ -75,10 +80,13 @@ describe('the export', () => {
     expect(res.headers['cache-control']).toBe('private, no-store')
 
     expect(rows('plants.csv')).toEqual([
-      `Ivy/1,Hedera helix,,Shared,,Pot,Pot with Ivy/1,2026-03-01,,,,,${ivy.id}`,
-      `Basil,,,Shared,Kitchen,Pot,"Blue, chipped",2026-02-01,,,,,${basil.id}`,
+      `Ivy/1,Hedera helix,,Shared,,Pot,Pot with Ivy/1,2026-03-01,,,,,,,,,${ivy.id}`,
+      `Basil,,,Shared,,,,,Ivy/1,Given away,2026-03-05,To a friend,,,,,${basil.id}`,
     ])
-    expect(rows('pots.csv')[0]).toMatch(/^"Blue, chipped",Basil,Kitchen,Pot,Terracotta,/)
+    expect(rows('cuttings.csv')).toEqual([
+      `Basil,Ivy/1,Stem cutting,LECA,2026-01-10,,,2026-02-01,Given away,2026-03-05,${basil.id}`,
+    ])
+    expect(rows('pots.csv')[0]).toMatch(/^"Blue, chipped",,Kitchen,Pot,Terracotta,/)
     // Each job names the plants that were in the pot that day.
     expect(rows('care.csv').map((row) => row.split(',"Blue')[0])).toEqual([
       '2025-12-30,Water,Ivy/1',

@@ -12,7 +12,7 @@ import type { Database } from '../lib/database.js'
 import { earliest, nextDue } from './due.js'
 import { postponements } from './postpone.js'
 import { readSeason } from './schedule.js'
-import { toDay, toPole, toSchedule } from './serialize.js'
+import { isJar, mediumOf, toDay, togetherInclude, toPole, toSchedule } from './serialize.js'
 import { readSoilChecks } from './soil.js'
 
 type Job = 'water' | 'fertilizer' | PoleJob
@@ -91,9 +91,15 @@ export async function nextCare(database: Database): Promise<Map<string, NextCare
       orderBy: { createdAt: 'asc' },
       include: {
         schedules: true,
+        propagation: true,
         placements: {
           where: { endedOn: null },
-          include: { location: true, container: { include: { location: true, pole: { include: { schedules: true } } } } },
+          include: {
+            location: true,
+            container: {
+              include: { location: true, pole: { include: { schedules: true } }, placements: togetherInclude },
+            },
+          },
         },
       },
     }),
@@ -126,11 +132,14 @@ export async function nextCare(database: Database): Promise<Map<string, NextCare
     last: string | undefined,
     at: string,
   ): Due {
-    const pot = plant.placements[0]?.container
+    const [stay] = plant.placements
+    const pot = stay?.container
+    const medium = mediumOf(plant.propagation, stay)
     const learned = checks.get(pot?.id ?? '')?.learned ?? 0
-    const { schedule, follows, fit } = toSchedule(plant, pot, season, learned)
+    const { schedule, follows, fit } = toSchedule(plant, pot, season, learned, medium)
     const numbers = schedule[kind]
-    if (follows[kind] === 'OFF') return noDate('NOT_WANTED')
+    // A cutting gets no fertilizer yet, which isn't a number anyone is missing.
+    if (follows[kind] === 'OFF' || (medium && kind === 'FERTILIZE')) return noDate('NOT_WANTED')
     if (!numbers) return noDate('NO_NUMBER')
     if (!last) return noDate('NEVER_DONE')
     const { from, postponed, next } = count(at, kind, last, (from) =>
@@ -165,7 +174,7 @@ export async function nextCare(database: Database): Promise<Map<string, NextCare
 
   const next = new Map<string, NextCare>()
   const poles = new Map<string, NextCare['pole']>()
-  const inPots = new Map<string, { plantId: string; water: Due; fertilizer: Due }[]>()
+  const inPots = new Map<string, { plantId: string; water: Due; fertilizer: Due | null }[]>()
   for (const plant of plants) {
     const { id } = plant
     const [stay] = plant.placements
@@ -182,10 +191,14 @@ export async function nextCare(database: Database): Promise<Map<string, NextCare
       const pot = ofPots.get(container.id)
       const together = inPots.get(container.id) ?? []
       if (together.length === 0) poles.set(container.id, poleDue(container))
+      const jar = isJar(stay)
+      // A cutting goes into fresh water or a damp mix on its first day.
+      const wet = mediumOf(plant.propagation, stay) ? toDay(stay.startedOn) : undefined
+      const watered = later(later(own?.water, pot?.water), wet)
       together.push({
         plantId: id,
-        water: due(plant, 'WATER', later(own?.water, pot?.water), container.id),
-        fertilizer: due(plant, 'FERTILIZE', later(own?.fertilizer, pot?.fertilizer), container.id),
+        water: due(plant, jar ? 'CHANGE_WATER' : 'WATER', watered, container.id),
+        fertilizer: jar ? null : due(plant, 'FERTILIZE', later(own?.fertilizer, pot?.fertilizer), container.id),
       })
       inPots.set(container.id, together)
     } else {
@@ -198,7 +211,10 @@ export async function nextCare(database: Database): Promise<Map<string, NextCare
   for (const [potId, together] of inPots) {
     const first = {
       water: earliest(together.map(({ plantId, water }) => ({ plantId, due: water }))),
-      fertilizer: earliest(together.map(({ plantId, fertilizer }) => ({ plantId, due: fertilizer }))),
+      // A jar of cuttings has none.
+      fertilizer: together.some(({ fertilizer }) => fertilizer)
+        ? earliest(together.flatMap(({ plantId, fertilizer }) => (fertilizer ? [{ plantId, due: fertilizer }] : [])))
+        : null,
       pole: poles.get(potId) ?? null,
     }
     next.set(potId, first)

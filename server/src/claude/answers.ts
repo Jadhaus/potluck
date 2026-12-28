@@ -1,7 +1,9 @@
 import {
   askOn,
+  cuttingDryness,
   fitRules,
   houseplant,
+  mediumGuide,
   poleGuide,
   poleJobs,
   type Already,
@@ -88,6 +90,9 @@ export function explain(due: Due, job: JobKind, { plants, pot }: Place) {
   const plant = plants.find(({ id }) => id === due.plantId)
   const entry = plant?.guide ? houseplant(plant.guide) : undefined
   const byGuide = !isPoleJob(job) && plant?.follows[job] === 'GUIDE'
+  const medium = !isPoleJob(job) && plant?.follows[job] === 'MEDIUM' ? plant.propagation?.medium : undefined
+  // Whoever's number it is, a cutting's soil is judged as a cutting's.
+  const growing = plant?.follows.FERTILIZE === 'MEDIUM'
   const byPotluck = isPoleJob(job) && !pot?.pole?.own.includes(job)
   return {
     day: askOn(due),
@@ -101,7 +106,9 @@ export function explain(due: Due, job: JobKind, { plants, pot }: Place) {
       ? `Potluck's care guide for ${entry?.name}`
       : byPotluck
         ? `Potluck's estimate. ${poleGuide[job].note}`
-        : 'Set by someone here',
+        : medium
+          ? `What it's growing roots in. ${mediumGuide[medium]?.note ?? ''}`.trim()
+          : 'Set by someone here',
     // In a shared pot, the plant that needs it first sets the date.
     forPlant: plants.length > 1 && plant ? nameOf(plant) : undefined,
     plantsNotCounted: due.uncounted.length
@@ -127,7 +134,9 @@ export function explain(due: Due, job: JobKind, { plants, pot }: Place) {
         : `Skipped on ${due.postponed.on}, so it counts from then`
       : undefined,
     checkFirst:
-      job === 'WATER' && entry
+      job === 'WATER' && growing
+        ? `Water if ${cuttingDryness.when}`
+        : job === 'WATER' && entry
         ? `Water if ${((due.winterNow && entry.winterDryness) || entry.dryness).when}`
         : undefined,
     strength: job === 'FERTILIZE' && byGuide ? entry?.strength?.amount : undefined,
@@ -140,6 +149,11 @@ export const toPlantAnswer = (plant: Plant) => ({
   species: plant.species ?? undefined,
   careGuide: plant.guide ?? undefined,
   owner: plant.owner?.name ?? 'shared',
+  cutting: plant.propagation ?? undefined,
+  grownFrom: plant.parents.length
+    ? plant.parents.map((parent) => ({ plantId: parent.id, name: nameOf(parent) }))
+    : undefined,
+  gone: plant.ended ?? undefined,
 })
 
 export function toCareAnswer(entry: CareEntry) {

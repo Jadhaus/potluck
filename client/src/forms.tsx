@@ -166,6 +166,8 @@ export function PotForm(props: FormProps & { pot?: Container; startIn?: Location
   const { everything, pot, startIn, onDone, onCancel } = props
   const location = useLocationPicker(everything.locations, pot ? pot.location : startIn)
   const width = useWidth(pot?.diameterMm ?? null)
+  const [mix, setMix] = useState<string>(pot?.soilMix ?? '')
+  const note = pot?.soil
   const light = pot && location.value === (pot.location?.id ?? '') ? pot.light : null
   const leftBehind = !light && Boolean(pot?.light)
   const drainage = { true: 'yes', false: 'no', null: '' }[String(pot?.hasDrainage ?? null)]
@@ -217,6 +219,20 @@ export function PotForm(props: FormProps & { pot?: Container; startIn?: Location
         <option value="">Not sure</option>
         {options(materialWords)}
       </SelectField>
+      <SelectField
+        label="Soil"
+        name="soilMix"
+        hint={
+          note && !mix
+            ? `The soil note says “${note.length > 80 ? `${note.slice(0, 79).trimEnd()}…` : note}”. Pick the closest mix so watering dates can use it.`
+            : 'Some mixes dry out faster, so this can move watering dates.'
+        }
+        value={mix}
+        onChange={(e) => setMix(e.target.value)}
+      >
+        <option value="">Not sure, or something else</option>
+        {options(mixWords)}
+      </SelectField>
       <MoreDetails open={pot !== undefined}>
         <TextField label="Name" name="name" maxLength={100} defaultValue={pot?.name ?? ''} />
         <SelectField label="Drainage holes" name="drainage" defaultValue={drainage}>
@@ -224,11 +240,13 @@ export function PotForm(props: FormProps & { pot?: Container; startIn?: Location
           <option value="yes">Yes</option>
           <option value="no">No</option>
         </SelectField>
-        <SelectField label="Soil" name="soilMix" defaultValue={pot?.soilMix ?? ''}>
-          <option value="">Not sure, or something else</option>
-          {options(mixWords)}
-        </SelectField>
-        <TextField label="Soil notes" name="soil" maxLength={500} defaultValue={pot?.soil ?? ''} />
+        <TextField
+          label="Soil notes"
+          name="soil"
+          hint="Only a note. It doesn't change watering dates."
+          maxLength={500}
+          defaultValue={pot?.soil ?? ''}
+        />
         {!location.outdoors && <GrowLightFields key={location.value} light={light} />}
         <Checkbox label="Has a moss pole" name="mossPole" defaultChecked={pot?.hasMossPole} />
       </MoreDetails>

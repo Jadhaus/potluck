@@ -264,6 +264,10 @@ Every field that can be skipped says "(optional)" after its label, which the sha
 fields add by themselves. Essentials come first; the rest folds under **More details**,
 open when editing. Sizes have a unit next to them, and the device remembers it.
 
+A field can have one short line under it for what its label can't say. When two fields look alike
+but only one changes dates, both say so: **Soil** sits with the pot's size and material, and
+**Soil notes** says it's only a note.
+
 An error sits right under its field, in warning red with a thicker red outline,
 and the field gets the focus. A problem with no field goes above the buttons.
 

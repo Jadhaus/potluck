@@ -1516,6 +1516,23 @@ describe('the care guide', () => {
     })
   })
 
+  it('keeps the soil choice in view, and says a note about soil does not count', async () => {
+    const noted = { ...pot('a', 'Blue'), soil: 'Bark and perlite' }
+    data['/api/containers'] = [noted]
+    data['/api/containers/a'] = { ...noted, history: [], care: [] }
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Blue, empty' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    const soil = screen.getByLabelText(/^Soil \(/)
+    expect(soil.closest('details')).toBeNull()
+    expect(soil).toHaveAccessibleDescription(/The soil note says “Bark and perlite”/)
+    fireEvent.change(soil, { target: { value: 'CHUNKY' } })
+    expect(soil).toHaveAccessibleDescription(/can move watering dates/)
+    expect(screen.getByLabelText(/^Soil notes/)).toHaveAccessibleDescription(
+      "Only a note. It doesn't change watering dates.",
+    )
+  })
+
   it('only says it needs it first when another plant has a date to compare', async () => {
     const next = {
       water: {

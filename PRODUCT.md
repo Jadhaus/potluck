@@ -77,7 +77,8 @@ It's working when:
   notification a day, at a time each person picks, with what their own and the shared plants need.
   Start cuttings from a plant, follow each one until it roots, and pot it up as a plant with its history
   intact. Compare what has worked by what cuttings grew in, by season and by parent, and see a plant's
-  ancestors and everything grown from it. Record that a plant died or left, and keep its photos and history.
+  ancestors and everything grown from it. Record that a plant died or left, with the likely cause, keep its
+  photos and history, and see when several were lost the same way.
   Print a QR code for each pot, or write an NFC sticker, and scan it to see what the pot needs and log care.
   Download everything as one file, with spreadsheets and photos.
 - **v1:** accounts, care logging, seasonal schedules with reasons, photos, push

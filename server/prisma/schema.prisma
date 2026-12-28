@@ -158,6 +158,8 @@ model Plant {
   /// Set once it's gone. It leaves the lists, and keeps its history, photos and family.
   ending      PlantEnding?
   endedOn     DateTime?      @db.Date
+  /// Someone's best guess. Set only for one that died, and null when nobody knows.
+  endingCause LossCause?
   endingNotes String?
   /// Set if it was grown here from another plant. It stays once it's potted up.
   propagation Propagation?
@@ -171,6 +173,20 @@ enum PlantEnding {
   GIVEN_AWAY
   SOLD
   LOST
+}
+
+enum LossCause {
+  TOO_MUCH_WATER
+  TOO_LITTLE_WATER
+  TOO_LITTLE_LIGHT
+  TOO_MUCH_SUN
+  TOO_COLD
+  DRY_AIR
+  PESTS
+  DISEASE
+  /// Shock from repotting or moving.
+  MOVE
+  OLD_AGE
 }
 
 /// How a cutting, division or offset is doing. Its stage is the latest of these days. One that

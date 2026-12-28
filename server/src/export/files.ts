@@ -102,6 +102,7 @@ export function toSpreadsheets(everything: Everything): Record<string, string> {
       'Grown from': ({ id }) => cameFrom(id),
       'What happened': ({ ending }) => words(ending),
       'Gone since': ({ endedOn }) => day(endedOn),
+      'Likely cause': ({ endingCause }) => words(endingCause),
       'Notes on that': ({ endingNotes }) => endingNotes,
       'Own watering days': (plant) => own(plant, 'WATER')?.days,
       'Own watering days in winter': (plant) => winter(own(plant, 'WATER')),

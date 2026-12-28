@@ -1,18 +1,21 @@
-import type {
-  CareEntry,
-  CareKind,
-  Container,
-  ContainerSummary,
-  Due,
-  Location,
-  Person,
-  Placement,
-  Plant,
-  PlantSummary,
-  ScheduleKind,
-  SoilMix,
+import {
+  askOn,
+  type CareEntry,
+  type CareKind,
+  type Container,
+  type ContainerSummary,
+  type Due,
+  type Location,
+  type Person,
+  type Placement,
+  type Plant,
+  type PlantSummary,
+  type ScheduleKind,
+  type SoilMix,
 } from '@potluck/shared'
 import type { Everything } from './api'
+
+export { askOn }
 
 export const typeWords = {
   POT: 'Pot',
@@ -371,10 +374,6 @@ const jobWords = {
 
 export const every = (days: number) => (days === 1 ? 'every day' : `every ${days} days`)
 export const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1)
-
-/** The day to ask, which is later than the worked out one if someone put it off. */
-export const askOn = ({ on, postponed }: Extract<Due, { on: string }>) =>
-  postponed?.until && postponed.until > on ? postponed.until : on
 
 /**
  * "Water in about 3 days", then "Ready for water". Never that it's late. `more` is what to check

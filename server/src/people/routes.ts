@@ -1,19 +1,12 @@
 import { myPlantsInput, nameInput, personInput, type Person as ApiPerson } from '@potluck/shared'
-import { Router, type Response } from 'express'
+import { Router } from 'express'
 import type { Person } from '../generated/prisma/client.js'
 import type { Database } from '../lib/database.js'
 import { RequestError } from '../lib/errors.js'
 import { shortId } from '../lib/shortId.js'
-import { personOf, type SignIn } from './signIn.js'
+import { personOf, signedIn, type SignIn } from './signIn.js'
 
 const toPerson = ({ id, name, email }: Person): ApiPerson => ({ id, name, email })
-
-/** Without sign-in nobody can prove who they are, so there's no list to manage. */
-function signedIn(res: Response): Person {
-  const person = personOf(res)
-  if (!person) throw new RequestError(409, "Sign-in isn't set up on this Potluck.")
-  return person
-}
 
 export function peopleRoutes(database: Database, signIn?: SignIn) {
   const router = Router()
@@ -74,7 +67,10 @@ export function peopleRoutes(database: Database, signIn?: SignIn) {
     if (person.email === signIn?.ownerEmail) {
       throw new RequestError(409, `${person.name} set up this Potluck, so they can't be removed.`)
     }
-    await database.person.update({ where: { id }, data: { removedAt: new Date() } })
+    await database.$transaction([
+      database.person.update({ where: { id }, data: { removedAt: new Date() } }),
+      database.device.deleteMany({ where: { personId: id } }),
+    ])
     res.json({ id })
   })
 

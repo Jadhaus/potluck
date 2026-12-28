@@ -6,6 +6,7 @@ import {
   mediumGuide,
   poleGuide,
   poleJobs,
+  safetyOf,
   type Already,
   type CareEntry,
   type Container,
@@ -14,6 +15,7 @@ import {
   type Plant,
   type PlantSummary,
   type PoleJob,
+  type SafetyFor,
 } from '@potluck/shared'
 
 /** Today where the server is, which TZ sets. */
@@ -170,12 +172,30 @@ export function toCareAnswer(entry: CareEntry) {
   }
 }
 
+/** Who it can harm. For one plant, with where that came from. */
+function toSafetyAnswer(plant: Plant, who: SafetyFor) {
+  const safety = safetyOf(plant, who)
+  return {
+    is: safety.is,
+    from: safety.is === 'UNKNOWN' ? undefined : safety.sources.map(({ name, url }) => `${name}: ${url}`),
+    workedOut: (safety.is !== 'UNKNOWN' && safety.basis !== 'SOURCE') || undefined,
+    note: safety.note,
+  }
+}
+export const toSafety = (plant: Plant) => ({
+  people: toSafetyAnswer(plant, 'people'),
+  catsAndDogs: toSafetyAnswer(plant, 'pets'),
+})
+
 export const toPlaceAnswer = (place: Place) => ({
   ...(place.kind === 'CONTAINER' ? { potId: place.id } : { inPot: false }),
   name: place.name,
   room: place.room?.name,
   outdoors: place.room?.environment === 'OUTDOOR' || undefined,
-  plants: place.plants.map(toPlantAnswer),
+  plants: place.plants.map((plant) => ({
+    ...toPlantAnswer(plant),
+    safety: { people: safetyOf(plant, 'people').is, catsAndDogs: safetyOf(plant, 'pets').is },
+  })),
   lastWatered: place.lastWatering?.on,
   next: jobsOf(place).map(({ job, due }) => ({ job: jobName(job, due), day: due.on === null ? null : askOn(due) })),
 })

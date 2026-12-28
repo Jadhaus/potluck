@@ -42,6 +42,7 @@ or unknown.
 - **Everything else is unknown,** and the app says to treat it as harmful.
 - If the plant's species isn't one the guide knows, someone picked the closest guide by hand. The app
   then shows "non-toxic" as unknown, and still shows warnings.
+- A plant with no guide picked still gets the answer for its species, if the guide knows that name.
 - The ASPCA doesn't allow copying its list, so only link to it.
 
 ## Garden plants

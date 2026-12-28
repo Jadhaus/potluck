@@ -8,6 +8,7 @@ import type {
   Placement,
   Plant,
   PlantDetail,
+  SafetyFor,
 } from '@potluck/shared'
 import type { Everything } from './api'
 import { AlreadyDone, CorrectCare, LogCare, RemoveCare, WateredToday, type Subject } from './care'
@@ -36,6 +37,7 @@ import { Results } from './Results'
 import { Round, type RoundSoFar } from './Round'
 import { needsSeason, ScheduleForm, SeasonForm } from './schedule'
 import { RemovePlant, RemovePot, RemoveStay } from './remove'
+import { PlantSafety } from './safety'
 import { Sheet } from './Sheet'
 import { SoilSheet } from './soil'
 import { PotTag, ScannedPot } from './tags'
@@ -59,6 +61,8 @@ export type Panel = { from?: Panel } & (
   | { show: 'family' | 'edit-parents'; plant: Plant }
   /** How cuttings turned out. */
   | { show: 'results' }
+  /** Every plant by how harmful it is, to people or to cats and dogs. */
+  | { show: 'safety'; who: SafetyFor }
   /** Plants that are gone. */
   | { show: 'past-plants' }
   | { show: 'past-plant'; plant: Plant }
@@ -246,6 +250,16 @@ export function OpenPanel(props: {
     }
     case 'results':
       return <Results everything={everything} onClose={onClose} />
+    case 'safety':
+      return (
+        <PlantSafety
+          who={panel.who}
+          everything={everything}
+          onWho={(who) => go({ ...panel, who })}
+          onPlant={(plant) => go({ show: 'plant', plant, from: panel })}
+          {...leaving}
+        />
+      )
     case 'past-plants':
       return (
         <PastPlants
@@ -379,6 +393,7 @@ export function OpenPanel(props: {
           }
           onPotUp={() => onward({ show: 'pot-up', plant })}
           onCutting={() => onward({ show: 'edit-cutting', plant })}
+          onSafety={() => (from?.show === 'safety' ? go(from) : go({ show: 'safety', who: 'pets', from: panel }))}
           onStartCutting={() => go({ show: 'add-cutting', parentId: plant.id, back: panel })}
           onEnd={() => onward({ show: 'end-plant', plant })}
           onFamily={() => go({ show: 'family', plant, from: panel })}

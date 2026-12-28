@@ -41,7 +41,7 @@ model Container {
   /// Changes watering dates. `soil` is only a note.
   soilMix     SoilMix?
   soil        String?
-  hasMossPole Boolean            @default(false)
+  pole        MossPole?
   location    Location?          @relation(fields: [locationId], references: [id], onDelete: Restrict)
   locationId  String?
   /// The light where it stands now, so it's cleared when it goes to another location.
@@ -55,6 +55,34 @@ model Container {
   putOff      Postponement[]
 
   @@index([locationId])
+}
+
+/// The moss pole in a pot. It stays with the pot when plants move.
+model MossPole {
+  container   Container      @relation(fields: [containerId], references: [id], onDelete: Cascade)
+  containerId String         @id
+  material    PoleMaterial?
+  heightMm    Int?
+  addedOn     DateTime?      @db.Date
+  schedules   PoleSchedule[]
+}
+
+enum PoleMaterial {
+  MOSS
+  COIR
+  OTHER
+}
+
+/// How often someone wants one of a pole's jobs. With no row, it's Potluck's
+/// number (shared/src/pole.ts).
+model PoleSchedule {
+  pole   MossPole     @relation(fields: [poleId], references: [containerId], onDelete: Cascade)
+  poleId String
+  kind   ScheduleKind
+  /// Null when no date is wanted.
+  days   Int?
+
+  @@id([poleId, kind])
 }
 
 enum ContainerType {
@@ -190,6 +218,10 @@ enum ScheduleKind {
   FERTILIZE
   /// For a plant in water. Done by logging WATER.
   CHANGE_WATER
+  /// Only for a moss pole: never in Schedule, and always in PoleSchedule.
+  WET_POLE
+  TIE_IN
+  EXTEND_POLE
 }
 
 /// The one row of settings for this home. Missing until someone sets them.
@@ -296,6 +328,9 @@ enum CareKind {
   PRUNE
   CLEAN_LEAVES
   MIST
+  WET_POLE
+  TIE_IN
+  EXTEND_POLE
   CUSTOM
 }
 

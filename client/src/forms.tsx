@@ -4,6 +4,7 @@ import { api, ApiError, type Everything } from './api'
 import { GrowLightFields, readLight, WindowFields } from './fit'
 import { GuidePicker, NameFields, readGuide } from './guide'
 import { OwnerField, readOwner } from './owners'
+import { PoleFields, readPole } from './pole'
 import { Button, Checkbox, Form, MoreDetails, SelectField, TextField } from './ui'
 import {
   describeContainer,
@@ -182,7 +183,7 @@ export function PotForm(props: FormProps & { pot?: Container; startIn?: Location
       hasDrainage: holes === null ? null : holes === 'yes',
       soilMix: read(data, 'soilMix') as Container['soilMix'],
       soil: read(data, 'soil'),
-      hasMossPole: data.has('mossPole'),
+      pole: readPole(data, pot?.pole ?? null, width.unit),
       locationId: await location.resolve(data),
       light: readLight(data),
     }
@@ -248,7 +249,7 @@ export function PotForm(props: FormProps & { pot?: Container; startIn?: Location
           defaultValue={pot?.soil ?? ''}
         />
         {!location.outdoors && <GrowLightFields key={location.value} light={light} />}
-        <Checkbox label="Has a moss pole" name="mossPole" defaultChecked={pot?.hasMossPole} />
+        <PoleFields pole={pot?.pole ?? null} unit={width.unit} />
       </MoreDetails>
     </Form>
   )

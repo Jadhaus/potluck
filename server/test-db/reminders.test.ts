@@ -167,6 +167,16 @@ describe('the daily reminder', () => {
     expect(sent).toMatchObject([{ title: 'Water Fern and Ivy' }])
   })
 
+  it("includes what a pot's moss pole needs, apart from watering", async () => {
+    const { pot, to } = await potOf('Monty')
+    const pole = { material: 'MOSS', heightMm: null, addedOn: null }
+    await as(owner).patch(`/api/containers/${pot.id}`).send({ pole }).expect(200)
+    await as(owner).post('/api/care').send({ to: [to], kinds: ['WET_POLE'], on: '2026-01-01' }).expect(201)
+    await turnOn(owner, 'phone')
+    await at('09:00')
+    expect(sent).toMatchObject([{ title: 'Water Monty, wet the pole' }])
+  })
+
   it('tries again when nothing got through, but never twice to someone it reached', async () => {
     await potOf('Fern')
     await turnOn(owner, 'phone')

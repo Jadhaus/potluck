@@ -1,5 +1,6 @@
 import type {
   CareEntry,
+  Container,
   ContainerDetail,
   NextCare,
   Photo,
@@ -12,6 +13,7 @@ import { api, ApiError, type Everything } from './api'
 import { idOf, nameOf, target, type Subject } from './care'
 import type { Saved } from './forms'
 import { useMe, useOwnerWords } from './owners'
+import { PoleRow } from './pole'
 import { Icon } from './pictures'
 import { PhotoStrip } from './photos'
 import { NextUp, Schedules, WhyDates } from './schedule'
@@ -54,6 +56,8 @@ interface DetailsProps {
   onLogCare: () => void
   onDone: (saved: Saved) => Promise<void>
   onSchedule: (plant: Plant) => void
+  onPoleCare: (pot: Container) => void
+  onPoleSchedule: (pot: Container) => void
   onSeason: () => void
   onGuide: (plant: Plant) => void
   onWatered: (of: Subject, entry: CareEntry) => void
@@ -155,6 +159,7 @@ export function PlantDetails(
         words: shared ? 'Water the pot' : 'Water',
       }}
       next={(pot ?? plant).next}
+      pot={pot}
       together={together}
       shown={plant.placement?.kind === 'GROUND' ? [] : [plant]}
       forPot={shared}
@@ -355,6 +360,8 @@ function Frame(props: {
   /** Nothing to water in an empty pot, so `action` takes its place. */
   water: { of: Subject; words: string } | false
   next: NextCare | null
+  /** The pot, or the one the plant is in. */
+  pot: Container | undefined
   /** Everything in the pot, or just the plant if it has none. */
   together: Plant[]
   /** Whose numbers can be changed here. */
@@ -370,6 +377,8 @@ function Frame(props: {
   onAlready: (of: Subject, entry: CareEntry) => void
   onLogCare: () => void
   onSchedule: (plant: Plant) => void
+  onPoleCare: (pot: Container) => void
+  onPoleSchedule: (pot: Container) => void
   onSeason: () => void
   onGuide: (plant: Plant) => void
   onEdit: () => void
@@ -380,7 +389,7 @@ function Frame(props: {
   top?: ReactNode
   children: ReactNode
 }) {
-  const { state, water, next, together, shown, forPot = false, care } = props
+  const { state, water, next, pot, together, shown, forPot = false, care } = props
   return (
     <Sheet title={props.name} onLeave={props.onClose}>
       {props.about && <p className="-mt-3 wrap-anywhere text-muted">{props.about}</p>}
@@ -401,7 +410,15 @@ function Frame(props: {
       </div>
       {props.top}
       <div className="divide-y divide-line border-t border-line">
-        {next && <WhyDates next={next} together={together} />}
+        {pot?.pole && next && (
+          <PoleRow
+            next={next}
+            pole={pot.pole}
+            onLog={() => props.onPoleCare(pot)}
+            onSchedule={() => props.onPoleSchedule(pot)}
+          />
+        )}
+        {next && <WhyDates next={next} together={together} pole={pot?.pole ?? null} />}
         {next && (
           <Schedules
             next={next}

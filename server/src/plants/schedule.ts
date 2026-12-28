@@ -1,4 +1,10 @@
-import { scheduleKinds, type SchedulePatch, type Season } from '@potluck/shared'
+import {
+  poleJobs,
+  scheduleKinds,
+  type PoleSchedulePatch,
+  type SchedulePatch,
+  type Season,
+} from '@potluck/shared'
 import type { Database } from '../lib/database.js'
 import { RequestError } from '../lib/errors.js'
 
@@ -35,6 +41,27 @@ export function setSchedule(database: Database, plantId: string, patch: Schedule
         await tx.schedule.upsert({
           where: { plantId_kind: { plantId, kind } },
           create: { plantId, kind, ...row },
+          update: row,
+        })
+      }
+    }
+  })
+}
+
+export function setPoleSchedule(database: Database, poleId: string, patch: PoleSchedulePatch) {
+  return database.$transaction(async (tx) => {
+    if (!(await tx.mossPole.findUnique({ where: { containerId: poleId } }))) {
+      throw new RequestError(404, "That pot doesn't have a moss pole.")
+    }
+    for (const kind of poleJobs) {
+      const days = patch[kind]
+      if (days === undefined) continue
+      if (days === null) await tx.poleSchedule.deleteMany({ where: { poleId, kind } })
+      else {
+        const row = { days: days === 'OFF' ? null : days }
+        await tx.poleSchedule.upsert({
+          where: { poleId_kind: { poleId, kind } },
+          create: { poleId, kind, ...row },
           update: row,
         })
       }

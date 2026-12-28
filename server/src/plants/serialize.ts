@@ -2,6 +2,8 @@ import {
   fitPot,
   houseplant,
   isGuideKey,
+  poleDays,
+  poleJobs,
   scheduleKinds,
   wateringKinds,
   type CareEntry as ApiCareEntry,
@@ -12,6 +14,7 @@ import {
   type NextCare,
   type Photo as ApiPhoto,
   type Placement as ApiPlacement,
+  type Pole as ApiPole,
   type Plant as ApiPlant,
   type PlantDetail,
   type PlantSummary,
@@ -63,14 +66,18 @@ export const plantInclude = {
   owner: true,
 } satisfies Prisma.PlantInclude
 
+const pole = { include: { schedules: true } } satisfies Prisma.Container$poleArgs
+
 export const containerInclude = {
   care,
+  pole,
   location: true,
   placements: { where: { endedOn: null }, orderBy: newestFirst, include: { plant: true } },
 } satisfies Prisma.ContainerInclude
 
 export const containerDetailInclude = {
   care,
+  pole,
   location: true,
   placements: { orderBy: newestFirst, include: { plant: true } },
 } satisfies Prisma.ContainerInclude
@@ -151,6 +158,25 @@ function fromGuide(key: string | null, kind: ScheduleKind): ScheduleNumbers | nu
 
 const toLight = ({ window, windowDistance, growLightHours }: Container) =>
   window || growLightHours ? { window, distance: windowDistance, growLightHours } : null
+
+type PoleRow = Prisma.MossPoleGetPayload<typeof pole>
+export function toPole({ material, heightMm, addedOn, schedules }: PoleRow): ApiPole {
+  const daysFor = (job: (typeof poleJobs)[number]) => {
+    const own = schedules.find(({ kind }) => kind === job)
+    return own ? own.days : poleDays(job, material)
+  }
+  return {
+    material,
+    heightMm,
+    addedOn: addedOn && toDay(addedOn),
+    days: {
+      WET_POLE: daysFor('WET_POLE'),
+      TIE_IN: daysFor('TIE_IN'),
+      EXTEND_POLE: daysFor('EXTEND_POLE'),
+    },
+    own: poleJobs.filter((job) => schedules.some(({ kind }) => kind === job)),
+  }
+}
 
 type Pot = Container & { location: Location | null }
 
@@ -242,7 +268,7 @@ export const toContainer = (row: ContainerRow, next: Next): ApiContainer => ({
   soilMix: row.soilMix,
   soil: row.soil,
   light: toLight(row),
-  hasMossPole: row.hasMossPole,
+  pole: row.pole && toPole(row.pole),
   plants: row.placements
     .filter((placement) => placement.endedOn === null)
     .map((placement) => toPlantSummary(placement.plant)),

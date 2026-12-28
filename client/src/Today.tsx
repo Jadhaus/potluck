@@ -7,7 +7,7 @@ import { listItems, type Item } from './LogRoom'
 import type { Panel } from './Panel'
 import { Icon, Plate } from './pictures'
 import { taskWords } from './schedule'
-import { Button, card, wholeRow } from './ui'
+import { Button, card, Fold, wholeRow } from './ui'
 import { askOn, careStatus, plantsIn, potFacts, today } from './words'
 
 type Dated = Extract<Due, { on: string }>
@@ -141,21 +141,6 @@ export const itemFacts = ({ of, inside, room }: Item, { plants }: Everything): s
         room?.name,
       ]
   ).filter((fact): fact is string => Boolean(fact))
-
-function Folded(props: { title: string; count: number; open: boolean; children: ReactNode }) {
-  const { title, count, open, children } = props
-  return (
-    <details open={open} className="group py-1.5">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-control font-semibold [&::-webkit-details-marker]:hidden">
-        <Icon of="more" className="size-5 text-muted group-open:rotate-90" />
-        <h2 className="flex flex-1 justify-between text-lg leading-[1.15]">
-          {title} <span className="font-sans font-normal text-muted">{count}</span>
-        </h2>
-      </summary>
-      <div className="pb-2">{children}</div>
-    </details>
-  )
-}
 
 export function Today(props: {
   everything: Everything
@@ -384,10 +369,11 @@ export function Today(props: {
       {next.length + done.length + undated.length > 0 && (
         <div className={`${card} ${list} py-0`}>
           {next.length > 0 && (
-            <Folded
+            <Fold
+              as="h2"
               key={`next ${now.length === 0}`}
               title="Coming up"
-              count={next.length}
+              value={next.length}
               open={now.length === 0}
             >
               <ul className={list}>
@@ -410,19 +396,19 @@ export function Today(props: {
                   })
                 })}
               </ul>
-            </Folded>
+            </Fold>
           )}
           {done.length > 0 && (
-            <Folded title="Done today" count={done.length} open={false}>
+            <Fold as="h2" title="Done today" value={done.length} open={false}>
               <ul className={list}>{done.map(({ item, words }) => small(item.id, item, words))}</ul>
-            </Folded>
+            </Fold>
           )}
           {undated.length > 0 && (
-            <Folded title="No watering date" count={undated.length} open={false}>
+            <Fold as="h2" title="No watering date" value={undated.length} open={false}>
               <ul className={list}>
                 {undated.map(({ item, words }) => small(item.id, item, words))}
               </ul>
-            </Folded>
+            </Fold>
           )}
         </div>
       )}

@@ -66,7 +66,7 @@ It's working when:
   off or skip it. Find a plant by name, common name or room. Add pots and plants, move a plant, and see where it has lived. Water
   a pot with one tap, a whole room at once, or every room in turn on a watering round, log other care, and see its history. Set how
   often a plant needs water and fertilizer, with a winter number, and see when it's next due
-  and why. The care guide's watering days change with the pot, its soil and its light, and with
+  and why. At the end of winter, say which plants have new growth, and only those leave winter early. The care guide's watering days change with the pot, its soil and its light, and with
   what someone finds in the soil: still damp, just right or bone dry. A care guide covers 31 common
   houseplants and 6 garden plants: watering, fertilizer, light, warmth, humidity, and whether each is
   harmful to people or to cats and dogs. See every plant by who it's harmful to, with the source.

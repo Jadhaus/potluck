@@ -278,6 +278,9 @@ export const seasonSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('WINTER') }),
 ])
 
+/** Whether a plant had new growth that day. Null takes the answer back. */
+export const growthInput = z.strictObject({ on: day, growing: z.boolean().nullable() })
+
 /** Care of a whole pot, which counts for every plant in it. */
 export const potCare = ['WATER', 'FERTILIZE', 'FLUSH', 'FRESH_SOIL', 'ROTATE'] as const
 /** Care of one plant. CUSTOM can be either, and a pole's jobs belong to its pot. */
@@ -503,6 +506,14 @@ export const plantSchema = plantSummary.extend({
       learned: z.number(),
     })
     .nullable(),
+  /** At the end of winter, whether to ask about new growth. Null when an answer would change nothing. */
+  growth: z
+    .object({
+      /** This year's. After `askAgain`, "not yet" doesn't count any more. */
+      answer: z.object({ on: day, growing: z.boolean(), askAgain: day.nullable() }).nullable(),
+      ask: z.boolean(),
+    })
+    .nullable(),
   /** Its pot's, or its own if it has none. */
   next: nextCareSchema.nullable(),
 })
@@ -598,6 +609,7 @@ export type ScheduleNumbers = z.infer<typeof numbers>
 export type Schedule = z.infer<typeof scheduleSchema>
 export type Follows = z.infer<typeof followsSchema>
 export type SchedulePatch = z.infer<typeof schedulePatch>
+export type GrowthInput = z.infer<typeof growthInput>
 export type Season = z.infer<typeof seasonSchema>
 export type Due = z.infer<typeof dueSchema>
 /** The day to ask, which is later than the worked out one if someone put it off. */

@@ -357,6 +357,16 @@ Never fold away a warning, or a question that has to be answered before there's 
   one. It only shows when the answer would change a date.
 - Paused in winter means no fertilizer date until winter is over, even if it was due before.
 
+### New growth
+
+- At the end of winter, one row at the foot of Today asks **New growth yet?** and opens one plant at a
+  time, room by room. Any can be skipped, and nobody is reminded: without an answer, dates follow the
+  length of the day.
+- Two equal answers, each saying what it does: **New growth**, winter is over, and **Not yet**, 2 more
+  weeks. The sheet gives that plant's own numbers first, because the answer changes its dates.
+- The same question is in a plant's details from the shortest day on, with this year's answer and
+  **Take that back**. The rest of the year it isn't there.
+
 ### Moss poles
 
 - A pole belongs to the pot. Its jobs are never mixed up with watering: wetting the pole doesn't water

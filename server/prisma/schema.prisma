@@ -198,6 +198,10 @@ model Plant {
   ownerId     String?
   /// How often to suggest a new photo. Null for never.
   photoMonths Int?
+  /// The last time someone looked for new growth at the end of winter, and whether there was any.
+  /// It moves the plant in or out of winter for that year (server/src/plants/due.ts).
+  growthOn    DateTime?      @db.Date
+  growing     Boolean?
   createdAt   DateTime       @default(now())
   updatedAt   DateTime       @updatedAt
   placements  Placement[]

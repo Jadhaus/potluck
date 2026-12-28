@@ -29,6 +29,8 @@ import {
   type ScheduleNumbers,
 } from '@potluck/shared'
 import type { Container, Location, Photo, Placement, Plant, Prisma, Propagation, Schedule } from '../generated/prisma/client.js'
+import type { Growth } from './due.js'
+import { growthNow } from './growth.js'
 import type { SoilChecks } from './soil.js'
 
 const newestFirst = [
@@ -301,6 +303,10 @@ const toPropagation = (row: Propagation): ApiPropagation => ({
   pottedOn: row.pottedOn && toDay(row.pottedOn),
 })
 
+/** The last time someone looked for new growth. */
+export const toGrowth = ({ growthOn, growing }: { growthOn: Date | null; growing: boolean | null }): Growth | null =>
+  growthOn && growing !== null ? { on: toDay(growthOn), growing } : null
+
 type Next = NextCare | undefined
 
 /** `care` is newest first, and only needed for a plant with no pot. */
@@ -313,6 +319,11 @@ export function toPlant(
 ): ApiPlant {
   const current = row.placements.find((placement) => placement.endedOn === null)
   const learned = checks.get(current?.containerId ?? '')?.learned ?? 0
+  const scheduled = toSchedule(row, current?.container, season, learned, mediumOf(row.propagation, current))
+  // No dates outdoors, and none that change with winter in water.
+  const { WATER, FERTILIZE } = scheduled.schedule
+  const inside =
+    current?.container && (current.container.location?.environment ?? 'INDOOR') === 'INDOOR' && !row.ending
   return {
     ...toPlantSummary(row),
     placement: current ? toPlacement(current) : null,
@@ -331,7 +342,8 @@ export function toPlant(
       row.ending && row.endedOn
         ? { how: row.ending, on: toDay(row.endedOn), cause: row.endingCause, notes: row.endingNotes }
         : null,
-    ...toSchedule(row, current?.container, season, learned, mediumOf(row.propagation, current)),
+    ...scheduled,
+    growth: inside ? growthNow(toGrowth(row), [WATER, FERTILIZE], season, toDay(new Date())) : null,
     next: next ?? null,
   }
 }

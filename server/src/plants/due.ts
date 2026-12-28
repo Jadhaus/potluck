@@ -19,6 +19,29 @@ export function dayLength(day: string, latitude: number): number {
   return (24 / Math.PI) * Math.acos(Math.min(1, Math.max(-1, cosine)))
 }
 
+/** What someone saw on one plant at the end of winter. */
+export interface Growth {
+  on: string
+  growing: boolean
+}
+/** How long "not yet" counts for, and when it's worth looking again. */
+export const notYetDays = 14
+
+/**
+ * New growth ends winter for that plant until the days get shorter again. "Not yet" keeps it in
+ * winter a while longer. Every other day follows the length of the day.
+ */
+function shareFor(day: string, season: Season, growth: Growth | null): number {
+  const share = winterShare(day, season)
+  if (!growth || season.kind !== 'DAY_LENGTH' || day < growth.on) return share
+  const since = (parse(day) - parse(growth.on)) / dayMs
+  if (!growth.growing) return since < notYetDays ? 1 : share
+  const longest = `${growth.on.slice(0, 4)}-${season.latitude > 0 ? '06' : '12'}-21`
+  // Seen between the shortest and the longest day, which a new year can come between.
+  const end = longest >= growth.on ? longest : `${Number(growth.on.slice(0, 4)) + 1}${longest.slice(4)}`
+  return day <= end ? 0 : share
+}
+
 /**
  * How much of a day counts as winter: none with 12 hours of daylight or more, all of it with
  * 10 or less, and a share in between. So plants slow down and wake up gradually.
@@ -37,9 +60,10 @@ export function nextDue(
   numbers: ScheduleNumbers,
   season: Season | null,
   today: string,
+  growth: Growth | null = null,
 ): Omit<Extract<Due, { on: string }>, 'plantId' | 'usual' | 'uncounted' | 'postponed'> | Extract<Due, { on: null }> {
   const { days, winterDays, pausesInWinter } = numbers
-  const winterNow = season !== null && winterShare(today, season) >= mostlyWinter
+  const winterNow = season !== null && shareFor(today, season, growth) >= mostlyWinter
   if (!pausesInWinter && (winterDays ?? days) === days) {
     const on = format(parse(last) + days * dayMs)
     return { on, last, numbers, season: 'ALL_YEAR', paused: false, winterNow }
@@ -48,7 +72,7 @@ export function nextDue(
 
   const perWinterDay = pausesInWinter ? 0 : 1 / (winterDays ?? days)
   const restsOn = (time: number) =>
-    pausesInWinter && winterShare(format(time), season) >= mostlyWinter
+    pausesInWinter && shareFor(format(time), season, growth) >= mostlyWinter
   const end = parse(last) + longestWait * dayMs
 
   let time = parse(last)
@@ -57,7 +81,7 @@ export function nextDue(
   let waited = 0
   while (used < 1 - 1e-9 && time < end) {
     time += dayMs
-    const share = winterShare(format(time), season)
+    const share = shareFor(format(time), season, growth)
     used += (1 - share) / days + share * perWinterDay
     winter += share
     waited++

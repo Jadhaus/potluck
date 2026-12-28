@@ -178,6 +178,19 @@ Days in the growing season, then in winter. `fit.test.ts` checks the same ones.
 | Moth orchid, 5.5-inch plastic, moss instead of bark | 7, 10 | 11, 16 |
 | Boston fern, 3-inch terracotta, on a south sill | 4, 7 | 2, 4 |
 
+## New growth
+
+Winter comes and goes with the length of the day. At the end of it, someone can say what one plant is
+doing (`server/src/plants/growth.ts`):
+
+- **New growth:** no more winter for that plant until the days get shorter again.
+- **Not yet:** 2 more weeks of winter, then the length of the day decides again. That's when Potluck asks again.
+- **No answer:** nothing changes.
+
+Potluck asks from 10 hours of daylight until 4 weeks after 12 hours. In a plant's details it's there from
+the shortest day on. It isn't asked when winter changes none of the plant's numbers, outdoors, in
+water, or when winter is switched by hand. The 2 and 4 weeks are Potluck's own estimates.
+
 ## Soil mixes
 
 `shared/src/soil.ts` suggests a mix when a pot gets new soil. **Which mix suits a plant** has a source

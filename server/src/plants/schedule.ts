@@ -1,12 +1,16 @@
 import {
   poleJobs,
   scheduleKinds,
+  type GrowthInput,
   type PoleSchedulePatch,
   type SchedulePatch,
   type Season,
 } from '@potluck/shared'
 import type { Database } from '../lib/database.js'
 import { RequestError } from '../lib/errors.js'
+import { wakingTime } from './growth.js'
+import { checkNotFuture } from './moves.js'
+import { fromDay } from './serialize.js'
 
 /** Null until someone says how to tell when it's winter. */
 export async function readSeason(database: Database): Promise<Season | null> {
@@ -67,4 +71,22 @@ export function setPoleSchedule(database: Database, poleId: string, patch: PoleS
       }
     }
   })
+}
+
+/** Saves an answer in place of any earlier one. Null goes back to the length of the day. */
+export async function setGrowth(
+  database: Database,
+  plantId: string,
+  { on, growing }: GrowthInput,
+  season: Season | null,
+) {
+  checkNotFuture(on)
+  if (growing !== null && !wakingTime(on, season)) {
+    throw new RequestError(409, "New growth only changes dates around the end of winter, and it isn't then now.")
+  }
+  const { count } = await database.plant.updateMany({
+    where: { id: plantId, endedOn: null },
+    data: growing === null ? { growthOn: null, growing: null } : { growthOn: fromDay(on), growing },
+  })
+  if (count === 0) throw new RequestError(404, "That plant doesn't exist.")
 }

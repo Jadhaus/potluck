@@ -29,6 +29,7 @@ import {
 import { GuideSheet } from './guide'
 import { JobSheet } from './Job'
 import { LogRoom } from './LogRoom'
+import { GrowthSheet } from './Growth'
 import { MyPlants } from './MyPlants'
 import { EndPlant, PastPlant, PastPlants } from './past'
 import { NewSoil } from './mixes'
@@ -96,6 +97,8 @@ export type Panel = { from?: Panel } & (
   | { show: 'season'; back?: Panel; saved?: Saved; then?: Panel }
   | { show: 'last-watered'; plant: Plant; saved: Saved; then?: Panel }
   | { show: 'guide'; plant: Plant; back: Panel }
+  /** Whether each of these has new growth, one at a time. */
+  | { show: 'growth'; ids: string[]; at: number; back?: Panel }
   | { show: 'soil'; pot: Container; back: Panel }
   /** Without `back`, `saved` was just saved: a plant was repotted on the day `on`. */
   | { show: 'new-soil'; pot: Container; back?: Panel; saved?: Saved; on?: string }
@@ -398,6 +401,7 @@ export function OpenPanel(props: {
           onNewSoil={(pot) => go({ show: 'new-soil', pot, back: panel })}
           onCloser={(pot) => go({ show: 'edit-pot', pot, closer: true, from, back: panel })}
           onSoil={() => pot && go({ show: 'soil', pot, back: panel })}
+          onGrowth={() => go({ show: 'growth', ids: [plant.id], at: 0, back: panel })}
           onMove={() => onward({ show: 'move', plant })}
           onLogCare={() => onward({ show: 'log-care', of: { plant } })}
           onPast={(past) => go({ show: 'log-care', of: pot ? { pot } : { plant }, past, from, back: panel })}
@@ -618,6 +622,22 @@ export function OpenPanel(props: {
           onDone={onDone}
           onAlready={onAlready}
           onBack={() => go(back)}
+        />
+      )
+    }
+    case 'growth': {
+      const { ids, at, back } = panel
+      const next: Panel | undefined = at + 1 < ids.length ? { ...panel, at: at + 1 } : undefined
+      const leave = back ? () => go(back) : onClose
+      return (
+        <GrowthSheet
+          key={ids[at]}
+          everything={everything}
+          ids={ids}
+          at={at}
+          onNext={() => (next ? go(next) : leave())}
+          onDone={(saved) => onDone(saved, next && (() => next))}
+          onClose={leave}
         />
       )
     }

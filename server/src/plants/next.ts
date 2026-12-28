@@ -12,7 +12,7 @@ import type { Database } from '../lib/database.js'
 import { earliest, nextDue } from './due.js'
 import { postponements } from './postpone.js'
 import { readSeason } from './schedule.js'
-import { isJar, mediumOf, toDay, togetherInclude, toPole, toSchedule } from './serialize.js'
+import { isJar, mediumOf, toDay, togetherInclude, toGrowth, toPole, toSchedule } from './serialize.js'
 import { readSoilChecks } from './soil.js'
 
 type Job = 'water' | 'fertilizer' | PoleJob
@@ -138,15 +138,16 @@ export async function nextCare(database: Database): Promise<Map<string, NextCare
     const learned = checks.get(pot?.id ?? '')?.learned ?? 0
     const { schedule, follows, fit } = toSchedule(plant, pot, season, learned, medium)
     const numbers = schedule[kind]
+    const growth = toGrowth(plant)
     // A cutting gets no fertilizer yet, which isn't a number anyone is missing.
     if (follows[kind] === 'OFF' || (medium && kind === 'FERTILIZE')) return noDate('NOT_WANTED')
     if (!numbers) return noDate('NO_NUMBER')
     if (!last) return noDate('NEVER_DONE')
     const { from, postponed, next } = count(at, kind, last, (from) =>
-      nextDue(from, numbers, season, today),
+      nextDue(from, numbers, season, today, growth),
     )
     if (next.on === null) return next
-    const usual = kind === 'WATER' && fit ? nextDue(from, fit.usual, season, today).on : null
+    const usual = kind === 'WATER' && fit ? nextDue(from, fit.usual, season, today, growth).on : null
     return { ...next, usual, plantId: plant.id, uncounted: [], postponed }
   }
 

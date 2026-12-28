@@ -9,7 +9,7 @@ import type { Panel } from './Panel'
 import { latestPhoto, needsPhoto } from './photos'
 import { Icon, Plate, poleLooks } from './pictures'
 import { poleJobsOf, taskWords } from './schedule'
-import { Button, card, Chip, Chips, Fold, wholeRow } from './ui'
+import { Button, card, Chip, Chips, Fold, GoRow, wholeRow } from './ui'
 import { agoWords, careStatus, careWords, lowerFirst, nameAll, plantName, plantsIn, potFacts, today } from './words'
 
 type Dated = Extract<Due, { on: string }>
@@ -257,6 +257,16 @@ export function Today(props: {
     (plant) => needsPhoto(plant) && (!sharing || belongs([plant], whose, sharing.me)),
   )
 
+  // By room, so nobody walks back and forth.
+  const waking = [...everything.locations.map(({ id }) => id), undefined].flatMap((room) =>
+    everything.plants.filter(
+      (plant) =>
+        plant.growth?.ask &&
+        plant.placement?.location?.id === room &&
+        (!sharing || belongs([plant], whose, sharing.me)),
+    ),
+  )
+
   const rooms = [...everything.locations.map(({ id, name }) => ({ id, name })), { id: '', name: 'No room set' }]
     .map((room) => {
       const here = now.filter(({ item }) => (item.room?.id ?? '') === room.id)
@@ -471,7 +481,7 @@ export function Today(props: {
         )
       })}
 
-      {next.length + done.length + undated.length + unseen.length > 0 && (
+      {next.length + done.length + undated.length + unseen.length + waking.length > 0 && (
         <div className={`${card} ${list} py-0`}>
           {next.length > 0 && (
             <Fold
@@ -514,6 +524,13 @@ export function Today(props: {
                 {undated.map(({ item, words }) => small(item.id, item, words))}
               </ul>
             </Fold>
+          )}
+          {waking.length > 0 && (
+            <GoRow
+              title="New growth yet?"
+              value={waking.length === 1 ? '1 plant' : `${waking.length} plants`}
+              onClick={(event) => open(event, { show: 'growth', ids: waking.map(({ id }) => id), at: 0 })}
+            />
           )}
           {unseen.length > 0 && (
             <Fold as="h2" title="Time for a new photo" value={unseen.length} open={false}>

@@ -116,7 +116,7 @@ export function JobSheet(props: {
               <span className="block text-lg font-semibold">{`${verb}${more}`}</span>
               <span className="block text-muted">{whyThen(due, job, together, 'pot' in item.of ? item.of.pot.pole : null)}</span>
             </p>
-            {!isCheck(task) && (
+            {!asksSoil && !isCheck(task) && (
               <Button look="primary" disabled={busy} onClick={() => onTick(task)}>
                 {capital(doneWords[job])}
               </Button>
@@ -125,6 +125,11 @@ export function JobSheet(props: {
               <div>
                 <h3 className="mb-2 text-lg leading-[1.15]">How's the soil?</h3>
                 <SoilAnswers {...{ pot: item.of.pot, everything, onDone, onAlready }} />
+                {!isCheck(task) && (
+                  <Button className="mt-2 w-full" disabled={busy} onClick={() => onTick(task)}>
+                    Watered, didn't check
+                  </Button>
+                )}
               </div>
             )}
             <div role="group" aria-label={`Not now: ${jobNames[job]}`}>

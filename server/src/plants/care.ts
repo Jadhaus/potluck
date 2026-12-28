@@ -1,4 +1,4 @@
-import { poleJobs, potCare, wateringKinds, type Already, type CareInput, type CareKind, type CarePatch } from '@potluck/shared'
+import { poleJobs, potCare, wateringKinds, type Already, type CareInput, type CareKind, type CarePatch, type PlantCareInput } from '@potluck/shared'
 import type { CareSource, Placement, Plant, Prisma } from '../generated/prisma/client.js'
 import type { Database } from '../lib/database.js'
 import { AlreadyDone, RequestError } from '../lib/errors.js'
@@ -125,6 +125,38 @@ async function checkTarget(
   return { plantId: plant.id }
 }
 
+/**
+ * The pot a plant was in on a day, or nothing if it had none. On the day it moved, that's the new
+ * one. Before it was added, the best guess is where it started.
+ */
+async function potOn(tx: Prisma.TransactionClient, plantId: string, on: Date) {
+  const stays = await tx.placement.findMany({
+    where: { plantId },
+    orderBy: [{ startedOn: 'asc' }, { createdAt: 'asc' }],
+  })
+  const stay = stays.findLast(
+    ({ startedOn, endedOn }) => startedOn <= on && (!endedOn || endedOn >= on),
+  )
+  return (stay ?? stays[0])?.containerId ?? undefined
+}
+
+/** What to log on what. Care ticked in a plant's form can be for the plant, its pot or both. */
+async function targetsOf(
+  tx: Prisma.TransactionClient,
+  input: CareInput | PlantCareInput,
+  doneOn: Date,
+): Promise<{ to: CareInput['to'][number]; kinds: CareKind[] }[]> {
+  const { to, kinds } = input
+  const containerId = 'withPot' in input && (await potOn(tx, input.to[0].plantId, doneOn))
+  if (!containerId) return to.map((one) => ({ to: one, kinds }))
+  const forPot = kinds.filter((kind) => isPotCare(kind) || isPoleCare(kind))
+  const forPlant = kinds.filter((kind) => !forPot.includes(kind))
+  return [
+    { to: { kind: 'CONTAINER' as const, containerId }, kinds: forPot },
+    ...to.map((one) => ({ to: one, kinds: forPlant })),
+  ].filter(({ kinds }) => kinds.length > 0)
+}
+
 /** Doing these twice in a day can harm a plant, so a second time has to be meant. */
 const onceADay: Partial<Record<CareKind, readonly CareKind[]>> = {
   WATER: wateringKinds,
@@ -134,13 +166,15 @@ const onceADay: Partial<Record<CareKind, readonly CareKind[]>> = {
 /** Refuses care that was already done that day, unless the person has seen that entry. */
 async function checkNotDone(
   tx: Prisma.TransactionClient,
-  { to, kinds, seen = [] }: CareInput,
+  rows: Prisma.CareEntryCreateManyInput[],
   doneOn: Date,
+  seen: string[] = [],
 ) {
-  const checked = kinds.flatMap((kind) => onceADay[kind] ?? [])
-  if (checked.length === 0) return
-  const pots = to.flatMap((one) => (one.kind === 'CONTAINER' ? one.containerId : []))
-  const plants = to.flatMap((one) => (one.kind === 'PLANT' ? one.plantId : []))
+  const once = rows.filter(({ kind }) => onceADay[kind])
+  if (once.length === 0) return
+  const checked = once.flatMap(({ kind }) => onceADay[kind] ?? [])
+  const pots = [...new Set(once.flatMap(({ containerId }) => containerId ?? []))]
+  const plants = [...new Set(once.flatMap(({ plantId }) => plantId ?? []))]
   // Locked, so when two people save at once, the second one sees the first. In order, so they
   // can't each wait for the other.
   await tx.$queryRaw`SELECT 1 FROM "Container" WHERE id = ANY(${pots}) ORDER BY id FOR NO KEY UPDATE`
@@ -154,15 +188,14 @@ async function checkNotDone(
     orderBy: { createdAt: 'desc' },
     include: careInclude,
   })
-  const already = [...pots, ...plants].flatMap((id): Already =>
-    kinds.flatMap((kind) => {
-      const latest = entries.find(
-        (entry) =>
-          (entry.containerId ?? entry.plantId) === id && onceADay[kind]?.includes(entry.kind),
-      )
-      return latest && !seen.includes(latest.id) ? [{ to: id, entry: toCareEntry(latest) }] : []
-    }),
-  )
+  const already = once.flatMap(({ containerId, plantId, kind }): Already => {
+    const id = containerId ?? plantId
+    const latest = entries.find(
+      (entry) =>
+        (entry.containerId ?? entry.plantId) === id && onceADay[kind]?.includes(entry.kind),
+    )
+    return id && latest && !seen.includes(latest.id) ? [{ to: id, entry: toCareEntry(latest) }] : []
+  })
   if (already.length > 0) throw new AlreadyDone(already)
 }
 
@@ -173,22 +206,22 @@ export interface By {
 }
 
 /** Saves one entry for each kind on each target, and returns them. Saves all or nothing. */
-export const logCare = (database: Database, input: CareInput, by?: By) =>
+export const logCare = (database: Database, input: CareInput | PlantCareInput, by?: By) =>
   database.$transaction((tx) => saveCare(tx, input, by))
 
 /** The same, as part of something bigger. */
 export async function saveCare(
   tx: Prisma.TransactionClient,
-  input: CareInput,
+  input: CareInput | PlantCareInput,
   { personId, source }: By = {},
 ) {
-  const { to, kinds, on, amountMl, customName, notes } = input
+  const { on, amountMl, customName, notes, seen } = input
   checkNotFuture(on)
-  checkDetails(kinds, input)
+  checkDetails(input.kinds, input)
   const doneOn = fromDay(on)
   const data: Prisma.CareEntryCreateManyInput[] = []
-  for (const one of to) {
-    const target = await checkTarget(tx, one, kinds, doneOn)
+  for (const { to, kinds } of await targetsOf(tx, input, doneOn)) {
+    const target = await checkTarget(tx, to, kinds, doneOn)
     for (const kind of kinds) {
       data.push({
         id: shortId(),
@@ -203,7 +236,7 @@ export async function saveCare(
       })
     }
   }
-  await checkNotDone(tx, input, doneOn)
+  await checkNotDone(tx, data, doneOn, seen)
   await tx.careEntry.createMany({ data })
   return tx.careEntry.findMany({
     where: { id: { in: data.map(({ id }) => id) } },

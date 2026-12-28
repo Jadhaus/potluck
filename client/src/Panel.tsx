@@ -438,16 +438,12 @@ export function OpenPanel(props: {
       return <MyPlants {...adding} />
     case 'log-care': {
       const { of, past, back } = panel
-      const potId = 'plant' in of && of.plant.placement?.container?.id
-      const pot = everything.containers.find(({ id }) => id === potId)
       return (
         <LogCare
-          key={pot ? 'plant' : 'pot'}
           {...changing}
           {...(back && { onCancel: () => go(back) })}
           of={of}
           past={past}
-          onLogPot={pot && (() => onward({ show: 'log-care', of: { pot } }))}
         />
       )
     }

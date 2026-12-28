@@ -490,6 +490,39 @@ describe('care', () => {
     expect(await careOf(`/plants/${cutting.id}`)).toHaveLength(2)
   })
 
+  it("splits what's ticked in a plant's form between it and the pot it was in that day", async () => {
+    const [a, b] = [await addPot({ name: 'A' }), await addPot({ name: 'B' })]
+    const ivy = await addPlant('Ivy', inPot(a))
+    await post(`/plants/${ivy.id}/moves`, { to: inPot(b), on: '2026-03-01' })
+    const both = (on: string, kinds: string[], more = {}, status = 201, field?: string) =>
+      log(onPlant(ivy), kinds, on, { withPot: true, ...more }, status, field)
+
+    await both('2026-03-05', ['WATER', 'PRUNE', 'CUSTOM'], { amountMl: 200, customName: 'Staked' })
+    expect(await careOf(`/containers/${b.id}`)).toEqual([['WATER', '2026-03-05']])
+    expect(await careOf(`/plants/${ivy.id}`)).toHaveLength(3)
+    // Its old pot, for a day before it moved. The new one on the day itself.
+    await both('2026-02-05', ['FERTILIZE'])
+    await both('2026-03-01', ['ROTATE'])
+    expect(await careOf(`/containers/${a.id}`)).toEqual([['FERTILIZE', '2026-02-05']])
+    expect(await careOf(`/containers/${b.id}`)).toContainEqual(['ROTATE', '2026-03-01'])
+
+    // All or nothing, and a second watering still has to be meant.
+    const count = await database.careEntry.count()
+    const res = await api
+      .post('/api/care')
+      .send({ to: [onPlant(ivy)], withPot: true, kinds: ['MIST', 'WATER'], on: '2026-03-05' })
+      .expect(409)
+    expect(res.body.already).toMatchObject([{ to: b.id, entry: { kind: 'WATER' } }])
+    await both('2026-03-05', ['PRUNE', 'WET_POLE'], {}, 409, 'kinds')
+    expect(await database.careEntry.count()).toBe(count)
+    await both('2026-03-05', ['MIST', 'WATER'], { seen: [res.body.already[0].entry.id] })
+
+    // Without a pot, all of it is the plant's own.
+    const cutting = await addPlant('Cutting', water)
+    await log(onPlant(cutting), ['WATER', 'PRUNE'], '2026-03-05', { withPot: true })
+    expect(await careOf(`/plants/${cutting.id}`)).toHaveLength(2)
+  })
+
   it("goes with a plant or pot added by mistake, and leaves the pot's care", async () => {
     const [used, spare] = [await addPot(), await addPot()]
     const ivy = await addPlant('Ivy', inPot(used))

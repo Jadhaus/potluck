@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { api, ApiError, type Everything } from './api'
 import { target } from './care'
 import type { Saved } from './forms'
+import { useOwnerWords } from './owners'
 import { Icon } from './pictures'
 import { taskWords, whyThen } from './schedule'
 import { Sheet } from './Sheet'
@@ -42,7 +43,8 @@ export function JobSheet(props: {
   const { item } = tasks[0]
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string>()
-  const facts = itemFacts(item, everything)
+  const ownerWords = useOwnerWords()
+  const facts = [...itemFacts(item, everything), ownerWords(togetherIn(item, everything))].filter(Boolean)
 
   /** Putting it off or skipping it never logs care. */
   async function wait(job: ScheduleKind, until: string | null) {

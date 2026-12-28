@@ -24,6 +24,7 @@ import { readSeason, setSchedule, setSeason } from './schedule.js'
 import {
   addPlant,
   checkLocation,
+  checkOwner,
   correctStay,
   movePlant,
   removeContainer,
@@ -147,6 +148,7 @@ export function plantRoutes(database: Database) {
     if (!nickname && !species) {
       throw new RequestError(400, 'Give the plant a nickname or a species.', 'nickname')
     }
+    await checkOwner(database, data.ownerId)
     await database.plant.update({ where: { id }, data })
     res.json(await plantDetail(id))
   })

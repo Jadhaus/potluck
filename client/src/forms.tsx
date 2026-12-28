@@ -2,6 +2,7 @@ import type { Container, Destination, Location, Placement, Plant } from '@potluc
 import { useState, type ComponentProps } from 'react'
 import { api, ApiError, type Everything } from './api'
 import { GuidePicker, NameFields, readGuide } from './guide'
+import { OwnerField, readOwner } from './owners'
 import { Button, Checkbox, Form, MoreDetails, SelectField, TextField } from './ui'
 import {
   describeContainer,
@@ -301,6 +302,7 @@ export function AddPlant({ potId, everything, onDone, onCancel }: FormProps & { 
       nickname: read(data, 'nickname'),
       species: read(data, 'species'),
       guide: readGuide(data),
+      ...readOwner(data),
       to: await destination.resolve(data),
       on: read(data, 'on') ?? '',
     })
@@ -312,6 +314,7 @@ export function AddPlant({ potId, everything, onDone, onCancel }: FormProps & { 
       <NameFields />
       {destination.fields}
       <DayField label="There since" />
+      <OwnerField />
     </Form>
   )
 }
@@ -351,6 +354,7 @@ export function EditPlant(props: FormProps & { plant: Plant; onGuided: OnGuided 
       nickname: read(data, 'nickname'),
       species: read(data, 'species'),
       ...(guide !== plant.guide && { guide }),
+      ...readOwner(data, plant),
     })
     const result = { id: saved.id, message: `${plantName(saved)} updated.` }
     await (guide && guide !== plant.guide ? onGuided(result) : onDone(result))
@@ -364,6 +368,7 @@ export function EditPlant(props: FormProps & { plant: Plant; onGuided: OnGuided 
       onCancel={onCancel}
     >
       <NameFields plant={plant} />
+      <OwnerField plant={plant} />
     </Form>
   )
 }

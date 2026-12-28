@@ -9,20 +9,21 @@ type Step = 'list' | 'invite' | 'rename' | { remove: Person }
 /** Everyone who can use this Potluck, and inviting or removing them. */
 export function People(props: {
   me: Person
+  load: () => Promise<Person[]>
   onRenamed: (me: Person) => void
   onClose: () => void
 }) {
-  const { me } = props
+  const { me, load: loadPeople } = props
   const [people, setPeople] = useState<Person[] | 'failed'>()
   const [step, setStep] = useState<Step>('list')
   const [done, setDone] = useState('')
 
   const load = useCallback(
     () =>
-      api.people().then(setPeople, () => {
+      loadPeople().then(setPeople, () => {
         setPeople('failed')
       }),
-    [],
+    [loadPeople],
   )
   useEffect(() => void load(), [load])
 
@@ -105,7 +106,8 @@ export function People(props: {
           await finish(`${name} can't open Potluck any more.`)
         }}
       >
-        <p>They won't be able to open Potluck any more. The care they logged stays, with their name.</p>
+        <p>They won't be able to open Potluck any more. The care they logged stays, with their name, and
+          their plants count as shared.</p>
         <p>You can invite them again later.</p>
       </Form>
     )

@@ -15,6 +15,7 @@ const due: Due = {
   postponed: null,
   plantId: 'p',
   uncounted: [],
+  usual: null,
   numbers: { days: 7, winterDays: null, pausesInWinter: false },
   season: 'ALL_YEAR',
   paused: false,
@@ -43,9 +44,10 @@ function add(name: string, owners: ((typeof kim) | null)[]) {
     photoMonths: null,
     schedule: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
     follows: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
+    fit: null,
     next,
   }))
-  containers.push({ ...pot, heightMm: null, hasDrainage: null, soil: null, hasMossPole: false, plants: inside, lastWatering: null, next })
+  containers.push({ ...pot, heightMm: null, hasDrainage: null, soil: null, soilMix: null, light: null, hasMossPole: false, plants: inside, lastWatering: null, next })
   plants.push(...inside)
 }
 

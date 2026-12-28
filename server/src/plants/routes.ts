@@ -11,6 +11,7 @@ import {
   postponeInput,
   schedulePatch,
   seasonSchema,
+  type ContainerInput,
 } from '@potluck/shared'
 import { Router } from 'express'
 import type { Database } from '../lib/database.js'
@@ -45,18 +46,26 @@ import {
   toPlantDetail,
 } from './serialize.js'
 
+/** A pot's light is one thing to the app and three columns in the database. */
+function toColumns<T extends { light?: ContainerInput['light'] }>({ light, ...rest }: T) {
+  if (light === undefined) return rest
+  const { window = null, distance = null, growLightHours = null } = light ?? {}
+  return { ...rest, window, windowDistance: distance, growLightHours }
+}
+
 export function plantRoutes(database: Database, files: PhotoFiles) {
   const router = Router()
 
   async function plantDetail(id: string) {
     const plant = await database.plant.findUnique({ where: { id }, include: plantInclude })
     if (!plant) throw new RequestError(404, "That plant doesn't exist.")
-    const [care, next, photos] = await Promise.all([
+    const [care, next, season, photos] = await Promise.all([
       careOfPlant(database, id, plant.placements),
       nextCare(database),
+      readSeason(database),
       database.photo.findMany({ where: { plantId: id }, orderBy: photosNewestFirst }),
     ])
-    return toPlantDetail(plant, care, next.get(id), photos)
+    return toPlantDetail(plant, care, next.get(id), season, photos)
   }
 
   async function containerDetail(id: string) {
@@ -96,7 +105,9 @@ export function plantRoutes(database: Database, files: PhotoFiles) {
   router.post('/containers', async (req, res) => {
     const input = containerInput.parse(req.body)
     await checkLocation(database, input.locationId)
-    const { id } = await database.container.create({ data: { id: shortId(), ...input } })
+    const { id } = await database.container.create({
+      data: { id: shortId(), ...toColumns(input) },
+    })
     res.status(201).json(await containerDetail(id))
   })
 
@@ -106,9 +117,13 @@ export function plantRoutes(database: Database, files: PhotoFiles) {
 
   router.patch('/containers/:id', async (req, res) => {
     const { id } = req.params
-    const data = containerPatch.parse(req.body)
-    await containerDetail(id)
-    await checkLocation(database, data.locationId)
+    const patch = containerPatch.parse(req.body)
+    const before = await containerDetail(id)
+    await checkLocation(database, patch.locationId)
+    const moved =
+      patch.locationId !== undefined && patch.locationId !== (before.location?.id ?? null)
+    // The light was the old spot's, so it can't come along unless someone says so.
+    const data = toColumns(moved ? { light: null, ...patch } : patch)
     await database.container.update({ where: { id }, data })
     res.json(await containerDetail(id))
   })
@@ -119,9 +134,10 @@ export function plantRoutes(database: Database, files: PhotoFiles) {
   })
 
   router.get('/plants', async (_req, res) => {
-    const [plants, next] = await Promise.all([
+    const [plants, next, season] = await Promise.all([
       database.plant.findMany({ orderBy: { createdAt: 'asc' }, include: plantInclude }),
       nextCare(database),
+      readSeason(database),
     ])
     // Few plants have no pot, so one small query each is fine.
     res.json(
@@ -129,7 +145,7 @@ export function plantRoutes(database: Database, files: PhotoFiles) {
         plants.map(async (plant) => {
           const inPot = plant.placements.some((stay) => !stay.endedOn && stay.containerId)
           const care = inPot ? [] : await lastWateringOf(database, plant.id, plant.placements)
-          return toPlant(plant, care, next.get(plant.id))
+          return toPlant(plant, care, next.get(plant.id), season)
         }),
       ),
     )

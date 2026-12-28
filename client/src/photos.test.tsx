@@ -26,6 +26,7 @@ beforeEach(() => {
     owner: null,
     schedule: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
     follows: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
+    fit: null,
     next: null,
   }
   sent = []

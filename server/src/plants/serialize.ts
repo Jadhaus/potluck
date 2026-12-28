@@ -1,4 +1,5 @@
 import {
+  fitPot,
   guide,
   isGuideKey,
   scheduleKinds,
@@ -16,6 +17,7 @@ import {
   type PlantSummary,
   type Follows,
   type Schedule as ApiSchedule,
+  type Season,
   type ScheduleKind,
   type ScheduleNumbers,
 } from '@potluck/shared'
@@ -146,8 +148,39 @@ function fromGuide(key: string | null, kind: ScheduleKind): ScheduleNumbers | nu
   return { days: growing.days, winterDays: winter.days, pausesInWinter: winter.days === null }
 }
 
+const toLight = ({ window, windowDistance, growLightHours }: Container) =>
+  window || growLightHours ? { window, distance: windowDistance, growLightHours } : null
+
+type Pot = Container & { location: Location | null }
+
+/** The guide's watering days, made to fit the pot it's in, its soil and its light. */
+function fitted(key: string | null, pot: Pot | null | undefined, season: Season | null) {
+  const usual = fromGuide(key, 'WATER')
+  // Outdoors has no dates (#34), and a window says nothing about it.
+  if (!usual || !isGuideKey(key) || !pot || pot.location?.environment === 'OUTDOOR') return null
+  const latitude = season?.kind === 'DAY_LENGTH' ? season.latitude : null
+  const facts = { ...pot, light: toLight(pot) }
+  const { by, times, limited } = fitPot(facts, guide[key].mix ?? 'STANDARD', latitude)
+  if (by.length === 0) return null
+  const change = (days: number) => Math.max(1, Math.round(days * times))
+  const numbers: ScheduleNumbers = {
+    ...usual,
+    days: change(usual.days),
+    winterDays: usual.winterDays && change(usual.winterDays),
+  }
+  return { numbers, fit: { usual, by, limited } }
+}
+
 /** The numbers in use and whose they are. A person's own always win over the guide's. */
-export function toSchedule(plant: { guide: string | null; schedules: Schedule[] }) {
+export function toSchedule(
+  plant: { guide: string | null; schedules: Schedule[] },
+  /** The pot it's in now, if any. */
+  pot: Pot | null | undefined,
+  season: Season | null,
+) {
+  const fit = plant.schedules.some(({ kind }) => kind === 'WATER')
+    ? null
+    : fitted(plant.guide, pot, season)
   const all = scheduleKinds.map((kind) => {
     const own = plant.schedules.find((row) => row.kind === kind)
     if (own) {
@@ -156,19 +189,20 @@ export function toSchedule(plant: { guide: string | null; schedules: Schedule[] 
         ? { kind, numbers: null, follows: 'OFF' as const }
         : { kind, numbers: { days, winterDays, pausesInWinter }, follows: 'OWN' as const }
     }
-    const numbers = fromGuide(plant.guide, kind)
+    const numbers = (kind === 'WATER' && fit?.numbers) || fromGuide(plant.guide, kind)
     return { kind, numbers, follows: numbers && ('GUIDE' as const) }
   })
   return {
     schedule: Object.fromEntries(all.map(({ kind, numbers }) => [kind, numbers])) as ApiSchedule,
     follows: Object.fromEntries(all.map(({ kind, follows }) => [kind, follows])) as Follows,
+    fit: fit?.fit ?? null,
   }
 }
 
 type Next = NextCare | undefined
 
 /** `care` is newest first, and only needed for a plant with no pot. */
-export function toPlant(row: PlantRow, care: CareRow[], next: Next): ApiPlant {
+export function toPlant(row: PlantRow, care: CareRow[], next: Next, season: Season | null): ApiPlant {
   const current = row.placements.find((placement) => placement.endedOn === null)
   return {
     ...toPlantSummary(row),
@@ -182,7 +216,7 @@ export function toPlant(row: PlantRow, care: CareRow[], next: Next): ApiPlant {
     photoMonths: row.photoMonths,
     // Nobody would see the plant's jobs as theirs once its owner is gone.
     owner: row.owner && !row.owner.removedAt ? { id: row.owner.id, name: row.owner.name } : null,
-    ...toSchedule(row),
+    ...toSchedule(row, current?.container, season),
     next: next ?? null,
   }
 }
@@ -191,9 +225,10 @@ export const toPlantDetail = (
   row: PlantRow,
   care: CareRow[],
   next: Next,
+  season: Season | null,
   photos: Photo[],
 ): PlantDetail => ({
-  ...toPlant(row, care, next),
+  ...toPlant(row, care, next, season),
   photos: photos.map(toPhoto),
   history: row.placements.map(toPlacement),
   care: care.map(toCareEntry),
@@ -203,7 +238,9 @@ export const toContainer = (row: ContainerRow, next: Next): ApiContainer => ({
   ...toContainerSummary(row),
   heightMm: row.heightMm,
   hasDrainage: row.hasDrainage,
+  soilMix: row.soilMix,
   soil: row.soil,
+  light: toLight(row),
   hasMossPole: row.hasMossPole,
   plants: row.placements
     .filter((placement) => placement.endedOn === null)

@@ -15,6 +15,7 @@ const due = (days: number, more: Partial<Extract<Due, { on: string }>> = {}): Du
   postponed: null,
   plantId: 'p',
   uncounted: [],
+  usual: null,
   numbers: { days: 7, winterDays: null, pausesInWinter: false },
   season: 'ALL_YEAR',
   paused: false,
@@ -54,6 +55,8 @@ function add(name: string, water: Due, fertilizer: Due = none, location: Contain
     heightMm: null,
     hasDrainage: null,
     soil: null,
+    soilMix: null,
+    light: null,
     hasMossPole: false,
     plants: [plant],
     lastWatering: null,
@@ -76,6 +79,7 @@ function add(name: string, water: Due, fertilizer: Due = none, location: Contain
     owner: null,
     schedule: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
     follows: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
+    fit: null,
     next,
   })
 }

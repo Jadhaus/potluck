@@ -5,6 +5,7 @@ import {
   guideKeys,
   isGuideKey,
   type Basis,
+  type Container,
   type Due,
   type GuideFact,
   type GuideKey,
@@ -13,6 +14,7 @@ import {
   type ScheduleKind,
 } from '@potluck/shared'
 import { useState, type ReactNode } from 'react'
+import { fitChanges, missingFacts } from './fit'
 import { Sheet } from './Sheet'
 import { Button, SelectField, SheetActions, TextField } from './ui'
 import { capital, dayWords, every, plantName } from './words'
@@ -32,6 +34,8 @@ export function origin(due: Dated, kind: ScheduleKind, plant: Plant | undefined)
       : due.season === 'WINTER'
         ? [winter]
         : [growing, winter]
+  // How much a pot, its soil or its light changes it is always Potluck's estimate.
+  if (due.usual) return `Potluck's estimate for ${name}`
   // A date between two numbers is only as good as the weaker one.
   const basis = leastCertain.find((one) => used.some((fact) => fact.basis === one)) ?? 'ESTIMATE'
   const words = {
@@ -197,7 +201,13 @@ function Value({ fact, children }: { fact: GuideFact; children: ReactNode }) {
 const heading = 'text-lg leading-[1.15]'
 
 /** Where each number for a plant came from, and who says otherwise. */
-export function GuideSheet({ plant, onBack }: { plant: Plant & { guide: GuideKey }; onBack: () => void }) {
+export function GuideSheet(props: {
+  plant: Plant & { guide: GuideKey }
+  /** The pot it's in, if any. */
+  pot: Container | undefined
+  onBack: () => void
+}) {
+  const { plant, pot, onBack } = props
   const entry = guide[plant.guide]
   const { dryness, winterDryness, water, winterWater, fertilizer, winterFertilizer } = entry
   const words = { WATER: 'watering', FERTILIZE: 'fertilizer' }
@@ -206,8 +216,16 @@ export function GuideSheet({ plant, onBack }: { plant: Plant & { guide: GuideKey
     if (follows === 'OWN') return [`your own ${words[kind]} number`]
     return follows === 'OFF' ? [`no ${words[kind]} date`] : []
   })
+  const changes = fitChanges(plant)
+  const now = plant.schedule.WATER
+  // Its pot changes nothing outdoors or for someone's own number.
+  const add =
+    pot && pot.location?.environment !== 'OUTDOOR' && plant.follows.WATER === 'GUIDE'
+      ? missingFacts(pot)
+      : []
   const facts = [
     dryness, winterDryness, water, winterWater, fertilizer, winterFertilizer, entry.strength,
+    ...changes,
   ].flatMap((fact) => fact?.sources ?? [])
 
   return (
@@ -226,6 +244,40 @@ export function GuideSheet({ plant, onBack }: { plant: Plant & { guide: GuideKey
         <Value fact={water}>About {every(water.days)}</Value>
         <Value fact={winterWater}>About {every(winterWater.days)} in winter</Value>
       </ul>
+      {(changes.length > 0 || add.length > 0) && (
+        <>
+          <h3 className={heading}>For its pot and spot</h3>
+          {changes.length > 0 && now && (
+            <p>
+              Watering becomes about {every(now.days)}
+              {now.winterDays && `, ${now.winterDays} in winter`}.
+              {plant.fit?.limited && ' Potluck never changes it by more than that.'}
+            </p>
+          )}
+          {changes.length > 0 && (
+            <>
+              <ul className="divide-y divide-line">
+                {changes.map(({ rule, name, change }) => (
+                  <li key={rule} className="flex items-baseline justify-between gap-3 py-2">
+                    <span className="min-w-0 font-semibold wrap-anywhere">{name}</span>{' '}
+                    <span className="shrink-0 text-muted">{change}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-muted">
+                The amounts are Potluck's estimates. The sources below say what dries faster, but
+                not by how much.
+              </p>
+            </>
+          )}
+          {add.length > 0 && (
+            <p className="text-muted">
+              For a closer date, edit the pot and add its{' '}
+              {new Intl.ListFormat('en').format(add)}.
+            </p>
+          )}
+        </>
+      )}
       <h3 className={heading}>Fertilizer</h3>
       <ul className="grid gap-3">
         <Value fact={fertilizer}>{capital(every(fertilizer.days))}</Value>

@@ -158,6 +158,9 @@ export const cuttingsInput = z
 /** Changes what's known. For a plant that isn't followed as a cutting yet, it needs the first three. */
 export const propagationPatch = z.strictObject({ ...propagation.shape, parentIds }).partial()
 
+/** Every parent that's known, for any plant. */
+export const parentsInput = z.strictObject({ parentIds })
+
 /** `to` is null when it stays in the pot it's in. */
 export const potUpInput = z.strictObject({
   on: day,
@@ -486,6 +489,7 @@ export type Destination = z.infer<typeof destination>
 export type Propagation = z.infer<typeof propagation>
 export type CuttingsInput = z.infer<typeof cuttingsInput>
 export type PropagationPatch = z.infer<typeof propagationPatch>
+export type ParentsInput = z.infer<typeof parentsInput>
 export type PotUpInput = z.infer<typeof potUpInput>
 export type EndingInput = z.infer<typeof endingInput>
 export type PlantEnding = EndingInput['how']

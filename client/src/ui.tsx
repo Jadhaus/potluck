@@ -8,6 +8,7 @@ import {
   type ComponentProps,
   type FormEvent,
   type ReactNode,
+  type MouseEvent,
 } from 'react'
 import { flushSync } from 'react-dom'
 import { ApiError } from './api'
@@ -54,7 +55,11 @@ export function Fold(props: {
 }
 
 /** The same row, for one that goes somewhere else. */
-export const GoRow = (props: { title: string; value: ReactNode; onClick: () => void }) => (
+export const GoRow = (props: {
+  title: string
+  value: ReactNode
+  onClick: (event: MouseEvent<HTMLElement>) => void
+}) => (
   <div className="py-1.5">
     <button
       type="button"

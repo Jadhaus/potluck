@@ -245,3 +245,60 @@ it('keeps past plants out of the list, and can bring one back', async () => {
   expect(await screen.findByText('To a neighbour')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: "It's still here, bring it back" })).toBeInTheDocument()
 })
+
+it('shows parents, a cross and later generations together, gone ones too', async () => {
+  window.location.hash = '#plants'
+  const neon = { id: 'n', nickname: 'Neon', species: null }
+  const kid = { id: 'k1', nickname: 'Kid', species: null }
+  plants = [
+    inWater('g', 'Goldie', { parents: [{ id: 'old', nickname: 'Granny', species: null }] }),
+    inWater('n', 'Neon'),
+    inWater('k1', 'Kid', { parents: [goldie, neon] }),
+    inWater('k2', 'Grandkid', { parents: [kid] }),
+  ]
+  past = [inWater('old', 'Granny', { placement: null, ended: { on: ago(9), how: 'DIED', notes: null } })]
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Goldie' }))
+  click(/^Family From Granny\s· 2 grown from it$/)
+  const sheet = within(screen.getByRole('dialog'))
+  expect(sheet.getByRole('button', { name: 'Granny' }).closest('li')).toHaveTextContent('Died on')
+  const row = sheet.getByRole('button', { name: 'Kid' }).closest('li')!
+  expect(row).toHaveTextContent('With Neon')
+  expect(within(row).getByRole('button', { name: 'Grandkid' })).toBeInTheDocument()
+
+  fireEvent.click(sheet.getByRole('button', { name: 'Kid' }))
+  click(/^Family From Goldie and Neon/)
+  // Back up the family, to the sheet it started from.
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Goldie' }))
+  expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' })).toBeInTheDocument()
+})
+
+it("sets parents, and doesn't offer what was grown from it", async () => {
+  window.location.hash = '#plants'
+  plants = [
+    inWater('g', 'Goldie'),
+    inWater('n', 'Neon'),
+    inWater('k1', 'Kid', { parents: [goldie] }),
+  ]
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Goldie' }))
+  click(/^Family/)
+  click('Set its parents')
+  expect(within(screen.getByLabelText('Grown from')).queryByRole('option', { name: /Kid/ })).toBeNull()
+  pick('Grown from', 'n')
+  click('Save parents')
+  await waitFor(() => expect(sent).toHaveLength(1))
+  expect(sent[0]).toEqual({ method: 'PUT', path: '/api/plants/g/parents', body: { parentIds: ['n'] } })
+  expect(await screen.findByRole('heading', { name: 'Family of Goldie' })).toBeInTheDocument()
+})
+
+it('leads to what has worked, with the counts first', async () => {
+  plants = [
+    planted,
+    { ...planted, id: 'w', nickname: 'Winner', propagation: { ...started, rootedOn: ago(2), pottedOn: ago(1) }, parents: [] },
+  ]
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: /^What has worked 1 of 1 worked$/ }))
+  const water = screen.getByRole('heading', { name: 'By what they grew in' }).closest('section')!
+  expect(water).toHaveTextContent('Water 1 of 1 workedRoots in 10 days (1 timed)')
+})

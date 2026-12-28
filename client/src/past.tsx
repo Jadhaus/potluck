@@ -1,7 +1,8 @@
-import { plantEndings, type Photo, type Plant, type PlantDetail, type PlantEnding, type PlantSummary } from '@potluck/shared'
+import { plantEndings, type Photo, type Plant, type PlantDetail, type PlantEnding } from '@potluck/shared'
 import { useState } from 'react'
 import { api, ApiError, type Everything } from './api'
 import { HowItStarted, isGrowing } from './cuttings'
+import { familyWords } from './family'
 import { DayField, read, type FormProps, type Saved } from './forms'
 import { Lived, useLoaded } from './lived'
 import { latestPhoto, PhotoStrip } from './photos'
@@ -107,18 +108,18 @@ export function PastPlant(props: {
   onDone: (saved: Saved) => Promise<void>
   onEdit: () => void
   onCutting: () => void
-  onParent: (parent: PlantSummary) => void
+  onFamily: () => void
   onPhoto: (photo: Photo) => void
   onPhotoAdded: (photo: Photo) => Promise<void>
   onClose: () => void
   closeWords?: string
 }) {
-  const { plant, everything, onDone, onEdit, onCutting, onParent, onPhoto, onPhotoAdded, onClose } = props
+  const { plant, everything, onDone, onEdit, onCutting, onFamily, onPhoto, onPhotoAdded, onClose } = props
   const state = useLoaded<PlantDetail>(api.plant, plant.id)
   const detail = typeof state === 'object' ? state : undefined
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string>()
-  const { propagation, parents, ended } = plant
+  const { propagation, ended } = plant
 
   async function bringBack() {
     setBusy(true)
@@ -142,9 +143,7 @@ export function PastPlant(props: {
       {ended?.notes && <p className="wrap-anywhere">{ended.notes}</p>}
       {detail && <PhotoStrip plant={plant} photos={detail.photos} onOpen={onPhoto} onAdded={onPhotoAdded} />}
       <div className="divide-y divide-line border-t border-line">
-        {parents.map((parent) => (
-          <GoRow key={parent.id} title="Grown from" value={plantName(parent)} onClick={() => onParent(parent)} />
-        ))}
+        <GoRow title="Family" value={familyWords(plant, everything)} onClick={onFamily} />
         {propagation && (
           <Fold as="h3" title="How it started" value={dayWords(propagation.startedOn)}>
             <HowItStarted plant={{ ...plant, propagation }} onEdit={onCutting} />

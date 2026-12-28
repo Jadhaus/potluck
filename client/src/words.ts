@@ -205,37 +205,47 @@ function potName(container: Container, plants: Plant[]): { name: string; extras?
   return { name: `Empty ${lowerFirst(describeContainer(container))}` }
 }
 
+const alikePots = ({ containers, plants }: Everything): Alike[] =>
+  containers.map((container) => ({
+    id: container.id,
+    ...potName(container, plants),
+    hints: [
+      container.location?.name ?? '',
+      build(container),
+      container.name ? listPlants(plantsIn(container.id, plants)) : '',
+    ],
+  }))
+const alikePlants = ({ plants }: Everything): Alike[] =>
+  plants.map((plant) => {
+    const { container, kind, location } = plant.placement ?? {}
+    const potless = kind === 'WATER' ? 'in water' : 'in the ground'
+    return {
+      id: plant.id,
+      name: plantName(plant),
+      hints: [
+        (plant.nickname && plant.species) || '',
+        container ? (container.name ?? '') : kind ? potless : '',
+        location?.name ?? '',
+        container ? build(container) : '',
+      ],
+    }
+  })
+
 /** A different name for every pot and every plant, by id. */
-export function nameAll({ containers, plants }: Everything) {
-  return {
-    pots: tellApart(
-      containers.map((container) => ({
-        id: container.id,
-        ...potName(container, plants),
-        hints: [
-          container.location?.name ?? '',
-          build(container),
-          container.name ? listPlants(plantsIn(container.id, plants)) : '',
-        ],
-      })),
-    ),
-    plants: tellApart(
-      plants.map((plant) => {
-        const { container, kind, location } = plant.placement ?? {}
-        const potless = kind === 'WATER' ? 'in water' : 'in the ground'
-        return {
-          id: plant.id,
-          name: plantName(plant),
-          hints: [
-            (plant.nickname && plant.species) || '',
-            container ? (container.name ?? '') : kind ? potless : '',
-            location?.name ?? '',
-            container ? build(container) : '',
-          ],
-        }
-      }),
-    ),
-  }
+export const nameAll = (everything: Everything) => ({
+  pots: tellApart(alikePots(everything)),
+  plants: tellApart(alikePlants(everything)),
+})
+
+/**
+ * For the title of its own details, where the line below already says its room and size. `tie` is
+ * the "1 of 2" that nothing else says.
+ */
+export function titleOf(id: string, everything: Everything): { name: string; tie: string | undefined } {
+  const alike = [alikePots(everything), alikePlants(everything)].find((all) => all.some((one) => one.id === id)) ?? []
+  const { name, extras = [] } = alike.find((one) => one.id === id) ?? { name: '' }
+  const last = findExtras(alike).find((one) => one.id === id)?.extras.at(-1)
+  return { name: withExtras(name, extras), tie: last && /^\d+ of \d+$/.test(last) ? last : undefined }
 }
 
 /** What a pot is and where, leaving out what its name in nameAll already says. */
@@ -324,6 +334,15 @@ export const dayWords = (day: string) =>
     timeZone: 'UTC',
   })
 
+const daysTo = (day: string) => Math.round((Date.parse(day) - Date.parse(today())) / (24 * 60 * 60 * 1000))
+const nearDays = 180
+
+/** The same, without the year when it's close enough to go without saying. */
+export const nearDay = (day: string) =>
+  Math.abs(daysTo(day)) > nearDays
+    ? dayWords(day)
+    : new Date(`${day}T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })
+
 export const careWords = {
   WATER: 'Watered',
   FERTILIZE: 'Fertilized',
@@ -344,10 +363,10 @@ export const careName = ({ kind, customName }: Pick<CareEntry, 'kind' | 'customN
 
 /** "today", "3 days ago", or the date once counting days stops helping. */
 export function agoWords(day: string): string {
-  const days = Math.round((Date.parse(today()) - Date.parse(day)) / (24 * 60 * 60 * 1000))
+  const days = -daysTo(day)
   if (days <= 0) return 'today'
   if (days === 1) return 'yesterday'
-  return days < 14 ? `${days} days ago` : `on ${dayWords(day)}`
+  return days < 14 ? `${days} days ago` : `on ${nearDay(day)}`
 }
 
 /** "2 hours ago" for care logged on the day it was done, and the day for any other. */
@@ -405,24 +424,24 @@ export const capital = (words: string) => words.charAt(0).toUpperCase() + words.
 export function careStatus(due: Extract<Due, { on: string }>, job: JobKind, more = '') {
   const { paused, postponed } = due
   const on = askOn(due)
-  const days = Math.round((Date.parse(on) - Date.parse(today())) / (24 * 60 * 60 * 1000))
+  const days = daysTo(on)
   const [verb, ready] = postponed?.damp ? checkWords : jobWords[job]
-  if (paused && days > 0) return `${pausedWords[job] ?? verb} is paused for winter, back around ${dayWords(on)}`
+  if (paused && days > 0) return `${pausedWords[job] ?? verb} is paused for winter, back around ${nearDay(on)}`
   if (days < 0) return `${ready}${more}`
   if (days === 0) return `${verb} today${more}`
   if (days === 1) return `${verb} tomorrow`
-  return days < 14 ? `${verb} in about ${days} days` : `${verb} around ${dayWords(on)}`
+  return days < 14 ? `${verb} in about ${days} days` : `${verb} around ${nearDay(on)}`
 }
 
 /** The same day without the job's name, for under a heading that has it. */
 export function whenWords(due: Extract<Due, { on: string }>): string {
   const on = askOn(due)
-  const days = Math.round((Date.parse(on) - Date.parse(today())) / (24 * 60 * 60 * 1000))
+  const days = daysTo(on)
   if (due.paused && days > 0) return 'Paused for winter'
   if (days < 0) return 'Ready'
   if (days === 0) return 'Today'
   if (days === 1) return 'Tomorrow'
-  return days < 14 ? `In about ${days} days` : `Around ${dayWords(on)}`
+  return days < 14 ? `In about ${days} days` : `Around ${nearDay(on)}`
 }
 
 /** The latest of each kind, newest first, as in "Watered 3 days ago". Custom care is only in the list. */

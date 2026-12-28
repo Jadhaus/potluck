@@ -3,7 +3,7 @@ import type { MouseEvent, ReactNode } from 'react'
 import type { Everything } from './api'
 import type { Subject } from './care'
 import type { Saved } from './forms'
-import { listItems, type Item } from './LogRoom'
+import { listItems, onlyPlant, type Item } from './LogRoom'
 import { belongs, ChooseMine, useMe, useSharing, whoseWords, type Whose } from './owners'
 import type { Panel } from './Panel'
 import { latestPhoto } from './photos'
@@ -112,11 +112,13 @@ export function Plants(props: {
     /** The same, but never the same as another row's. */
     label: string
     facts: (string | false | null | undefined)[]
+    /** When it's next needed, on a line of its own so a long name for the pot can't split it. */
+    when?: string
     photo?: Photo
     panel: Panel
     action: ReactNode
   }) => {
-    const { id, of, name, label, facts, photo, panel, action } = props
+    const { id, of, name, label, facts, when, photo, panel, action } = props
     const isSaved = saved && !saved.removed && rowOf(saved.id, everything) === id
     const known = facts.filter(Boolean).join('\u00a0· ')
     return (
@@ -136,6 +138,7 @@ export function Plants(props: {
               </button>
             </h3>
             {known && <p className="text-[0.9375rem] text-muted">{known}</p>}
+            {when && <p className="text-[0.9375rem] text-muted">{when}</p>}
           </div>
           {action}
         </div>
@@ -152,8 +155,7 @@ export function Plants(props: {
     const { id, of, name, short } = item
     const { lastWatering, next } = 'pot' in of ? of.pot : of.plant
     const inside = 'pot' in of ? plantsIn(id, plants) : []
-    // A pot known only by its one plant opens that plant, which links to the pot.
-    const only = 'pot' in of ? (!of.pot.name && inside.length === 1 ? inside[0] : undefined) : of.plant
+    const only = onlyPlant(of, plants)
     // A plant just out of a pot shows that pot's watering, which isn't its own to undo.
     const own = 'pot' in of || !lastWatering?.container
     const watered = own && lastWatering && agoWords(lastWatering.on) === 'today' && lastWatering
@@ -167,8 +169,8 @@ export function Plants(props: {
       facts: [
         listed || (only && whyFound(only, short.name)),
         short.extra,
-        watered ? recentWords(watered, me) : nextWords(next, lastWatering),
       ],
+      when: watered ? recentWords(watered, me) : nextWords(next, lastWatering),
       photo: latestPhoto('pot' in of ? inside : [of.plant]),
       panel: only ? { show: 'plant', plant: only } : { show: 'pot', pot: (of as { pot: Container }).pot },
       action: (

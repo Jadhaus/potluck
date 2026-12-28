@@ -69,9 +69,16 @@ const NotesField = ({ start }: { start?: string | null }) => (
   <TextField label="Notes" name="notes" maxLength={1000} defaultValue={start ?? ''} />
 )
 
-export function LogCare(props: FormProps & { of: Subject; onLogPot?: () => void }) {
-  const { of, everything, onDone, onCancel, onLogPot } = props
-  const [kinds, setKinds] = useState<CareKind[]>([])
+export function LogCare(
+  props: FormProps & {
+    of: Subject
+    /** Starts ticked, with the day left to fill in. */
+    past?: CareKind
+    onLogPot?: () => void
+  },
+) {
+  const { of, everything, onDone, onCancel, past, onLogPot } = props
+  const [kinds, setKinds] = useState<CareKind[]>(past ? [past] : [])
   const name = nameOf(of, everything)
   const me = useMe()
   const itsPot =
@@ -141,7 +148,8 @@ export function LogCare(props: FormProps & { of: Subject; onLogPot?: () => void 
           plant's details.
         </p>
       )}
-      <DayField label="Day" />
+      {/* Empty, because saving today by habit would record care that never happened. */}
+      <DayField label={past ? 'Day it was last done' : 'Day'} {...(past && { start: '' })} />
       <MoreDetails open={false}>
         {kinds.includes('WATER') && <AmountField />}
         <NotesField />

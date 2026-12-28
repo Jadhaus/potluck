@@ -2,7 +2,7 @@ import type { CareEntry, Container, Due, NextCare, Plant, ScheduleNumbers } from
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
-import { dayWords, today } from './words'
+import { nearDay, today } from './words'
 
 const summary = { type: 'POT', material: null, diameterMm: null, location: null } as const
 const pot = (id: string, name: string, plants: Container['plants'] = []): Container => ({
@@ -1239,13 +1239,13 @@ describe('due dates', () => {
     const sheet = await details()
     expect(
       await sheet.findByText(
-        `11 days after ${dayWords(inDays(-7))}: between 7 in the growing season and 14 in winter. This is for Ivy, which needs it first.`,
+        `11 days after ${nearDay(inDays(-7))}: between 7 in the growing season and 14 in winter. This is for Ivy, which needs it first.`,
       ),
     ).toBeInTheDocument()
     expect(sheet.getByText(/Fertilizer is paused for winter, back around/)).toBeInTheDocument()
     expect(
       sheet.getByText(
-        `Every 28 days, last on ${dayWords(inDays(-120))}. It waits until winter is over. This is for Ivy. Not counted, with no date yet: Fern.`,
+        `Every 28 days, last on ${nearDay(inDays(-120))}. It waits until winter is over. This is for Ivy. Not counted, with no date yet: Fern.`,
       ),
     ).toBeInTheDocument()
     expect(sheet.getByText('These plants need different care')).toBeInTheDocument()
@@ -1362,6 +1362,27 @@ describe('the care guide', () => {
     expect(posts).toHaveLength(3)
   })
 
+  it('asks for the day it was last watered where the date is missing', async () => {
+    home(pothos())
+    render(<App />)
+    await openSheet()
+    click('Say when it was last watered')
+    expect(await screen.findByLabelText('Watered')).toBeChecked()
+    // Never today by habit.
+    expect(screen.getByLabelText('Day it was last done')).toHaveValue('')
+    click('Cancel')
+    await screen.findByRole('button', { name: 'Say when it was last watered' })
+    click('Say when it was last watered')
+    type('Day it was last done', '2026-01-02')
+    data['saved'] = []
+    click('Save care')
+    await waitFor(() => expect(posts).toHaveLength(1))
+    expect(posts[0]).toMatchObject({
+      path: '/api/care',
+      body: { to: [{ kind: 'CONTAINER', containerId: 'a' }], kinds: ['WATER'], on: '2026-01-02' },
+    })
+  })
+
   it('says what to check first, whose estimate it is, and where it came from', async () => {
     home(
       pothos({
@@ -1391,7 +1412,7 @@ describe('the care guide', () => {
     ).toBeInTheDocument()
     expect(
       await sheet.findByText(
-        `14 days after ${dayWords('2026-01-01')}: Potluck's estimate for golden pothos in winter.`,
+        `14 days after ${nearDay('2026-01-01')}: Potluck's estimate for golden pothos in winter.`,
       ),
     ).toBeInTheDocument()
     click(/^Care guide/)
@@ -1550,7 +1571,7 @@ describe('the care guide', () => {
     await openDetails('Ivy', 'Small pot')
     expect(
       screen.getByText(
-        `9 days after ${dayWords(day(4))}: Potluck's estimate for golden pothos in winter. Usually 14 days. Sooner for its 4-inch pot and terracotta.`,
+        `9 days after ${nearDay(day(4))}: Potluck's estimate for golden pothos in winter. Usually 14 days. Sooner for its 4-inch pot and terracotta.`,
       ),
     ).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Care guide/ }))

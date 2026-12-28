@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   agoWords,
   dayWords,
+  nearDay,
+  titleOf,
   describeContainer,
   nameAll,
   pastPlace,
@@ -39,7 +41,9 @@ describe('words', () => {
     expect(agoWords('2026-03-09')).toBe('today')
     expect(agoWords('2026-03-08')).toBe('yesterday')
     expect(agoWords('2026-03-06')).toBe('3 days ago')
-    expect(agoWords('2026-01-01')).toBe(`on ${dayWords('2026-01-01')}`)
+    expect(agoWords('2026-01-01')).toBe(`on ${nearDay('2026-01-01')}`)
+    expect(nearDay('2026-01-01')).not.toContain('2026')
+    expect(nearDay('2025-01-01')).toBe(dayWords('2025-01-01'))
   })
 })
 
@@ -93,6 +97,13 @@ describe('telling pots and plants apart', () => {
   const potNames = (containers: Container[], plants?: Plant[]) => [
     ...nameAll(all(containers, plants)).pots.values(),
   ]
+
+  it('keeps only the number in a title, because the room and size are under it', () => {
+    const [a, b, c] = [make('a'), make('b'), make('c', { location: office })]
+    const home = all([a, b, c], [inPot('1', 'Basil', a), inPot('2', 'Basil', b), inPot('3', 'Basil', c)])
+    expect(titleOf('1', home)).toEqual({ name: 'Basil', tie: '1 of 2' })
+    expect(titleOf('3', home)).toEqual({ name: 'Basil', tie: undefined })
+  })
 
   it('names pots by what is in them, or where they are', () => {
     const [a, b, c, d, e] = ['a', 'b', 'c', 'd', 'e'].map((id) => make(id)) as [

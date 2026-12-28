@@ -3,6 +3,7 @@ import {
   guide,
   poleJobs,
   type CareEntry,
+  type CareKind,
   type Due,
   type JobKind,
   type NextCare,
@@ -24,7 +25,7 @@ import {
   agoWords,
   capital,
   careStatus,
-  dayWords,
+  nearDay,
   every,
   nameAll,
   numbered,
@@ -79,7 +80,7 @@ function numberWords(kind: ScheduleKind, numbers: ScheduleNumbers): string {
 /** Why it's that day, such as "11 days after Oct 10, 2026: between 7 in the growing season and 14 in winter". */
 function reason(due: Extract<Due, { on: string }>, whose: string): string {
   const { days, winterDays, pausesInWinter } = due.numbers
-  const from = dayWords(due.last)
+  const from = nearDay(due.last)
   // It may have been due before winter started, so the days in between explain nothing.
   if (due.paused) {
     return `${every(days).replace('e', 'E')}, last on ${from}${whose && `: ${whose}`}. It waits until winter is over.`
@@ -114,11 +115,11 @@ function whose(due: Extract<Due, { on: string }>, job: JobKind, together: Plant[
 function putOff({ postponed }: Extract<Due, { on: string }>): string {
   if (!postponed) return ''
   if (postponed.damp && postponed.until) {
-    return ` It was still damp on ${dayWords(postponed.on)}, so check again ${postponed.until > today() ? `on ${dayWords(postponed.until)}` : 'now'}.`
+    return ` It was still damp on ${nearDay(postponed.on)}, so check again ${postponed.until > today() ? `on ${nearDay(postponed.until)}` : 'now'}.`
   }
   return postponed.until
-    ? ` Put off until ${dayWords(postponed.until)}.`
-    : ` It was skipped on ${dayWords(postponed.on)}, so it counts from then.`
+    ? ` Put off until ${nearDay(postponed.until)}.`
+    : ` It was skipped on ${nearDay(postponed.on)}, so it counts from then.`
 }
 
 const plantOf = (due: Due, plants: Plant[]) =>
@@ -186,7 +187,8 @@ const tiles = {
 const checkTile = { icon: 'check', look: 'bg-tag-check text-tag-check-ink' } as const
 
 /** When one job is next, and what to check or use then. */
-function Tile({ due, job, together }: { due: Due; job: ScheduleKind; together: Plant[] }) {
+function Tile(props: { due: Due; job: ScheduleKind; together: Plant[]; onPast: (kind: CareKind) => void }) {
+  const { due, job, together, onPast } = props
   if (due.on === null && due.why === 'NOT_WANTED') return null
   const { log } = tiles[job]
   const isCheck = due.on !== null && due.postponed?.damp
@@ -196,11 +198,9 @@ function Tile({ due, job, together }: { due: Due; job: ScheduleKind; together: P
     due.on !== null ? whenWords(due) : due.why === 'PAUSED' ? 'Paused for winter' : 'No date yet'
   const more =
     due.on === null
-      ? due.why === 'NEVER_DONE'
-        ? `Log when it was last ${log}. A rough day is fine.`
-        : missing[due.why]
+      ? missing[due.why]
       : paused
-        ? `Back around ${dayWords(askOn(due))}`
+        ? `Back around ${nearDay(askOn(due))}`
         : capital(taskWords(due, job, together).more.trim())
   return (
     <li className={`flex-1 basis-32 rounded-control p-3 wrap-anywhere ${look}`}>
@@ -210,6 +210,15 @@ function Tile({ due, job, together }: { due: Due; job: ScheduleKind; together: P
       </h3>
       <p className="mt-1 text-lg leading-[1.2] font-semibold">{when}</p>
       {more && <p className="mt-1 text-[0.9375rem] leading-[1.35]">{more}</p>}
+      {due.on === null && due.why === 'NEVER_DONE' && (
+        <button
+          type="button"
+          className="min-h-11 w-full text-left text-[0.9375rem] leading-[1.35] font-semibold underline underline-offset-4"
+          onClick={() => onPast(job === 'CHANGE_WATER' ? 'WATER' : job)}
+        >
+          Say when it was last {log}
+        </button>
+      )}
     </li>
   )
 }
@@ -232,8 +241,10 @@ export function NextUp(props: {
   forPot: boolean
   season: Season | null
   onSeason: () => void
+  /** Logs when a job was last done, for one that has no date without it. */
+  onPast: (kind: CareKind) => void
 }) {
-  const { next, together, forPot, season, onSeason } = props
+  const { next, together, forPot, season, onSeason, onPast } = props
   if (isOutdoors(next)) {
     const watering = together.length === 1 && gardenWatering(together[0])
     return (
@@ -248,7 +259,7 @@ export function NextUp(props: {
     <>
       <ul className="flex flex-wrap gap-3 empty:hidden">
         {jobsOf(next).map(({ job, due }) => (
-          <Tile key={job} due={due} job={job} together={together} />
+          <Tile key={job} due={due} job={job} together={together} onPast={onPast} />
         ))}
       </ul>
       {forPot && (

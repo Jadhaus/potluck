@@ -1,9 +1,9 @@
-import { askOn, poleJobs, type CareEntry, type Due, type JobKind } from '@potluck/shared'
+import { askOn, poleJobs, type CareEntry, type Container, type Due, type JobKind } from '@potluck/shared'
 import { useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { api, ApiError, type Everything } from './api'
 import { target, type Subject } from './care'
 import type { Saved } from './forms'
-import { listItems, type Item } from './LogRoom'
+import { listItems, onlyPlant, type Item } from './LogRoom'
 import { belongs, ChooseMine, savedWhose, saveWhose, useSharing, whoseWords, type Whose } from './owners'
 import type { Panel } from './Panel'
 import { latestPhoto, needsPhoto } from './photos'
@@ -158,6 +158,13 @@ export const isCheck = ({ due }: Task) => due.postponed?.damp === true
 export const togetherIn = ({ id, of }: Item, { plants }: Everything) =>
   'pot' in of ? plantsIn(id, plants) : [of.plant]
 
+/** The same details its row opens in Plants. */
+export function detailsOf({ of }: Item, { plants }: Everything): Panel {
+  const plant = onlyPlant(of, plants)
+  if (plant) return { show: 'plant', plant }
+  return { show: 'pot', pot: (of as { pot: Container }).pot }
+}
+
 /** What helps someone find it, for its sheet. */
 export const itemFacts = ({ of, inside, room }: Item, { plants }: Everything): string[] =>
   ('pot' in of
@@ -265,8 +272,7 @@ export function Today(props: {
     })
     .filter(({ rows }) => rows.length > 0)
 
-  const details = ({ of }: Item): Panel =>
-    'pot' in of ? { show: 'pot', pot: of.pot } : { show: 'plant', plant: of.plant }
+  const details = (item: Item) => detailsOf(item, everything)
 
   const taskLine = (task: Task) => {
     const { key, item, job, due } = task

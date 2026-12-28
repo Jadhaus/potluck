@@ -10,7 +10,7 @@ import { Sheet } from './Sheet'
 import { canCheck, SoilAnswers } from './soil'
 import { doneWords, isCheck, itemFacts, togetherIn, type Task } from './Today'
 import { Button, Fold, SheetActions } from './ui'
-import { capital, dayWords, today } from './words'
+import { capital, nearDay, titleOf, today } from './words'
 
 const jobNames = {
   WATER: 'water',
@@ -49,7 +49,8 @@ export function JobSheet(props: {
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string>()
   const ownerWords = useOwnerWords()
-  const facts = [...itemFacts(item, everything), ownerWords(togetherIn(item, everything))].filter(Boolean)
+  const title = titleOf(item.id, everything)
+  const facts = [title.tie, ...itemFacts(item, everything), ownerWords(togetherIn(item, everything))].filter(Boolean)
 
   /** Putting it off or skipping it never logs care. */
   async function wait(job: JobKind, until: string | null) {
@@ -61,7 +62,7 @@ export function JobSheet(props: {
         // It leaves the list, so go back to the top.
         id: 'title',
         message: until
-          ? `${item.name} is back on ${dayWords(until)}.`
+          ? `${item.name} is back on ${nearDay(until)}.`
           : `${item.name} skipped this time.`,
       })
     } catch (err) {
@@ -72,7 +73,7 @@ export function JobSheet(props: {
   }
 
   return (
-    <Sheet title={item.name} onLeave={() => !busy && onCancel()}>
+    <Sheet title={item.short.name} onLeave={() => !busy && onCancel()}>
       {facts.length > 0 && (
         <p className="-mt-3 text-[0.9375rem] text-muted wrap-anywhere">{facts.join('\u00a0· ')}</p>
       )}

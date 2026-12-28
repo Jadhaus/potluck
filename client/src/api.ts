@@ -15,6 +15,7 @@ import {
   seasonSchema,
   soilCheckSchema,
   soilSuggestionSchema,
+  supplySchema,
   type Already,
   type CareInput,
   type CarePatch,
@@ -38,6 +39,8 @@ import {
   type PropagationPatch,
   type RecipeInput,
   type ReminderInput,
+  type SupplyInput,
+  type SupplyPatch,
   type SchedulePatch,
   type Season,
   type SoilCheckInput,
@@ -114,15 +117,16 @@ async function call<T>(
 
 export const api = {
   async everything() {
-    const [locations, containers, plants, past, season, recipes] = await Promise.all([
+    const [locations, containers, plants, past, season, recipes, supplies] = await Promise.all([
       call(z.array(locationSchema), '/locations'),
       call(z.array(containerSchema), '/containers'),
       call(z.array(plantSchema), '/plants'),
       call(z.array(plantSchema), '/plants/past'),
       call(seasonSchema.nullable(), '/season'),
       call(z.array(recipeSchema), '/soil-recipes'),
+      call(z.array(supplySchema), '/supplies'),
     ])
-    return { locations, containers, plants, past, season, recipes }
+    return { locations, containers, plants, past, season, recipes, supplies }
   },
   /** Who is signed in, or null if this Potluck has no sign-in. */
   me: () => call(meSchema, '/me'),
@@ -194,6 +198,9 @@ export const api = {
   addRecipe: (input: RecipeInput) => call(recipeSchema, '/soil-recipes', input),
   editRecipe: (id: string, input: RecipeInput) => call(recipeSchema, `/soil-recipes/${id}`, input, 'PUT'),
   removeRecipe: (id: string) => call(idOnly, `/soil-recipes/${id}`, undefined, 'DELETE'),
+  addSupply: (input: SupplyInput) => call(supplySchema, '/supplies', input),
+  editSupply: (id: string, input: SupplyPatch) => call(supplySchema, `/supplies/${id}`, input, 'PATCH'),
+  removeSupply: (id: string) => call(idOnly, `/supplies/${id}`, undefined, 'DELETE'),
   /** Forgets what a pot's soil checks taught. */
   startOver: (potId: string) => call(idOnly, `/containers/${potId}/soil-checks`, undefined, 'DELETE'),
   /** `on` is today, for a photo that doesn't say when it was taken. */

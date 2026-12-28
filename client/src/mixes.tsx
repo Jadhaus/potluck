@@ -6,6 +6,7 @@ import {
   potMl,
   soilChecked,
   soilMixes,
+  stockOf,
   suitedMix,
   type Container,
   type Part,
@@ -13,6 +14,7 @@ import {
   type SoilMix,
   type SoilReason,
   type SoilSuggestion,
+  type Supply,
 } from '@potluck/shared'
 import { useState, type ReactNode } from 'react'
 import { api } from './api'
@@ -20,6 +22,7 @@ import { DayField, read, useWidth, type FormProps, type Saved } from './forms'
 import { Sources, Value } from './guide'
 import { useLoaded } from './lived'
 import { Sheet } from './Sheet'
+import { knowsSoil, missingWords } from './supplies'
 import { Button, Fold, Form, SelectField, SheetActions } from './ui'
 import {
   lowerFirst,
@@ -86,21 +89,36 @@ export function MixField(props: {
   )
 }
 
-/** Each ingredient with how much of it, in parts until the pot's size is known. */
-export function Parts({ parts, ml }: { parts: Part[]; ml?: number }) {
+const stockWords = (name: string, supplies: Supply[]) =>
+  ({ ENOUGH: '', LOW: 'Running low', OUT: 'None left', NONE: 'Not in your supplies' })[stockOf(name, supplies) ?? 'NONE']
+
+/**
+ * Each ingredient with how much of it, in parts until the pot's size is known, and what's missing
+ * once supplies are kept.
+ */
+export function Parts({ parts, ml, supplies }: { parts: Part[]; ml?: number; supplies: Supply[] }) {
+  const missing = missingWords(parts, supplies)
   const unit = savedUnit()
   const amounts = ml && amountsFor(parts, ml).map((part) => volumeWords(part.ml, unit, ml))
   return (
-    <ul className="divide-y divide-line">
-      {parts.map((part, i) => (
-        <li key={part.name} className="flex items-baseline justify-between gap-3 py-2">
-          <span className="min-w-0 wrap-anywhere">{part.name}</span>{' '}
-          <span className="shrink-0 font-semibold">
-            {amounts ? amounts[i] : `${part.parts} ${part.parts === 1 ? 'part' : 'parts'}`}
-          </span>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="divide-y divide-line">
+        {parts.map((part, i) => (
+          <li key={part.name} className="flex items-baseline justify-between gap-3 py-2">
+            <span className="min-w-0 wrap-anywhere">
+              {part.name}
+              {knowsSoil(supplies) && (
+                <span className="block text-[0.9375rem] text-muted">{stockWords(part.name, supplies)}</span>
+              )}
+            </span>{' '}
+            <span className="shrink-0 font-semibold">
+              {amounts ? amounts[i] : `${part.parts} ${part.parts === 1 ? 'part' : 'parts'}`}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {missing && <p className="py-1 font-semibold">{missing}.</p>}
+    </>
   )
 }
 
@@ -235,7 +253,7 @@ function NewSoilForm(
       {recipe && (
         <div>
           <h3 className="text-lg leading-[1.15]">What to mix</h3>
-          <Parts parts={recipe.parts} ml={ml} />
+          <Parts parts={recipe.parts} ml={ml} supplies={everything.supplies} />
           {own?.notes && <p className="wrap-anywhere">{own.notes}</p>}
           <p aria-live="polite" className="mt-1 text-[0.9375rem] text-muted">
             {ml && diameterMm
@@ -251,7 +269,7 @@ function NewSoilForm(
       <Fold as="h3" title="Where this comes from">
         <Origins suggestion={suggestion} name={suggestion ? nameOf(suggestion.plantId) : ''} everything={props.everything} mix={own ? undefined : mix} />
       </Fold>
-      <p className="text-muted">Add recipes of your own in Settings, under Soil mixes.</p>
+      <p className="text-muted">Add your own recipes and what you have at home in Settings.</p>
     </Form>
   )
 }

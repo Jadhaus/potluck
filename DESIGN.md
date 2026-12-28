@@ -519,6 +519,17 @@ It says **What soil did it get?** then, with **Skip**, because the move is alrea
 - When Potluck doesn't know, it says so and leaves the choice open. It never picks one anyway.
 - Ticking **Changed the soil** in other care doesn't change which soil the pot has, so it says where to.
 
+### Supplies
+
+In **Settings**: what's kept at home, with **To buy** first, then soil, fertilizer, other things and empty
+pots.
+
+- How much is left is **Enough**, **Running low** or **None left**, never a number to keep up.
+- One tap moves something on or off the list: **Got more** and **Mark as low**. The name opens the rest.
+- A recipe says under each ingredient when it's low, out or not in the supplies, then how many are
+  missing. Running low isn't missing. Until something for soil is listed, recipes say nothing about it.
+- **Move** suggests the empty pot closest to 2 inches wider, with **Use this pot**. It never picks it by itself.
+
 ### Plant list
 
 Plate and name, what tells it apart if anything has to, when it's next needed on a line of its own, then
@@ -581,13 +592,13 @@ A bottom bar with labelled icons: Today, which opens first, Plants and Propagati
 ### Settings
 
 A quiet **Settings** button sits above the title on every screen. Everything that isn't about one plant
-or pot goes here, as a row with its value: **Daily reminder**, **Winter**, **Soil mixes**, **People**,
-**Claude**, **Pot tags** and **Your data**, then **Sign out**.
+or pot goes here, as a row with its value: **Daily reminder**, **Winter**, **Soil mixes**, **Supplies**,
+**People**, **Claude**, **Pot tags** and **Your data**, then **Sign out**.
 
 - The line under the title says who is signed in. **People** holds everyone's names, **Change name**,
   **Remove** and **Invite someone**.
 - Saving goes back to the list the setting came from, which says what was saved.
-- With no sign-in, only **Winter**, **Soil mixes**, **Pot tags** and **Your data** show.
+- With no sign-in, only **Winter**, **Soil mixes**, **Supplies**, **Pot tags** and **Your data** show.
 - **Soil mixes** lists the home's own recipes first, then Potluck's, each folded, with how Potluck's dry.
 - The winter question still comes up by itself once a plant's dates need it.
 

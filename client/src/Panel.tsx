@@ -369,7 +369,17 @@ export function OpenPanel(props: {
     case 'pot-tag':
       return <PotTag pot={panel.pot} everything={everything} onBack={() => go(panel.back)} />
     case 'move-here':
-      return <MoveHere {...adding} pot={panel.pot} onCancel={() => go(panel.back)} />
+      return (
+        <MoveHere
+          {...adding}
+          pot={panel.pot}
+          onDone={(saved) => {
+            const plant = everything.plants.find(({ id }) => id === saved.id)
+            return plant ? onRepotted(plant)(saved) : onDone(saved)
+          }}
+          onCancel={() => go(panel.back)}
+        />
+      )
     case 'move':
       return <MovePlant {...changing} plant={panel.plant} onDone={onRepotted(panel.plant)} />
     case 'plant': {

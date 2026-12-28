@@ -4,6 +4,7 @@ import { guideKeys } from './guide.js'
 import { poleJobs, poleMaterials } from './pole.js'
 import { propagationMedia, propagationMethods } from './propagation.js'
 import { sameIngredient, soilReasons } from './soil.js'
+import { supplyKinds, supplyLevels } from './supplies.js'
 
 export const environments = ['INDOOR', 'OUTDOOR'] as const
 export const containerTypes = [
@@ -97,6 +98,16 @@ export const recipeInput = z.strictObject({
     ),
   notes: text(1000).nullable(),
 })
+
+/** Something kept at home for the plants. */
+export const supplyInput = z.strictObject({
+  /** For soil, the same name as in recipes, so they can say what's missing. */
+  name: text(60),
+  kind: z.enum(supplyKinds),
+  level: z.enum(supplyLevels),
+  notes: text(1000).nullable(),
+})
+export const supplyPatch = supplyInput.partial()
 
 /** New soil in a pot: logs the job, and what it is now. */
 export const freshSoilInput = z.strictObject({
@@ -510,6 +521,7 @@ export const recipeSchema = z.object({
   parts: z.array(z.object({ name: z.string(), parts: z.number() })),
   notes: z.string().nullable(),
 })
+export const supplySchema = supplyInput.extend({ id })
 /** The mix that suits a pot, or null when nothing in it has a guide that says. */
 export const soilSuggestionSchema = z
   .object({
@@ -557,6 +569,9 @@ export type ContainerDetail = z.infer<typeof containerDetailSchema>
 export type ContainerInput = z.infer<typeof containerInput>
 export type RecipeInput = z.infer<typeof recipeInput>
 export type Recipe = z.infer<typeof recipeSchema>
+export type SupplyInput = z.infer<typeof supplyInput>
+export type SupplyPatch = z.infer<typeof supplyPatch>
+export type Supply = z.infer<typeof supplySchema>
 export type FreshSoilInput = z.infer<typeof freshSoilInput>
 export type Destination = z.infer<typeof destination>
 export type Propagation = z.infer<typeof propagation>

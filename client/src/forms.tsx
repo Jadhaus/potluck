@@ -1,4 +1,4 @@
-import type { Container, Destination, Location, Placement, Plant } from '@potluck/shared'
+import { nextPot, type Container, type Destination, type Location, type Placement, type Plant } from '@potluck/shared'
 import { useEffect, useRef, useState, type ComponentProps } from 'react'
 import { api, ApiError, type Everything } from './api'
 import { GrowLightFields, missingFacts, readLight, WindowFields } from './fit'
@@ -6,10 +6,12 @@ import { GuidePicker, NameFields, readGuide } from './guide'
 import { MixField, mixValue, readMix } from './mixes'
 import { OwnerField, readOwner } from './owners'
 import { PoleFields, readPole } from './pole'
+import { emptyPots } from './supplies'
 import { Button, Checkbox, Form, MoreDetails, SelectField, TextField } from './ui'
 import {
   describeContainer,
   fromMm,
+  gapWords,
   locationWords,
   nameAll,
   materialWords,
@@ -347,7 +349,7 @@ export function useDestinationPicker(
       ? { kind: picked, locationId: await location.resolve(data) }
       : { kind: 'CONTAINER', containerId: value }
 
-  return { fields, resolve, offered, locationId: location.resolve }
+  return { fields, resolve, offered, value, pick: setPicked, locationId: location.resolve }
 }
 
 export const DayField = (props: {
@@ -401,6 +403,10 @@ export function MovePlant({ plant, everything, onDone, onCancel }: FormProps & {
   const destination = useDestinationPicker(everything, {
     without: plant.placement?.container?.id,
   })
+  const now = everything.containers.find(({ id }) => id === plant.placement?.container?.id)
+  // Its own width says nothing about the size a plant from a shared pot needs.
+  const alone = now && plantsIn(now.id, everything.plants).length === 1
+  const fits = alone ? nextPot(now, emptyPots(everything)) : undefined
 
   async function save(data: FormData) {
     const moved = await api.movePlant(plant.id, {
@@ -418,6 +424,23 @@ export function MovePlant({ plant, everything, onDone, onCancel }: FormProps & {
       onCancel={onCancel}
     >
       {destination.fields}
+      {fits && destination.value !== fits.id && (
+        <div className="grid justify-items-start gap-2 rounded-control bg-soft p-3">
+          <p className="wrap-anywhere">
+            <span className="font-semibold">{nameAll(everything).pots.get(fits.id)}</span> is empty and about{' '}
+            {gapWords(fits.diameterMm! - now!.diameterMm!)} wider, a good next size.
+          </p>
+          <Button
+            onClick={(e) => {
+              // This goes away, so the focus moves to what it changed.
+              e.currentTarget.closest('form')?.querySelector<HTMLElement>('[name="to"]')?.focus()
+              destination.pick(fits.id)
+            }}
+          >
+            Use this pot
+          </Button>
+        </div>
+      )}
       <DayField label="Moved on" />
     </Form>
   )

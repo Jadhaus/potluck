@@ -286,12 +286,26 @@ A sheet rises from the bottom on a phone and sits in the middle on a wider scree
   Done. Only do this where people add several in a row.
 - A row has one control besides itself, so its other actions live in the sheet it opens.
 
+### Details
+
+What someone came for first, and everything else one tap away.
+
+1. A tile for each job, in its colours: the task mark's icon and verb, when, and what to check.
+2. **Water**, and **Other care** beside it. An empty pot has **Add a plant** instead of Water.
+3. The plants, if it's a pot.
+4. A row each for why these dates, the schedule, the care guide, history and past homes. The value
+   on the right often saves opening it. A down arrow opens in place, and a right arrow goes to
+   another sheet.
+5. Edit, Move or Add a plant, and Close stay at the bottom. Remove is a quiet link at the end.
+
+Never fold away a warning, or a question that has to be answered before there's a date.
+
 ### Logging care
 
 - **Watering** is the round button with a drop on a row in Plants. One tap saves it. It turns
   into a tick, the row says "Watered today", and tapping it again offers undo or another
   watering. If it didn't save, that's said right under the row.
-- **Everything else** is **Log care** in Details: tick what was done, then save. The day
+- **Everything else** is **Other care** in Details: tick what was done, then save. The day
   starts as today; the amount and notes fold under More details.
 - **A whole room** starts with everything ticked, so people untick what they skipped.
   Anything already watered that day starts unticked, and the form says why. The button
@@ -305,7 +319,7 @@ A sheet rises from the bottom on a phone and sits in the middle on a wider scree
 - A row says when it's next needed: "Water in about 3 days", then "Ready for water". Never
   "late" or "overdue", and one job per pot however long it's been. What to check first, and a
   warning when plants need different care, are in its details.
-- **Details** has the reason right under each date, with the numbers behind it.
+- **Details** has a tile for each job, then the reason and the numbers behind it one tap down.
 - With no date, say what's missing and how to fix it. Don't guess a number.
 - A shared pot follows the plant that needs it first. Say which one, and warn when another
   needs it half as often or less.

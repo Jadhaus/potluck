@@ -11,6 +11,7 @@ import {
 } from 'react'
 import { flushSync } from 'react-dom'
 import { ApiError } from './api'
+import { Icon } from './pictures'
 import { Sheet } from './Sheet'
 
 const field = 'min-h-11 w-full rounded-control border border-muted bg-card px-3 text-base aria-invalid:border-2 aria-invalid:border-warning'
@@ -26,6 +27,50 @@ const looks = {
   danger: 'rounded-control border-2 border-warning bg-card px-4 text-warning hover:bg-soft',
   quiet: 'min-w-11 text-[0.9375rem] text-muted underline underline-offset-4 hover:text-ink',
 }
+
+/** A row that opens in place. `value` says what's inside, so many never need opening. */
+export function Fold(props: {
+  as: 'h2' | 'h3'
+  title: string
+  value?: ReactNode
+  open?: boolean
+  children: ReactNode
+}) {
+  const { as: Heading, title, value, open = false, children } = props
+  return (
+    <details open={open} className="group py-1.5">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-control font-semibold [&::-webkit-details-marker]:hidden">
+        <Heading className="flex min-w-0 flex-1 items-baseline justify-between gap-3 text-lg leading-[1.15]">
+          {title}{' '}
+          <span className="min-w-0 text-right font-sans text-[0.9375rem] font-normal wrap-anywhere text-muted">
+            {value}
+          </span>
+        </Heading>
+        <Icon of="more" className="size-5 shrink-0 rotate-90 text-muted group-open:-rotate-90" />
+      </summary>
+      <div className="pb-2">{children}</div>
+    </details>
+  )
+}
+
+/** The same row, for one that goes somewhere else. */
+export const GoRow = (props: { title: string; value: ReactNode; onClick: () => void }) => (
+  <div className="py-1.5">
+    <button
+      type="button"
+      className="flex min-h-11 w-full items-center gap-2 rounded-control text-left"
+      onClick={props.onClick}
+    >
+      <span className="flex min-w-0 flex-1 items-baseline justify-between gap-3">
+        <span className="font-display text-lg leading-[1.15] font-bold">{props.title}</span>{' '}
+        <span className="min-w-0 text-right text-[0.9375rem] wrap-anywhere text-muted">
+          {props.value}
+        </span>
+      </span>
+      <Icon of="more" className="size-5 shrink-0 text-muted" />
+    </button>
+  </div>
+)
 
 export function Button({
   look = 'secondary',

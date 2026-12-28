@@ -1,13 +1,23 @@
-import type { CareEntry, ContainerDetail, Placement, Plant, PlantDetail } from '@potluck/shared'
+import type {
+  CareEntry,
+  ContainerDetail,
+  NextCare,
+  Placement,
+  Plant,
+  PlantDetail,
+} from '@potluck/shared'
 import { useEffect, useState, type ReactNode } from 'react'
-import { api, type Everything } from './api'
+import { api, ApiError, type Everything } from './api'
+import { idOf, nameOf, target, type Subject } from './care'
+import type { Saved } from './forms'
 import { Icon } from './pictures'
-import { NextUp } from './schedule'
+import { NextUp, Schedules, WhyDates } from './schedule'
 import { Sheet } from './Sheet'
-import { Button, SheetActions, wholeRow } from './ui'
+import { Button, Fold, GoRow, SheetActions, wholeRow } from './ui'
 import {
   careName,
   dayWords,
+  describeContainer,
   lastCare,
   nameAll,
   numbered,
@@ -16,6 +26,7 @@ import {
   plantsIn,
   potDetails,
   stayWords,
+  today,
 } from './words'
 
 function useLoaded<T>(get: (id: string) => Promise<T>, id: string) {
@@ -37,9 +48,11 @@ interface DetailsProps {
   name: string
   everything: Everything
   onLogCare: () => void
+  onDone: (saved: Saved) => Promise<void>
   onSchedule: (plant: Plant) => void
   onSeason: () => void
   onGuide: (plant: Plant) => void
+  onWatered: (of: Subject, entry: CareEntry) => void
   onCorrectCare: OnCorrectCare
   onEdit: () => void
   onClose: () => void
@@ -114,7 +127,6 @@ export function PlantDetails(
   const correct = numbered(stays.map(({ stay, name }) => `Correct ${name}, ${stayWords(stay)}`))
 
   const potId = plant.placement?.container?.id
-
   function whichPot({ container }: CareEntry) {
     if (!container) return undefined
     if (container.id === plant.placement?.container?.id) return 'Its pot'
@@ -122,54 +134,60 @@ export function PlantDetails(
       .name
   }
 
+  const pot = everything.containers.find(({ id }) => id === potId)
+  const together = pot ? plantsIn(pot.id, everything.plants) : [plant]
+  const shared = together.length > 1
+
   return (
     <Frame
       {...props}
       about={plant.nickname ? (plant.species ?? '') : ''}
-      action={
-        <>
-          <Button onClick={props.onMove}>Move</Button>
-          {props.onPot && <Button onClick={props.onPot}>See its pot</Button>}
-        </>
-      }
+      water={{
+        of: pot ? { pot } : { plant },
+        words: shared ? 'Water the pot' : 'Water',
+      }}
+      next={(pot ?? plant).next}
+      together={together}
+      shown={plant.placement?.kind === 'GROUND' ? [] : [plant]}
+      forPot={shared}
+      action={<Button onClick={props.onMove}>Move</Button>}
       state={state}
+      care={detail && <Care care={detail.care} where={whichPot} onCorrect={props.onCorrectCare} />}
+      last={detail && lastCare(detail.care)[0]}
       onRemove={detail && (() => props.onRemove(detail))}
     >
-      {detail && (
-        <NextUp
-          {...props}
-          next={detail.next}
-          together={potId ? plantsIn(potId, everything.plants) : [plant]}
-          shown={plant.placement?.kind === 'GROUND' ? [] : [plant]}
-          season={everything.season}
-        />
+      {pot && props.onPot && (
+        <GoRow title="Its pot" value={pot.name ?? describeContainer(pot)} onClick={props.onPot} />
       )}
-      <h3 className={heading}>Care so far</h3>
-      {detail && <Care care={detail.care} where={whichPot} onCorrect={props.onCorrectCare} />}
-      <h3 className={heading}>Where it has lived</h3>
-      <ol className="grid gap-3">
-        {stays.map(({ stay, name, facts }, i) => (
-          <li key={stay.id} className={line}>
-            <div className="min-w-0 flex-1">
-              <span className="font-semibold">{name}</span>
-              {facts.length > 0 && (
-                <span className="block text-muted">{facts.join('\u00a0· ')}</span>
-              )}
-              <span className="block text-muted">{stayWords(stay)}</span>
-            </div>
-            <Button
-              look="quiet"
-              aria-label={correct[i]}
-              onClick={() => detail && props.onCorrect(detail.history, stay)}
-            >
-              Correct
-            </Button>
-          </li>
-        ))}
-      </ol>
+      {detail && (
+        <Fold as="h3" title="Where it has lived" value={placeCount(stays.length)}>
+          <ol className="grid gap-3">
+            {stays.map(({ stay, name, facts }, i) => (
+              <li key={stay.id} className={line}>
+                <div className="min-w-0 flex-1">
+                  <span className="font-semibold">{name}</span>
+                  {facts.length > 0 && (
+                    <span className="block text-muted">{facts.join('\u00a0· ')}</span>
+                  )}
+                  <span className="block text-muted">{stayWords(stay)}</span>
+                </div>
+                <Button
+                  look="quiet"
+                  aria-label={correct[i]}
+                  onClick={() => props.onCorrect(detail.history, stay)}
+                >
+                  Correct
+                </Button>
+              </li>
+            ))}
+          </ol>
+        </Fold>
+      )}
     </Frame>
   )
 }
+
+const placeCount = (count: number) => (count === 1 ? '1 place' : `${count} places`)
 
 /** What's known about a pot, its care, and every plant that has lived in it. */
 export function PotDetails(
@@ -190,20 +208,34 @@ export function PotDetails(
     <Frame
       {...props}
       about={potDetails(pot, everything.plants)}
-      action={<Button onClick={props.onAddPlant}>Add a plant to it</Button>}
+      water={inside.length > 0 && { of: { pot }, words: 'Water' }}
+      next={pot.next}
+      together={inside}
+      shown={inside}
+      action={
+        <Button
+          look={inside.length > 0 ? 'secondary' : 'primary'}
+          className={inside.length > 0 ? '' : 'flex-1'}
+          onClick={props.onAddPlant}
+        >
+          Add a plant
+        </Button>
+      }
       state={state}
+      care={detail && <Care care={detail.care} onCorrect={props.onCorrectCare} />}
+      last={detail && lastCare(detail.care)[0]}
       onRemove={detail && (() => props.onRemove(detail))}
       top={
         inside.length > 0 && (
-          <>
-            <h3 className={heading}>In this pot</h3>
-            <ul className="-mt-2 divide-y divide-line">
+          <div>
+            <h3 className="text-lg leading-[1.15]">In this pot</h3>
+            <ul className="divide-y divide-line">
               {inside.map((plant) => (
-                <li key={plant.id} className="relative flex min-h-12 items-center gap-3 py-1.5">
+                <li key={plant.id} className="relative flex min-h-12 items-center gap-2 py-1.5">
                   <button
                     type="button"
                     aria-label={names.plants.get(plant.id)}
-                    className={`min-w-0 flex-1 font-semibold wrap-anywhere ${wholeRow}`}
+                    className={`min-w-0 flex-1 wrap-anywhere ${wholeRow}`}
                     onClick={() => props.onPlant(plant)}
                   >
                     {plantName(plant)}
@@ -212,67 +244,162 @@ export function PotDetails(
                 </li>
               ))}
             </ul>
-          </>
+          </div>
         )
       }
     >
-      {detail?.next && (
-        <NextUp {...props} next={detail.next} together={inside} shown={inside} season={everything.season} />
+      {detail && (
+        <Fold
+          as="h3"
+          title="Plants that have lived in it"
+          value={detail.history.length || 'None yet'}
+        >
+          <ol className="grid gap-3">
+            {detail.history.map((stay) => (
+              <li key={stay.id} className={line}>
+                <div>
+                  <span className="font-semibold">{plantName(stay.plant)}</span>
+                  <span className="block text-muted">{stayWords(stay)}</span>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </Fold>
       )}
-      <h3 className={heading}>Care so far</h3>
-      {detail && <Care care={detail.care} onCorrect={props.onCorrectCare} />}
-      <h3 className={heading}>Plants that have lived in it</h3>
-      {detail?.history.length === 0 && <p>None yet.</p>}
-      <ol className="grid gap-3">
-        {detail?.history.map((stay) => (
-          <li key={stay.id} className={line}>
-            <div>
-              <span className="font-semibold">{plantName(stay.plant)}</span>
-              <span className="block text-muted">{stayWords(stay)}</span>
-            </div>
-          </li>
-        ))}
-      </ol>
     </Frame>
   )
 }
 
-const heading = 'text-lg leading-[1.15]'
+/** One tap logs it. A second watering that day is asked about first. */
+function WaterButton(props: {
+  of: Subject
+  words: string
+  everything: Everything
+  onDone: (saved: Saved) => Promise<void>
+  onWatered: (of: Subject, entry: CareEntry) => void
+}) {
+  const { of, words, everything, onDone, onWatered } = props
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<string>()
+  const { lastWatering } = 'pot' in of ? of.pot : of.plant
+  // A plant just out of a pot shows that pot's watering, which isn't its own to undo.
+  const own = 'pot' in of || !lastWatering?.container
+  const watered = own && lastWatering?.on === today() ? lastWatering : undefined
 
+  async function water() {
+    setBusy(true)
+    setProblem(undefined)
+    try {
+      await api.logCare({ to: [target(of)], kinds: ['WATER'], on: today() })
+      await onDone({ id: idOf(of), message: `${nameOf(of, everything)} watered.` })
+    } catch (err) {
+      const message = err instanceof ApiError ? err.message : 'Something went wrong. Try again.'
+      setProblem(`Not saved. ${message}`)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <Button
+        look={watered ? 'secondary' : 'primary'}
+        className="flex-1"
+        disabled={busy}
+        onClick={() => (watered ? onWatered(of, watered) : void water())}
+      >
+        {watered ? 'Watered today' : words}
+      </Button>
+      {problem && (
+        <p role="alert" className="order-last w-full font-semibold text-warning">
+          {problem}
+        </p>
+      )}
+    </>
+  )
+}
+
+/** What's next and the two likeliest actions first. The rest is a row each, folded. */
 function Frame(props: {
   name: string
   about: string
+  everything: Everything
+  /** Nothing to water in an empty pot, so `action` takes its place. */
+  water: { of: Subject; words: string } | false
+  next: NextCare | null
+  /** Everything in the pot, or just the plant if it has none. */
+  together: Plant[]
+  /** Whose numbers can be changed here. */
+  shown: Plant[]
+  forPot?: boolean
   action: ReactNode
   state: object | 'loading' | 'failed'
+  care: ReactNode
+  /** The latest care, such as "Watered 3 days ago". */
+  last: string | undefined
+  onDone: (saved: Saved) => Promise<void>
+  onWatered: (of: Subject, entry: CareEntry) => void
   onLogCare: () => void
+  onSchedule: (plant: Plant) => void
+  onSeason: () => void
+  onGuide: (plant: Plant) => void
   onEdit: () => void
   /** Missing until the history is here, because removing says what will be lost. */
   onRemove: (() => void) | undefined
   onClose: () => void
   closeWords?: string
-  /** What's already known, so it needn't wait for the history. */
   top?: ReactNode
   children: ReactNode
 }) {
-  const { state } = props
+  const { state, water, next, together, shown, forPot = false, care } = props
   return (
     <Sheet title={props.name} onLeave={props.onClose}>
       {props.about && <p className="-mt-3 wrap-anywhere text-muted">{props.about}</p>}
+      {next && (
+        <NextUp
+          next={next}
+          together={together}
+          forPot={forPot}
+          season={props.everything.season}
+          onSeason={props.onSeason}
+        />
+      )}
       <div className="flex flex-wrap gap-3">
-        <Button look="primary" onClick={props.onLogCare}>
-          Log care
+        {water ? <WaterButton {...props} {...water} /> : props.action}
+        <Button className="flex-1" onClick={props.onLogCare}>
+          {water ? 'Other care' : 'Log care'}
         </Button>
-        {props.action}
       </div>
       {props.top}
+      <div className="divide-y divide-line border-t border-line">
+        {next && <WhyDates next={next} together={together} />}
+        {next && (
+          <Schedules
+            next={next}
+            shown={shown}
+            onSchedule={props.onSchedule}
+            onGuide={props.onGuide}
+          />
+        )}
+        {care && (
+          <Fold as="h3" title="History" value={props.last ?? 'Nothing yet'}>
+            <div className="grid gap-3">{care}</div>
+          </Fold>
+        )}
+        {props.children}
+      </div>
       {state === 'loading' && <p role="status">Loading…</p>}
       {state === 'failed' && <p role="alert">Couldn't load the history. Close this and try again.</p>}
-      {typeof state === 'object' && props.children}
+      <Button
+        look="quiet"
+        className="justify-self-start"
+        disabled={!props.onRemove}
+        onClick={props.onRemove}
+      >
+        Remove
+      </Button>
       <SheetActions>
         <Button onClick={props.onEdit}>Edit</Button>
-        <Button disabled={!props.onRemove} onClick={props.onRemove}>
-          Remove
-        </Button>
+        {water && props.action}
         <Button className="ml-auto" onClick={props.onClose}>
           {props.closeWords ?? 'Close'}
         </Button>

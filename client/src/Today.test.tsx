@@ -211,7 +211,7 @@ describe('Today', () => {
     fireEvent.click(row)
     expect(screen.queryByRole('region', { name: 'Water' })).not.toBeInTheDocument()
     click('All details')
-    expect(await screen.findByRole('button', { name: 'Log care' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Other care' })).toBeInTheDocument()
   })
 
   it('logs a room from its heading, starting with what is due for water', async () => {

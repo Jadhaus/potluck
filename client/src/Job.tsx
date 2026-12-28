@@ -1,0 +1,136 @@
+import type { ScheduleKind } from '@potluck/shared'
+import { useState } from 'react'
+import { api, ApiError, type Everything } from './api'
+import { target } from './care'
+import type { Saved } from './forms'
+import { Icon } from './pictures'
+import { taskWords, whyThen } from './schedule'
+import { Sheet } from './Sheet'
+import { doneWords, itemFacts, togetherIn, type Task } from './Today'
+import { Button, SheetActions } from './ui'
+import { capital, dayWords, today } from './words'
+
+const jobNames = {
+  WATER: 'water',
+  FERTILIZE: 'fertilizer',
+  CHANGE_WATER: 'fresh water',
+} satisfies Record<ScheduleKind, string>
+
+function daysFromToday(days: number): string {
+  const date = new Date(`${today()}T00:00:00Z`)
+  date.setUTCDate(date.getUTCDate() + days)
+  return date.toISOString().slice(0, 10)
+}
+
+const waits = [
+  { label: 'Tomorrow', days: 1 },
+  { label: 'In 3 days', days: 3 },
+  { label: 'In a week', days: 7 },
+]
+
+/** What to do for one pot today and why, with one tap to log it, put it off or skip it. */
+export function JobSheet(props: {
+  /** All for the same pot or plant. */
+  tasks: [Task, ...Task[]]
+  everything: Everything
+  onTick: (task: Task) => void
+  onDetails: () => void
+  onDone: (saved: Saved) => Promise<void>
+  onCancel: () => void
+}) {
+  const { tasks, everything, onTick, onDetails, onDone, onCancel } = props
+  const { item } = tasks[0]
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<string>()
+  const facts = itemFacts(item, everything)
+
+  /** Putting it off or skipping it never logs care. */
+  async function wait(job: ScheduleKind, until: string | null) {
+    setBusy(true)
+    setProblem(undefined)
+    try {
+      await api.postpone({ to: target(item.of), job, on: today(), until })
+      await onDone({
+        // It leaves the list, so go back to the top.
+        id: 'title',
+        message: until
+          ? `${item.name} is back on ${dayWords(until)}.`
+          : `${item.name} skipped this time.`,
+      })
+    } catch (err) {
+      const message = err instanceof ApiError ? err.message : 'Something went wrong. Try again.'
+      setProblem(`Not saved. ${message}`)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Sheet title={item.name} onLeave={() => !busy && onCancel()}>
+      {facts.length > 0 && (
+        <p className="-mt-3 text-[0.9375rem] text-muted wrap-anywhere">{facts.join('\u00a0· ')}</p>
+      )}
+      {tasks.map((task) => {
+        const { key, job, due } = task
+        const together = togetherIn(item, everything)
+        const { verb, more } = taskWords(due, job, together)
+        return (
+          <section
+            key={key}
+            aria-label={capital(jobNames[job])}
+            className="grid gap-4 not-first-of-type:border-t not-first-of-type:border-line not-first-of-type:pt-4"
+          >
+            <p className="wrap-anywhere">
+              <span className="block text-lg font-semibold">{`${verb}${more}`}</span>
+              <span className="block text-muted">{whyThen(due, job, together)}</span>
+            </p>
+            <Button look="primary" disabled={busy} onClick={() => onTick(task)}>
+              {capital(doneWords[job])}
+            </Button>
+            <div role="group" aria-label={`Not now: ${jobNames[job]}`}>
+              <h3 className="mb-2 text-lg leading-[1.15]">Not now? Ask again</h3>
+              <div className="grid grid-cols-3 gap-2">
+                {waits.map(({ label, days }) => (
+                  <Button key={days} disabled={busy} onClick={() => void wait(job, daysFromToday(days))}>
+                    {label}
+                  </Button>
+                ))}
+              </div>
+              <div className="mt-1 flex flex-wrap items-center gap-x-3">
+                <Button
+                  look="quiet"
+                  disabled={busy}
+                  aria-describedby={`${key}-skip`}
+                  onClick={() => void wait(job, null)}
+                >
+                  Skip this time
+                </Button>
+                <span id={`${key}-skip`} className="text-[0.9375rem] text-muted">
+                  It isn't logged as done.
+                </span>
+              </div>
+            </div>
+          </section>
+        )
+      })}
+      <button
+        type="button"
+        disabled={busy}
+        className="flex min-h-12 items-center justify-between border-t border-line pt-2 text-left font-semibold"
+        onClick={onDetails}
+      >
+        All details
+        <Icon of="more" className="size-5 text-muted" />
+      </button>
+      <SheetActions>
+        {problem && (
+          <p role="alert" className="w-full font-semibold text-warning">
+            {problem}
+          </p>
+        )}
+        <Button disabled={busy} onClick={onCancel}>
+          Close
+        </Button>
+      </SheetActions>
+    </Sheet>
+  )
+}

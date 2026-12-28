@@ -106,12 +106,18 @@ function onTheDay(due: Extract<Due, { on: string }>, job: ScheduleKind, plant: P
   return dry ? ` if ${dry}` : amount ? `, at ${amount} strength` : ''
 }
 
-/** The whole instruction, such as "Water if the soil is dry on top". Empty when the verb says it all. */
-export function dayHint(due: Extract<Due, { on: string }>, job: ScheduleKind, plants: Plant[]) {
-  if (job === 'CHANGE_WATER') return verbs[job]
+/** The instruction in as few words as it takes, such as "Water" and " if dry on top". */
+export function taskWords(due: Extract<Due, { on: string }>, job: ScheduleKind, plants: Plant[]) {
   const more = onTheDay(due, job, plantOf(due, plants))
-  return more && `${verbs[job]}${more}`
+  return {
+    verb: verbs[job],
+    more: more.replace(/^ if the soil is /, ' if ').replace(/^,/, ''),
+  }
 }
+
+/** Why it's that day, whose number it is, and whether someone put it off. */
+export const whyThen = (due: Extract<Due, { on: string }>, job: ScheduleKind, together: Plant[]) =>
+  `${reason(due, origin(due, job, plantOf(due, together)))}${putOff(due)}${whose(due, job, together)}`
 
 function DateLine({ due, job, together }: { due: Due; job: ScheduleKind; together: Plant[] }) {
   const [what, log] = {
@@ -126,11 +132,7 @@ function DateLine({ due, job, together }: { due: Due; job: ScheduleKind; togethe
         <span className="block font-semibold">
           {careStatus(due, job, onTheDay(due, job, plant))}
         </span>
-        <span className="block text-muted">
-          {reason(due, origin(due, job, plant))}
-          {putOff(due)}
-          {whose(due, job, together)}
-        </span>
+        <span className="block text-muted">{whyThen(due, job, together)}</span>
       </p>
     )
   }

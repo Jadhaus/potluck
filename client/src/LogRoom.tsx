@@ -4,12 +4,25 @@ import { api, ApiError, type Everything } from './api'
 import { target, type Subject } from './care'
 import { DayField, read, type FormProps } from './forms'
 import { Checkbox, Form, SelectField } from './ui'
-import { agoWords, careWords, listPlants, lowerFirst, nameAll, plantsIn, today } from './words'
+import {
+  agoWords,
+  careWords,
+  describeContainer,
+  listPlants,
+  lowerFirst,
+  nameAll,
+  plantName,
+  plantsIn,
+  tellApartBelow,
+  today,
+} from './words'
 
 export interface Item {
   id: string
   of: Subject
   name: string
+  /** Shorter, for a list under its room's name. `extra` is set when another there reads the same. */
+  short: { name: string; extra: string }
   /** What's in the pot, when its name doesn't say. */
   inside: string
   room: Location | null
@@ -49,11 +62,39 @@ export function listItems(everything: Everything): Item[] {
       room: plant.placement?.location ?? null,
       lastWatering: plant.lastWatering,
     }))
-  return [...pots, ...potless]
+  const items = [...pots, ...potless]
+  const roomIds = new Set(items.map(({ room }) => room?.id))
+  const short = new Map(
+    [...roomIds].flatMap((roomId) => [
+      ...tellApartBelow(
+        items
+          .filter(({ room }) => room?.id === roomId)
+          .map(({ id, of }) => ({
+            id,
+            name:
+              'pot' in of
+                ? (of.pot.name ?? listPlants(plantsIn(id, everything.plants)))
+                : plantName(of.plant),
+            hints: [
+              'pot' in of
+                ? describeContainer(of.pot)
+                : of.plant.placement?.kind === 'WATER'
+                  ? 'In water'
+                  : 'In the ground',
+            ],
+          })),
+      ),
+    ]),
+  )
+  return items.map((item) => ({ ...item, short: short.get(item.id)! }))
 }
 
-/** Everything in the room starts ticked, except what was already watered that day. */
-export function LogRoom({ everything, onDone, onCancel }: FormProps) {
+/**
+ * Everything in the room starts ticked, except what was already watered that day. From Today,
+ * only what's on its list does.
+ */
+export function LogRoom(props: FormProps & { from?: { roomId: string; due: string[] } }) {
+  const { everything, onDone, onCancel, from } = props
   const items = listItems(everything)
   const rooms = [
     ...everything.locations.map(({ id, name }) => ({ id, name })),
@@ -65,7 +106,9 @@ export function LogRoom({ everything, onDone, onCancel }: FormProps) {
     }))
     .filter((room) => room.items.length > 0)
 
-  const [roomId, setRoomId] = useState(rooms.length === 1 ? rooms[0]!.id : '')
+  const [roomId, setRoomId] = useState(
+    from ? from.roomId || noRoom : rooms.length === 1 ? rooms[0]!.id : '',
+  )
   const [kinds, setKinds] = useState<(typeof roomKinds)[number][]>(['WATER'])
   const [day, setDay] = useState(today)
   /** Only what someone ticked or unticked themselves. */
@@ -91,7 +134,9 @@ export function LogRoom({ everything, onDone, onCancel }: FormProps) {
   const already = (item: Item) =>
     kinds.includes('WATER') &&
     (item.lastWatering?.on === day || (Array.isArray(lookup) && lookup.includes(item.id)))
-  const isTicked = (item: Item) => picked[item.id] ?? !already(item)
+  const fromToday = from && (from.roomId || noRoom) === roomId
+  const isTicked = (item: Item) =>
+    picked[item.id] ?? (!already(item) && (!fromToday || from.due.includes(item.id)))
   const ticked = room?.items.filter(isTicked) ?? []
 
   async function save(data: FormData) {
@@ -149,6 +194,9 @@ export function LogRoom({ everything, onDone, onCancel }: FormProps) {
       {room && (
         <fieldset>
           <legend className="font-semibold">Untick anything you skipped</legend>
+          {fromToday && (
+            <p className="text-muted">What's due for water today starts ticked.</p>
+          )}
           {room.items.some(already) && (
             <p className="text-muted">Anything already watered that day starts unticked.</p>
           )}

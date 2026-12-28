@@ -162,7 +162,7 @@ same colour, not a separate one.
 
 ### Tertiary
 
-- **Task tags** (`tag-*`): pale blue for Water, pale green for Fertilize. Apricot for Check is
+- **Task colours** (`tag-*`): pale blue for Water, pale green for Fertilize. Apricot for Check is
   **planned** (#14).
 
 ### Neutral
@@ -228,8 +228,7 @@ page behind it instead.
 
 - Circles for plates, photos and ticks.
 - 18px corners on cards, 12px on controls.
-- One pointed shape: the task tag, like a label pushed into a pot. The tag for a
-  real pot (#26) uses the same shape.
+- One pointed shape, **planned** for the tag on a real pot (#26), like a label pushed into it.
 
 No wavy edges, tape or handwriting. Those were tried and dropped.
 
@@ -241,7 +240,9 @@ Only as wide as their words.
 
 - **Primary:** blueberry with white text. One per form or screen.
 - **Secondary:** card-coloured with a thin muted outline.
-- **Quiet:** underlined muted text, for actions repeated on every row.
+- **Quiet:** underlined muted text, for small actions beside something else.
+- **Whole row:** a row's name is its button, and a tap anywhere on the row counts. Use this instead
+  of repeating "Details" down a list. The row's other control sits on top, on the right.
 - **Hover / Focus:** a darker or softer fill; a 2px accent ring, 2px away.
 
 ### Plates
@@ -278,7 +279,7 @@ A sheet rises from the bottom on a phone and sits in the middle on a wider scree
   next one takes its place, and leaving that goes back.
 - After adding a pot, the sheet offers what's likely next: its plant, another pot, or
   Done. Only do this where people add several in a row.
-- A row has room for two links, so a row's other actions live in its **Details** sheet.
+- A row has one control besides itself, so its other actions live in the sheet it opens.
 
 ### Logging care
 
@@ -326,20 +327,26 @@ After saving, one line at the bottom says what happened, such as "Basil moved to
 pot." It leaves by itself after 6 seconds, so never put anything there that has to be
 read. The new or moved item is scrolled into view with an accent outline that fades.
 
-### Task tags
+### Task marks
 
-24px high, pointed on the right, with a 15px icon and one word. Use the same tag
-everywhere a task appears.
+A 24px circle in the task's colour with a 15px icon, always followed by the task's verb in
+semibold. Use the same mark everywhere a task appears.
 
 ### Task rows
 
-Plate and name, then a line for each job: tag, "Why today?", "Not now", and a 34px round tick
-with a 44px tap area. One card per room. If the job depends on something, the whole instruction
-sits above the tag: "Water if the soil is dry on top".
+Plate and name, then a line for each job: its mark, one short instruction such as "Water if dry on
+top", and a 34px round tick with a 44px tap area. One card per room.
+
+- Leave out what the reader can already see. The room is in the heading, and a pot goes by its
+  plant's name. Size and material show only when two in the room would read the same. Screen
+  readers get the full name.
+- Tapping the row opens a sheet with the reason, the same tick, **Not now** and **All details**.
+- **Log room** sits beside a room's name when two or more pots there are due for water. Only those
+  start ticked.
 
 - One tap on the tick saves it. The row stays where it is and says "Done. Tap again to undo.", so
   nothing moves under a thumb. It moves to **Done today** the next time the list is opened.
-- **Not now** asks again tomorrow, in 3 days or in a week, or skips it once. Neither is logged as
+- **Not now** (in the row's sheet) asks again tomorrow, in 3 days or in a week, or skips it once. Neither is logged as
   care, and both hold for everyone. **Bring back** under **Coming up** undoes it.
 - **Coming up** covers 7 days. **No watering date** lists what Today can't speak for, so an empty
   list is never mistaken for "nothing needs water".
@@ -373,4 +380,5 @@ A two-leaf sprout on a white plate with a blueberry rim, on blueberry.
 - **Don't** put yellow and red together as main colours; it looks like a hotdog.
 - **Don't** use large filled buttons on every row of a list.
 - **Don't** use emoji or text symbols as icons.
-- **Don't** use a tag for anything except a task.
+- **Don't** use a task's mark or colours for anything except that task.
+- **Don't** repeat the same words on every row. Put them in the sheet the row opens.

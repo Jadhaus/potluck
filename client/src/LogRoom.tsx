@@ -32,9 +32,6 @@ export interface Item {
 const roomKinds = ['WATER', 'FERTILIZE'] as const
 const noRoom = 'NONE'
 
-export const hasCare = ({ containers, plants }: Everything) =>
-  plants.some((plant) => !plant.placement?.container) || containers.some((pot) => pot.plants.length)
-
 /** Every pot with a plant in it, and every plant with no pot. */
 export function listItems(everything: Everything): Item[] {
   const names = nameAll(everything)
@@ -91,9 +88,9 @@ export function listItems(everything: Everything): Item[] {
 
 /**
  * Everything in the room starts ticked, except what was already watered that day. From Today,
- * only what's on its list does.
+ * only what's due does.
  */
-export function LogRoom(props: FormProps & { from?: { roomId: string; due: string[] } }) {
+export function LogRoom(props: FormProps & { from?: { roomId: string; due?: string[] } }) {
   const { everything, onDone, onCancel, from } = props
   const items = listItems(everything)
   const rooms = [
@@ -134,9 +131,9 @@ export function LogRoom(props: FormProps & { from?: { roomId: string; due: strin
   const already = (item: Item) =>
     kinds.includes('WATER') &&
     (item.lastWatering?.on === day || (Array.isArray(lookup) && lookup.includes(item.id)))
-  const fromToday = from && (from.roomId || noRoom) === roomId
+  const due = from && (from.roomId || noRoom) === roomId ? from.due : undefined
   const isTicked = (item: Item) =>
-    picked[item.id] ?? (!already(item) && (!fromToday || from.due.includes(item.id)))
+    picked[item.id] ?? (!already(item) && (!due || due.includes(item.id)))
   const ticked = room?.items.filter(isTicked) ?? []
 
   async function save(data: FormData) {
@@ -151,7 +148,7 @@ export function LogRoom(props: FormProps & { from?: { roomId: string; due: strin
       on: read(data, 'on') ?? '',
     })
     const done = kinds.map((kind) => lowerFirst(careWords[kind])).join(' and ')
-    await onDone({ id: 'log-room', message: `${room.name}: ${ticked.length} ${done}.` })
+    await onDone({ id: undefined, message: `${room.name}: ${ticked.length} ${done}.` })
   }
 
   return (
@@ -194,7 +191,7 @@ export function LogRoom(props: FormProps & { from?: { roomId: string; due: strin
       {room && (
         <fieldset>
           <legend className="font-semibold">Untick anything you skipped</legend>
-          {fromToday && (
+          {due && (
             <p className="text-muted">What's due for water today starts ticked.</p>
           )}
           {room.items.some(already) && (

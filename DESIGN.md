@@ -59,9 +59,9 @@ typography:
     lineHeight: 1.15
   title:
     fontFamily: "Gabarito Variable, Figtree Variable, sans-serif"
-    fontSize: "1.25rem"
+    fontSize: "1.125rem"
     fontWeight: 700
-    lineHeight: 1.15
+    lineHeight: 1.2
   body:
     fontFamily: "Figtree Variable, system-ui, sans-serif"
     fontSize: "1rem"
@@ -194,7 +194,7 @@ company.
 
 - **Display** (700, 32px, 1.1): the one title at the top of a screen.
 - **Headline** (700, 22px, 1.15): section and form titles.
-- **Title** (700, 20px, 1.15): pot names. A plant listed inside a pot is 18px.
+- **Title** (700, 18px, 1.2): the name on a row.
 - **Body** (400, 16px, 1.4): everything else. Never below 16px in a field.
 - **Label** (600, 15px, 1.35): links in rows and supporting facts. 13px is the
   smallest size, for the tab bar only.
@@ -267,6 +267,10 @@ open when editing. Sizes have a unit next to them, and the device remembers it.
 An error sits right under its field, in warning red with a thicker red outline,
 and the field gets the focus. A problem with no field goes above the buttons.
 
+**Search** is the one field with no label above: an icon and "Find a plant, pot or room" inside it.
+It matches the care guide's common names too. Under it, a row of round filters shows one room at a
+time and scrolls sideways. Lists of 5 or fewer have neither.
+
 ### Sheets
 
 Forms and details open over the page, which dims and stays exactly where it was.
@@ -275,6 +279,7 @@ A sheet rises from the bottom on a phone and sits in the middle on a wider scree
 - 18px corners, card colour, title first. Its buttons stay in reach at the bottom.
 - Cancel, Escape, the back gesture and a tap outside all leave it. If something was
   entered, it asks first, right where the buttons were.
+- A plant's details link to its pot, and a pot's list its plants. **Back** returns to the first one.
 - Closing it returns to the button that opened it. Never put one sheet over another: the
   next one takes its place, and leaving that goes back.
 - After adding a pot, the sheet offers what's likely next: its plant, another pot, or
@@ -283,9 +288,9 @@ A sheet rises from the bottom on a phone and sits in the middle on a wider scree
 
 ### Logging care
 
-- **Watering** is a quiet link on the pot, or on a plant with no pot. One tap saves it.
-  The link then reads "Watered today", and tapping that offers undo or another watering.
-  If it didn't save, that's said right under the link.
+- **Watering** is the round button with a drop on a row in Plants. One tap saves it. It turns
+  into a tick, the row says "Watered today", and tapping it again offers undo or another
+  watering. If it didn't save, that's said right under the row.
 - **Everything else** is **Log care** in Details: tick what was done, then save. The day
   starts as today; the amount and notes fold under More details.
 - **A whole room** starts with everything ticked, so people untick what they skipped.
@@ -298,7 +303,8 @@ A sheet rises from the bottom on a phone and sits in the middle on a wider scree
 ### Due dates
 
 - A row says when it's next needed: "Water in about 3 days", then "Ready for water". Never
-  "late" or "overdue", and one job per pot however long it's been.
+  "late" or "overdue", and one job per pot however long it's been. What to check first, and a
+  warning when plants need different care, are in its details.
 - **Details** has the reason right under each date, with the numbers behind it.
 - With no date, say what's missing and how to fix it. Don't guess a number.
 - A shared pot follows the plant that needs it first. Say which one, and warn when another
@@ -353,6 +359,15 @@ top", and a 34px round tick with a 44px tap area. One card per room.
 - "Check" tasks are **planned** (#14). They'll show an arrow instead of a tick because they ask a
   question.
 
+### Plant list
+
+Plate and name, one line of facts, then the water button. One card per room, in alphabetical order.
+
+- One row for each thing that gets watered. A pot goes by its own name with its plants on the line
+  below, or by its plant's name when it has none of its own.
+- Empty pots come last, in a card of their own, with a button to add a plant.
+- **Log room** sits beside a room's name when it has two or more rows. Everything starts ticked.
+
 ### Progress photos (planned)
 
 One large photo, then a row of 78px round ones with the month below. The latest
@@ -360,8 +375,8 @@ has a coloured rim.
 
 ### Navigation
 
-A bottom bar with labelled icons: Today, which opens first, and Plants. Add and Settings are
-**planned**.
+A bottom bar with labelled icons: Today, which opens first, and Plants. Plants has one **Add**
+button, which asks "a plant or a pot?", and an icon for the winter setting once a plant needs it.
 
 ### App icon
 

@@ -30,7 +30,9 @@ import type { Task } from './Today'
 import { Button, SheetActions } from './ui'
 import { nameAll, plantName, skipWinter, winterSkipped } from './words'
 
-export type Panel =
+/** `from` is the details that led to these, so closing them goes back. */
+export type Panel = { from?: Panel } & (
+  | { show: 'add' }
   /** Leaving either goes to `back`. `run` is for adding one thing after another. */
   | { show: 'add-pot'; startIn?: Location | null; back?: Panel }
   | { show: 'add-plant'; potId?: string; back?: Panel; run?: true }
@@ -44,8 +46,8 @@ export type Panel =
   | { show: 'pot'; pot: Container }
   | { show: 'edit-pot'; pot: Container }
   | { show: 'remove-pot'; pot: Container; detail: ContainerDetail }
-  /** From Today, `from` has the room and what's due there. */
-  | { show: 'log-room'; from?: { roomId: string; due: string[] } }
+  /** `due` is what's due there, from Today. */
+  | { show: 'log-room'; room: { roomId: string; due?: string[] } }
   /** What's left to do today for one pot or plant. */
   | { show: 'job'; tasks: [Task, ...Task[]] }
   | { show: 'schedule'; plant: Plant; back: Panel }
@@ -55,6 +57,7 @@ export type Panel =
   | { show: 'guide'; plant: Plant; back: Panel }
   | { show: 'log-care'; of: Subject }
   | { show: 'watered' | 'correct-care' | 'remove-care'; of: Subject; entry: CareEntry }
+)
 
 /** What a plant with a guide still needs before it has a date, one question at a time. */
 function firstDate(now: Everything, saved: Saved, then?: Panel, asked = false): Panel | undefined {
@@ -86,20 +89,44 @@ export function OpenPanel(props: {
 }) {
   const { panel, everything, go, onDone, onShow, onWater, onTick, onClose } = props
   const names = nameAll(everything)
+  const { from } = panel
+  /** To a step in the same plant's or pot's details, and back. */
+  const onward = (next: Panel) => go({ ...next, from })
+  /** Between a plant and its pot. */
+  const visit = (next: Panel & ({ show: 'plant' } | { show: 'pot' })) => {
+    const same =
+      from?.show === 'plant'
+        ? next.show === 'plant' && from.plant.id === next.plant.id
+        : from?.show === 'pot' && next.show === 'pot' && from.pot.id === next.pot.id
+    go(from && same ? from : { ...next, from: panel })
+  }
+  const leaving = from ? { closeWords: 'Back', onClose: () => go(from) } : { onClose }
   const adding = { everything, onDone, onCancel: onClose }
   const changing = {
     everything,
     onDone,
     onCancel: () => {
       const of = 'of' in panel ? panel.of : panel
-      if ('plant' in of) go({ show: 'plant', plant: of.plant })
-      if ('pot' in of) go({ show: 'pot', pot: of.pot })
+      if ('plant' in of) onward({ show: 'plant', plant: of.plant })
+      if ('pot' in of) onward({ show: 'pot', pot: of.pot })
     },
   }
 
   const onGuided = (saved: Saved) => onDone(saved, (now) => firstDate(now, saved))
 
   switch (panel.show) {
+    case 'add':
+      return (
+        <Sheet title="What do you want to add?" onLeave={onClose}>
+          <div className="grid grid-cols-2 gap-3">
+            <Button onClick={() => go({ show: 'add-plant', back: panel })}>A plant</Button>
+            <Button onClick={() => go({ show: 'add-pot', back: panel })}>A pot</Button>
+          </div>
+          <SheetActions>
+            <Button onClick={onClose}>Cancel</Button>
+          </SheetActions>
+        </Sheet>
+      )
     case 'add-pot': {
       const { startIn, back } = panel
       return (
@@ -164,6 +191,7 @@ export function OpenPanel(props: {
       return <MovePlant {...changing} plant={panel.plant} />
     case 'plant': {
       const { plant } = panel
+      const pot = everything.containers.find(({ id }) => id === plant.placement?.container?.id)
       return (
         <PlantDetails
           name={names.plants.get(plant.id) ?? plantName(plant)}
@@ -172,13 +200,14 @@ export function OpenPanel(props: {
           onSchedule={(plant) => go({ show: 'schedule', plant, back: panel })}
           onSeason={() => go({ show: 'season', back: panel })}
           onGuide={(plant) => go({ show: 'guide', plant, back: panel })}
-          onMove={() => go({ show: 'move', plant })}
-          onLogCare={() => go({ show: 'log-care', of: { plant } })}
-          onCorrectCare={(entry) => go({ show: 'correct-care', of: { plant }, entry })}
-          onEdit={() => go({ show: 'edit-plant', plant })}
-          onCorrect={(history, stay) => go({ show: 'correct-stay', plant, history, stay })}
-          onRemove={(detail) => go({ show: 'remove-plant', plant, detail })}
-          onClose={onClose}
+          onMove={() => onward({ show: 'move', plant })}
+          onLogCare={() => onward({ show: 'log-care', of: { plant } })}
+          onCorrectCare={(entry) => onward({ show: 'correct-care', of: { plant }, entry })}
+          onEdit={() => onward({ show: 'edit-plant', plant })}
+          onCorrect={(history, stay) => onward({ show: 'correct-stay', plant, history, stay })}
+          onRemove={(detail) => onward({ show: 'remove-plant', plant, detail })}
+          onPot={pot && (() => visit({ show: 'pot', pot }))}
+          {...leaving}
         />
       )
     }
@@ -216,11 +245,12 @@ export function OpenPanel(props: {
           onSeason={() => go({ show: 'season', back: panel })}
           onGuide={(plant) => go({ show: 'guide', plant, back: panel })}
           onAddPlant={() => go({ show: 'add-plant', potId: pot.id, back: panel })}
-          onLogCare={() => go({ show: 'log-care', of: { pot } })}
-          onCorrectCare={(entry) => go({ show: 'correct-care', of: { pot }, entry })}
-          onEdit={() => go({ show: 'edit-pot', pot })}
-          onRemove={(detail) => go({ show: 'remove-pot', pot, detail })}
-          onClose={onClose}
+          onLogCare={() => onward({ show: 'log-care', of: { pot } })}
+          onCorrectCare={(entry) => onward({ show: 'correct-care', of: { pot }, entry })}
+          onEdit={() => onward({ show: 'edit-pot', pot })}
+          onRemove={(detail) => onward({ show: 'remove-pot', pot, detail })}
+          onPlant={(plant) => visit({ show: 'plant', plant })}
+          {...leaving}
         />
       )
     }
@@ -301,7 +331,7 @@ export function OpenPanel(props: {
       )
     }
     case 'log-room':
-      return <LogRoom {...adding} from={panel.from} />
+      return <LogRoom {...adding} from={panel.room} />
     case 'log-care': {
       const { of } = panel
       const potId = 'plant' in of && of.plant.placement?.container?.id
@@ -311,7 +341,7 @@ export function OpenPanel(props: {
           key={pot ? 'plant' : 'pot'}
           {...changing}
           of={of}
-          onLogPot={pot && (() => go({ show: 'log-care', of: { pot } }))}
+          onLogPot={pot && (() => onward({ show: 'log-care', of: { pot } }))}
         />
       )
     }

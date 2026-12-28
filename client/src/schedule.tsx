@@ -1,5 +1,6 @@
 import {
   guide,
+  type CareEntry,
   type Due,
   type NextCare,
   type Plant,
@@ -12,7 +13,7 @@ import { api } from './api'
 import { read, type FormProps } from './forms'
 import { dryEnough, origin, strength } from './guide'
 import { Button, Form, SelectField, TextField } from './ui'
-import { askOn, careStatus, dayWords, every, nameAll, numbered, plantName, today } from './words'
+import { agoWords, careStatus, dayWords, every, nameAll, numbered, plantName } from './words'
 
 const inWater = (plant: Plant) => plant.placement?.kind === 'WATER'
 const kindsFor = (plant: Plant): ScheduleKind[] =>
@@ -467,18 +468,11 @@ export function SeasonForm(props: FormProps & { cancel?: string; saved?: string 
   )
 }
 
-/** One line for a pot's or plant's row in the list. */
-export const rowStatus = (
-  next: NextCare | null,
-  lastWatered: string | undefined,
-  plants: Plant[],
-) => {
-  const last = lastWatered && `Last watered ${lastWatered}`
-  const quiet = ['OUTDOORS', 'NOT_WANTED']
-  if (!next || (next.water.on === null && quiet.includes(next.water.why))) return last
+/** One line for a row in the list. What to check first is in its details. */
+export function nextWords(next: NextCare | null, lastWatering: CareEntry | null): string {
+  const last = lastWatering ? `Last watered ${agoWords(lastWatering.on)}` : ''
+  if (!next) return last
   const { water, fertilizer } = next
-  if (water.on === null) return lastWatered ? `No date yet, last watered ${lastWatered}` : 'No date yet'
-  const job = fertilizer ? 'WATER' : 'CHANGE_WATER'
-  const status = careStatus(water, job, onTheDay(water, job, plantOf(water, plants)))
-  return askOn(water) < today() && lastWatered ? `${status}, last watered ${lastWatered}` : status
+  if (water.on !== null) return careStatus(water, fertilizer ? 'WATER' : 'CHANGE_WATER')
+  return water.why === 'OUTDOORS' || water.why === 'NOT_WANTED' ? last : 'No date yet'
 }

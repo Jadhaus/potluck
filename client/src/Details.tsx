@@ -1,13 +1,15 @@
 import type { CareEntry, ContainerDetail, Placement, Plant, PlantDetail } from '@potluck/shared'
 import { useEffect, useState, type ReactNode } from 'react'
 import { api, type Everything } from './api'
+import { Icon } from './pictures'
 import { NextUp } from './schedule'
 import { Sheet } from './Sheet'
-import { Button, SheetActions } from './ui'
+import { Button, SheetActions, wholeRow } from './ui'
 import {
   careName,
   dayWords,
   lastCare,
+  nameAll,
   numbered,
   pastPlace,
   plantName,
@@ -41,6 +43,8 @@ interface DetailsProps {
   onCorrectCare: OnCorrectCare
   onEdit: () => void
   onClose: () => void
+  /** When closing goes back to other details. */
+  closeWords?: string
 }
 
 const line = 'flex items-center gap-3 wrap-anywhere'
@@ -95,6 +99,8 @@ function Care(props: {
 export function PlantDetails(
   props: DetailsProps & {
     plant: Plant
+    /** Missing when it has no pot. */
+    onPot: (() => void) | undefined
     onMove: () => void
     onCorrect: (history: Placement[], stay: Placement) => void
     onRemove: (detail: PlantDetail) => void
@@ -120,7 +126,12 @@ export function PlantDetails(
     <Frame
       {...props}
       about={plant.nickname ? (plant.species ?? '') : ''}
-      action={<Button onClick={props.onMove}>Move</Button>}
+      action={
+        <>
+          <Button onClick={props.onMove}>Move</Button>
+          {props.onPot && <Button onClick={props.onPot}>See its pot</Button>}
+        </>
+      }
       state={state}
       onRemove={detail && (() => props.onRemove(detail))}
     >
@@ -165,12 +176,14 @@ export function PotDetails(
   props: DetailsProps & {
     pot: Everything['containers'][number]
     onAddPlant: () => void
+    onPlant: (plant: Plant) => void
     onRemove: (detail: ContainerDetail) => void
   },
 ) {
   const { pot, everything } = props
   const state = useLoaded<ContainerDetail>(api.container, pot.id)
   const inside = plantsIn(pot.id, everything.plants)
+  const names = nameAll(everything)
   const detail = typeof state === 'object' ? state : undefined
 
   return (
@@ -180,6 +193,28 @@ export function PotDetails(
       action={<Button onClick={props.onAddPlant}>Add a plant to it</Button>}
       state={state}
       onRemove={detail && (() => props.onRemove(detail))}
+      top={
+        inside.length > 0 && (
+          <>
+            <h3 className={heading}>In this pot</h3>
+            <ul className="-mt-2 divide-y divide-line">
+              {inside.map((plant) => (
+                <li key={plant.id} className="relative flex min-h-12 items-center gap-3 py-1.5">
+                  <button
+                    type="button"
+                    aria-label={names.plants.get(plant.id)}
+                    className={`min-w-0 flex-1 font-semibold wrap-anywhere ${wholeRow}`}
+                    onClick={() => props.onPlant(plant)}
+                  >
+                    {plantName(plant)}
+                  </button>
+                  <Icon of="more" className="size-5 shrink-0 text-muted" />
+                </li>
+              ))}
+            </ul>
+          </>
+        )
+      }
     >
       {detail?.next && (
         <NextUp {...props} next={detail.next} together={inside} shown={inside} season={everything.season} />
@@ -214,6 +249,9 @@ function Frame(props: {
   /** Missing until the history is here, because removing says what will be lost. */
   onRemove: (() => void) | undefined
   onClose: () => void
+  closeWords?: string
+  /** What's already known, so it needn't wait for the history. */
+  top?: ReactNode
   children: ReactNode
 }) {
   const { state } = props
@@ -226,6 +264,7 @@ function Frame(props: {
         </Button>
         {props.action}
       </div>
+      {props.top}
       {state === 'loading' && <p role="status">Loading…</p>}
       {state === 'failed' && <p role="alert">Couldn't load the history. Close this and try again.</p>}
       {typeof state === 'object' && props.children}
@@ -235,7 +274,7 @@ function Frame(props: {
           Remove
         </Button>
         <Button className="ml-auto" onClick={props.onClose}>
-          Close
+          {props.closeWords ?? 'Close'}
         </Button>
       </SheetActions>
     </Sheet>

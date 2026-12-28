@@ -15,10 +15,30 @@ export const containerCare = (database: Database, containerId: string) =>
     include: careInclude,
   })
 
-/** A plant's own care, and its pots' while it was in them. Both ends of a stay count. */
+/**
+ * A pot's care from before a plant's first day in it. It's the plant's too if that pot was its first
+ * home and no other plant was there sooner: it's how the day a new plant was last watered is saved.
+ */
+function beforeItWasAdded(plantId: string, stays: Placement[]): Prisma.CareEntryWhereInput[] {
+  const [first] = stays.toSorted(
+    (a, b) => +a.startedOn - +b.startedOn || +a.createdAt - +b.createdAt,
+  )
+  if (!first?.containerId) return []
+  const { containerId, startedOn } = first
+  const sooner = { plantId: { not: plantId }, startedOn: { lt: startedOn } }
+  return [
+    { containerId, doneOn: { lt: startedOn }, container: { placements: { none: sooner } } },
+  ]
+}
+
+/**
+ * A plant's own care, and its pots' while it was in them. Both ends of a stay count.
+ * latestOfPlants follows the same rules, so change both together.
+ */
 const caredFor = (plantId: string, stays: Placement[]): Prisma.CareEntryWhereInput => ({
   OR: [
     { plantId },
+    ...beforeItWasAdded(plantId, stays),
     ...stays.flatMap(({ containerId, startedOn, endedOn }) =>
       containerId
         ? [{ containerId, doneOn: { gte: startedOn, ...(endedOn && { lte: endedOn }) } }]

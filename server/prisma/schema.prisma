@@ -170,8 +170,9 @@ enum SeasonKind {
 }
 
 /// One job done on one day. Pot care is on the container and counts for every
-/// plant that was in it that day, worked out from the placements. Due dates and
-/// "last watered" are worked out from these too, and never saved.
+/// plant that was in it that day, worked out from the placements. Care from
+/// before a pot's first plant was added counts for that plant too. Due dates
+/// and "last watered" are worked out from these too, and never saved.
 model CareEntry {
   id          String     @id
   kind        CareKind

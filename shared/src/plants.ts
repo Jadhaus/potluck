@@ -260,7 +260,7 @@ export const plantSchema = plantSummary.extend({
 export const plantDetailSchema = plantSchema.extend({
   /** Newest first, including where it is now. */
   history: z.array(placementSchema),
-  /** Newest first: its own, and its pots' while it was in them. */
+  /** Newest first: its own, and its pots' while it was in them or, for a first plant, before it was added. */
   care: z.array(careEntrySchema),
 })
 export const containerSchema = containerSummary.extend({

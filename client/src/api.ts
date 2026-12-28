@@ -16,6 +16,7 @@ import {
   soilCheckSchema,
   soilSuggestionSchema,
   supplySchema,
+  tripSchema,
   type Already,
   type CareInput,
   type CarePatch,
@@ -43,6 +44,7 @@ import {
   type PropagationPatch,
   type RecipeInput,
   type ReminderInput,
+  type TripInput,
   type SupplyInput,
   type SupplyPatch,
   type SchedulePatch,
@@ -122,7 +124,7 @@ async function call<T>(
 
 export const api = {
   async everything() {
-    const [locations, containers, plants, past, season, recipes, supplies] = await Promise.all([
+    const [locations, containers, plants, past, season, recipes, supplies, trip] = await Promise.all([
       call(z.array(locationSchema), '/locations'),
       call(z.array(containerSchema), '/containers'),
       call(z.array(plantSchema), '/plants'),
@@ -130,8 +132,9 @@ export const api = {
       call(seasonSchema.nullable(), '/season'),
       call(z.array(recipeSchema), '/soil-recipes'),
       call(z.array(supplySchema), '/supplies'),
+      call(tripSchema, '/trip'),
     ])
-    return { locations, containers, plants, past, season, recipes, supplies }
+    return { locations, containers, plants, past, season, recipes, supplies, trip }
   },
   /** Who is signed in, or null if this Potluck has no sign-in. */
   me: () => call(meSchema, '/me'),
@@ -218,6 +221,9 @@ export const api = {
   addSupply: (input: SupplyInput) => call(supplySchema, '/supplies', input),
   editSupply: (id: string, input: SupplyPatch) => call(supplySchema, `/supplies/${id}`, input, 'PATCH'),
   removeSupply: (id: string) => call(idOnly, `/supplies/${id}`, undefined, 'DELETE'),
+  /** Plans a trip, or moves the one that's planned. */
+  setTrip: (input: TripInput) => call(tripSchema, '/trip', input, 'PUT'),
+  removeTrip: (id: string) => call(idOnly, `/trips/${id}`, undefined, 'DELETE'),
   /** Forgets what a pot's soil checks taught. */
   startOver: (potId: string) => call(idOnly, `/containers/${potId}/soil-checks`, undefined, 'DELETE'),
   /** `on` is today, for a photo that doesn't say when it was taken. */

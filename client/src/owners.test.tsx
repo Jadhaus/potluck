@@ -81,6 +81,7 @@ beforeEach(() => {
         '/api/season': null,
         '/api/soil-recipes': [],
         '/api/supplies': [],
+        '/api/trip': null,
       }
       const detail = { ...plants.find(({ id }) => path.endsWith(id)), history: [], care: [] }
       return Response.json(path in all ? all[path] : detail)

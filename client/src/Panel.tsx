@@ -44,6 +44,7 @@ import { PlantSafety } from './safety'
 import { Sheet } from './Sheet'
 import { SoilSheet } from './soil'
 import { PotTag, ScannedPot } from './tags'
+import { Away } from './trip'
 import { detailsOf, type Task } from './Today'
 import { Button, SheetActions } from './ui'
 import { plantName, skipWinter, winterSkipped } from './words'
@@ -88,6 +89,8 @@ export type Panel = { from?: Panel } & (
   | { show: 'log-room'; room: { roomId: string; due?: string[] } }
   /** From room to room. */
   | { show: 'round'; round: RoundSoFar }
+  /** What to do before leaving, and what needs help while they're away. */
+  | { show: 'trip' }
   /** Which plants are mine. */
   | { show: 'my-plants' }
   /** What's left to do today for one pot or plant. */
@@ -149,9 +152,11 @@ export function OpenPanel(props: {
   /** Someone else did it first. */
   onAlready: (of: Subject, entry: CareEntry) => void
   onTick: (task: Task) => void
+  /** Loads the lists again, and stays open. */
+  onReload: () => Promise<unknown>
   onClose: () => void
 }) {
-  const { panel, everything, go, onDone, onShow, onWater, onAlready, onTick, onClose } = props
+  const { panel, everything, go, onDone, onShow, onWater, onAlready, onTick, onReload, onClose } = props
   const { from } = panel
   /** To a step in the same plant's or pot's details, and back. */
   const onward = (next: Panel) => go({ ...next, from })
@@ -744,6 +749,8 @@ export function OpenPanel(props: {
         />
       )
     }
+    case 'trip':
+      return <Away everything={everything} reload={onReload} onBack={onClose} closeWords="Close" />
     case 'my-plants':
       return <MyPlants {...adding} />
     case 'log-care': {

@@ -1,4 +1,5 @@
 import {
+  fineEarly,
   poleGuide,
   poleJobs,
   wateringKinds,
@@ -80,11 +81,23 @@ const outdoors: NextCare = { water: noDate('OUTDOORS'), fertilizer: noDate('OUTD
 
 type PotWithPole = Prisma.ContainerGetPayload<{ include: { pole: { include: { schedules: true } } } }>
 
+/** What it takes to look past the next watering, of a pot or of a plant with none. */
+export interface Watering {
+  due: Extract<Due, { on: string }>
+  /** When it needs water again, if it's watered on that day. Null when there's no telling. */
+  after: (on: string) => string | null
+  /** Nothing in it minds water a little before its day. */
+  fineEarly: boolean
+}
+
 /**
  * What every pot with a plant in it, and every plant, needs next, by id. A potted plant gets its
  * pot's. Worked out each time and never saved, so correcting the past corrects the dates.
  */
-export async function nextCare(database: Database): Promise<Map<string, NextCare>> {
+export const nextCare = async (database: Database): Promise<Map<string, NextCare>> => (await lookAhead(database)).next
+
+/** The same, with what it takes to see further. */
+export async function lookAhead(database: Database) {
   const [season, plants, ofPots, ofPlants, putOff, checks] = await Promise.all([
     readSeason(database),
     database.plant.findMany({
@@ -173,6 +186,33 @@ export async function nextCare(database: Database): Promise<Map<string, NextCare
     return { WET_POLE: one('WET_POLE'), TIE_IN: one('TIE_IN'), EXTEND_POLE: one('EXTEND_POLE') }
   }
 
+  /** For one plant: its next watering from any day, and whether it minds one early. */
+  function further(plant: (typeof plants)[number]) {
+    const [stay] = plant.placements
+    const pot = stay?.container
+    const medium = mediumOf(plant.propagation, stay)
+    const { schedule } = toSchedule(plant, pot, season, checks.get(pot?.id ?? '')?.learned ?? 0, medium)
+    const jar = !stay || isJar(stay) || !pot
+    const numbers = schedule[jar ? 'CHANGE_WATER' : 'WATER']
+    const growth = toGrowth(plant)
+    return {
+      after: (on: string) => numbers && nextDue(on, numbers, season, today, growth).on,
+      // Without a hole, what the last watering left behind is still down there.
+      fineEarly: (due: Watering['due']) =>
+        jar || (pot.hasDrainage !== false && (medium !== null || fineEarly(plant.guide, due.winterNow))),
+    }
+  }
+  const waterings = new Map<string, Watering>()
+  function look(id: string, due: Due, together: (typeof plants)[number][]) {
+    if (due.on === null) return
+    const each = together.map(further)
+    waterings.set(id, {
+      due,
+      after: (on) => each.map(({ after }) => after(on)).filter((day) => day !== null).toSorted()[0] ?? null,
+      fineEarly: each.every(({ fineEarly }) => fineEarly(due)),
+    })
+  }
+
   const next = new Map<string, NextCare>()
   const poles = new Map<string, NextCare['pole']>()
   const inPots = new Map<string, { plantId: string; water: Due; fertilizer: Due | null }[]>()
@@ -205,7 +245,9 @@ export async function nextCare(database: Database): Promise<Map<string, NextCare
     } else {
       // It went into fresh water on its first day there.
       const last = later(own?.water, toDay(stay.startedOn))
-      next.set(id, { water: due(plant, 'CHANGE_WATER', last, id), fertilizer: null, pole: null })
+      const water = due(plant, 'CHANGE_WATER', last, id)
+      next.set(id, { water, fertilizer: null, pole: null })
+      look(id, water, [plant])
     }
   }
 
@@ -219,7 +261,8 @@ export async function nextCare(database: Database): Promise<Map<string, NextCare
       pole: poles.get(potId) ?? null,
     }
     next.set(potId, first)
+    look(potId, first.water, plants.filter(({ id }) => together.some(({ plantId }) => plantId === id)))
     for (const { plantId } of together) next.set(plantId, first)
   }
-  return next
+  return { next, waterings, today }
 }

@@ -116,6 +116,7 @@ beforeEach(() => {
         '/api/season': null,
         '/api/soil-recipes': recipes,
         '/api/supplies': supplies,
+        '/api/trip': null,
       }
       if (path in all) return Response.json(all[path])
       const pot = pots.find(({ id }) => path === `/api/containers/${id}`)

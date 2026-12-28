@@ -62,6 +62,7 @@ beforeEach(() => {
     '/api/season': null,
     '/api/soil-recipes': [],
     '/api/supplies': [],
+    '/api/trip': null,
   }
   posts = []
   vi.stubGlobal(

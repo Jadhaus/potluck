@@ -11,9 +11,10 @@ import { SeasonForm, seasonWords } from './schedule'
 import { Sheet } from './Sheet'
 import { Supplies, supplyWords } from './supplies'
 import { PrintTags } from './tags'
+import { Away, tripWords } from './trip'
 import { Button, Form, GoRow, SheetActions, SignOut, TextField } from './ui'
 
-type Step = 'list' | 'people' | 'winter' | 'invite' | 'rename' | 'reminder' | 'claude' | 'connect' | 'export' | 'tags' | 'mixes' | 'supplies' | { remove: Person }
+type Step = 'list' | 'people' | 'winter' | 'invite' | 'rename' | 'reminder' | 'claude' | 'connect' | 'export' | 'tags' | 'mixes' | 'supplies' | 'trip' | { remove: Person }
 
 /** "You and Sam", or how many there are when it's more than two. */
 function peopleWords(people: Person[], me: Person): string {
@@ -196,6 +197,10 @@ function SettingsSheet(props: {
     return <Supplies key="supplies" everything={everything} reload={reload} onBack={() => go('list')} />
   }
 
+  if (step === 'trip' && everything) {
+    return <Away key="trip" everything={everything} reload={reload} onBack={() => go('list')} />
+  }
+
   if (step === 'tags' && everything) {
     return <PrintTags key="tags" everything={everything} onBack={() => go('list')} />
   }
@@ -302,6 +307,9 @@ function SettingsSheet(props: {
         )}
         {everything && (
           <GoRow title="Winter" value={seasonWords(everything.season)} onClick={() => go('winter')} />
+        )}
+        {everything && (
+          <GoRow title="Going away" value={tripWords(everything.trip)} onClick={() => go('trip')} />
         )}
         {everything && (
           <GoRow

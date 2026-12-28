@@ -585,6 +585,38 @@ export const recipeSchema = z.object({
   notes: z.string().nullable(),
 })
 export const supplySchema = supplyInput.extend({ id })
+/** Long enough for a season away. Past that, dates this far ahead say little. */
+export const longestTripDays = 180
+/** The day they leave, and the day they're back. */
+export const tripInput = z
+  .object({ startsOn: day, endsOn: day })
+  .refine(({ startsOn, endsOn }) => endsOn > startsOn, {
+    message: 'Choose a day after the day you leave.',
+    path: ['endsOn'],
+  })
+  .refine(({ startsOn, endsOn }) => Date.parse(endsOn) - Date.parse(startsOn) <= longestTripDays * 24 * 60 * 60 * 1000, {
+    message: `Potluck can plan for up to ${longestTripDays} days away.`,
+    path: ['endsOn'],
+  })
+/** The trip that's planned or going on, and only the pots and potless plants it matters to. */
+export const tripSchema = z
+  .object({
+    id,
+    startsOn: day,
+    endsOn: day,
+    waterings: z.array(
+      z.object({
+        /** Of the pot, or of a plant with none. */
+        id,
+        /** Water it before leaving: it's due by then, or a little early saves a visit. */
+        before: z.enum(['DUE', 'EARLY']).nullable(),
+        /** The days it needs water while everyone is away. */
+        away: z.array(day),
+      }),
+    ),
+  })
+  .nullable()
+
 /** The mix that suits a pot, or null when nothing in it has a guide that says. */
 export const soilSuggestionSchema = z
   .object({
@@ -635,6 +667,8 @@ export type Recipe = z.infer<typeof recipeSchema>
 export type SupplyInput = z.infer<typeof supplyInput>
 export type SupplyPatch = z.infer<typeof supplyPatch>
 export type Supply = z.infer<typeof supplySchema>
+export type TripInput = z.infer<typeof tripInput>
+export type Trip = NonNullable<z.infer<typeof tripSchema>>
 export type FreshSoilInput = z.infer<typeof freshSoilInput>
 export type Destination = z.infer<typeof destination>
 export type Propagation = z.infer<typeof propagation>

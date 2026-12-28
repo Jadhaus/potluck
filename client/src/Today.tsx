@@ -10,6 +10,7 @@ import { latestPhoto, needsPhoto } from './photos'
 import { Icon, Plate, poleLooks } from './pictures'
 import { isReady, listSteps, problemName, problemStatus, Treatments } from './Problems'
 import { poleJobsOf, taskWords } from './schedule'
+import { leavingSoon, listBefore } from './trip'
 import { Button, card, Chip, Chips, Fold, GoRow, wholeRow } from './ui'
 import { agoWords, careStatus, careWords, lowerFirst, nameAll, plantName, plantsIn, potFacts, today } from './words'
 
@@ -52,6 +53,21 @@ export function listTasks(items: Item[]): Task[] {
     })
   })
 }
+
+/** What has no watering date, and why. */
+export const listUndated = (items: Item[]) =>
+  items.flatMap((item) => {
+    const water = nextOf(item)?.water
+    if (!water || water.on !== null || water.why === 'NOT_WANTED') return []
+    const words = {
+      OUTDOORS: "Outdoors, where Potluck can't see the weather",
+      NO_NUMBER: 'Set how often it needs water',
+      NEVER_DONE: 'Log when it was last watered',
+      NO_SEASON: "Set when it's winter",
+      PAUSED: '',
+    }[water.why]
+    return [{ item, words }]
+  })
 
 type Tick = { task: Task; entryId?: string }
 
@@ -251,18 +267,9 @@ export function Today(props: {
     return words.length > 0 ? [{ item, words: new Intl.ListFormat('en').format(words) }] : []
   })
 
-  const undated = items.flatMap((item) => {
-    const water = nextOf(item)?.water
-    if (!water || water.on !== null || water.why === 'NOT_WANTED') return []
-    const words = {
-      OUTDOORS: "Outdoors, where Potluck can't see the weather",
-      NO_NUMBER: 'Set how often it needs water',
-      NEVER_DONE: 'Log when it was last watered',
-      NO_SEASON: "Set when it's winter",
-      PAUSED: '',
-    }[water.why]
-    return [{ item, words }]
-  })
+  const undated = listUndated(items)
+  // For everyone's plants, because everyone is leaving.
+  const beforeTrip = leavingSoon(everything.trip) ? listBefore(everything).length : 0
 
   const names = nameAll(everything)
   const unseen = everything.plants.filter(
@@ -501,8 +508,15 @@ export function Today(props: {
         say={say}
       />
 
-      {next.length + soonSteps.length + done.length + undated.length + unseen.length + waking.length > 0 && (
+      {next.length + soonSteps.length + done.length + undated.length + unseen.length + waking.length + beforeTrip > 0 && (
         <div className={`${card} ${list} py-0`}>
+          {beforeTrip > 0 && (
+            <GoRow
+              title="Before you leave"
+              value={`${beforeTrip} to water`}
+              onClick={(event) => open(event, { show: 'trip' })}
+            />
+          )}
           {next.length + soonSteps.length > 0 && (
             <Fold
               as="h2"

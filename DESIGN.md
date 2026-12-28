@@ -411,6 +411,16 @@ Never fold away a warning, or a question that has to be answered before there's 
   Leave out any that must dry out first, aren't recognized, were put off or have no drainage hole.
 - Rooms come in the order they were last walked on that device.
 
+### Going away
+
+- **Going away** in Settings takes two days: when they leave and when they're back. There's one trip at a time.
+- The plan is two lists by room: **Water before you leave**, and **Needs water while you're away** with its
+  days. What can wait is only a count, and what has no date is named under **Potluck can't tell**.
+- A plant is watered early only when that saves a visit, half its wait is over, and it doesn't mind. The row
+  says so.
+- From 3 days before, Today has a **Before you leave** row, and the plan gets **Log watering**, with everything
+  ticked. It's worked out again each time it's opened, so it says it's a forecast.
+
 ### Cuttings
 
 - Every cutting is its own plant from the first day, so it can root, fail or be potted up alone. Several
@@ -616,7 +626,7 @@ A bottom bar with labelled icons: Today, which opens first, Plants and Propagati
 ### Settings
 
 A quiet **Settings** button sits above the title on every screen. Everything that isn't about one plant
-or pot goes here, as a row with its value: **Daily reminder**, **Winter**, **Soil mixes**, **Supplies**,
+or pot goes here, as a row with its value: **Daily reminder**, **Winter**, **Going away**, **Soil mixes**, **Supplies**,
 **People**, **Claude**, **Pot tags** and **Your data**, then **Sign out**.
 
 - The line under the title says who is signed in. **People** holds everyone's names, **Change name**,

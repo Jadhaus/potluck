@@ -122,6 +122,7 @@ beforeEach(() => {
         '/api/season': null,
         '/api/soil-recipes': [],
         '/api/supplies': [],
+        '/api/trip': null,
       }
       return Response.json(all[path])
     }),

@@ -42,7 +42,7 @@ beforeEach(() => {
       if (method === 'GET') {
         if (path === '/api/plants') return Response.json([ivy])
         if (path === '/api/plants/1') return Response.json({ ...ivy, photos, history: [], care: [] })
-        return Response.json(path === '/api/season' ? null : [])
+        return Response.json(path === '/api/season' || path === '/api/trip' ? null : [])
       }
       sent.push({ path, method: method!, body: typeof body === 'string' ? JSON.parse(body) : body })
       if (refuse) return Response.json({ error: refuse }, { status: 400 })

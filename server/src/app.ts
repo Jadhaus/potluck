@@ -15,6 +15,7 @@ import { photoRoutes } from './photos/routes.js'
 import { sendPush, type SendPush } from './reminders/push.js'
 import { reminderRoutes } from './reminders/routes.js'
 import { plantRoutes } from './plants/routes.js'
+import { tripRoutes } from './trips/routes.js'
 
 interface AppOptions {
   database: Database
@@ -72,6 +73,7 @@ export function createApp({
   app.use('/api', reminderRoutes(database, push))
   app.use('/api', photoRoutes(database, files))
   app.use('/api', exportRoutes(database, files))
+  app.use('/api', tripRoutes(database))
   app.use('/api', plantRoutes(database, files))
 
   app.use('/api', (_req, res) => {

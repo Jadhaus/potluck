@@ -203,6 +203,14 @@ water, or when winter is switched by hand. The 2 and 4 weeks are Potluck's own e
   already going on.
 - **Never name a brand or a dose.** The label decides, and what's allowed differs from place to place.
 
+## Before a trip
+
+`server/src/trips/plan.ts` uses the same watering dates, looked at further ahead. Two rules are Potluck's estimates:
+
+- **The last round** covers everything due up to 3 days before leaving, so nothing is watered twice in a few days.
+- **A little early** needs half the wait to be over, a plant that `early.ts` says doesn't mind, and a drainage
+  hole. It's only suggested when it means fewer waterings while they're away.
+
 ## Soil mixes
 
 `shared/src/soil.ts` suggests a mix when a pot gets new soil. **Which mix suits a plant** has a source

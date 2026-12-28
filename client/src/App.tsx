@@ -264,6 +264,11 @@ export function App() {
           onShow={show}
           onWater={(of, seen) => void water(of, seen)}
           onAlready={onAlready}
+          onReload={async () => {
+            waterings.current++
+            await load()
+            ticks.settle()
+          }}
           onTick={(task) => void ticks.toggle(task)}
           onClose={close}
         />

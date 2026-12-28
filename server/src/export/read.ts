@@ -30,6 +30,7 @@ export function readEverything(database: Database) {
         Postponement: await tx.postponement.findMany(),
         Problem: await tx.problem.findMany({ orderBy: [{ foundOn: 'asc' }, { createdAt: 'asc' }] }),
         Treatment: await tx.treatment.findMany({ orderBy: [{ doneOn: 'asc' }, { createdAt: 'asc' }] }),
+        Trip: await tx.trip.findMany({ orderBy: { startsOn: 'asc' } }),
         Photo: await tx.photo.findMany({ orderBy: [{ takenOn: 'asc' }, { createdAt: 'asc' }] }),
         // Only what puts a name to care and plants. Emails are how people sign in.
         Person: await tx.person.findMany({ select: { id: true, name: true }, orderBy: { createdAt: 'asc' } }),

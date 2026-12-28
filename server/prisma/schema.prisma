@@ -110,6 +110,17 @@ model Supply {
   updatedAt DateTime    @updatedAt
 }
 
+/// Days everyone here is away. What needs water before and during it is worked out each time.
+model Trip {
+  id        String   @id
+  /// The day they leave.
+  startsOn  DateTime @db.Date
+  /// The day they're back, when they can water again.
+  endsOn    DateTime @db.Date
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
 /// The moss pole in a pot. It stays with the pot when plants move.
 model MossPole {
   container   Container      @relation(fields: [containerId], references: [id], onDelete: Cascade)

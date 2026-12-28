@@ -1,5 +1,26 @@
-import { findGuide, fitRules, guide, guideKeys, poleGuide, type GuideFact } from '@potluck/shared'
+import {
+  findGuide,
+  fitRules,
+  guide,
+  guideKeys,
+  houseplant,
+  place,
+  poleGuide,
+  type GardenEntry,
+  type GuideEntry,
+  type GuideFact,
+} from '@potluck/shared'
 import { describe, expect, it } from 'vitest'
+
+/** Each has a source, and anything a source doesn't simply say explains itself. */
+function expectSources(facts: (GuideFact | undefined)[]) {
+  for (const fact of facts) {
+    if (!fact) continue
+    expect(fact.sources.length).toBeGreaterThan(0)
+    for (const { url } of fact.sources) expect(url).toMatch(/^https:\/\//)
+    if (fact.basis !== 'SOURCE') expect(fact.note).toBeTruthy()
+  }
+}
 
 describe('the care guide', () => {
   it('keeps every key a plant may already have', () => {
@@ -37,28 +58,46 @@ describe('the care guide', () => {
         'woolly-senecio',
         'clog-plant',
         'dendrobium',
+        'norway-maple',
+        'sawara-cypress',
+        'hosta',
+        'common-lilac',
+        'tulip',
+        'slender-speedwell',
       ]),
     )
   })
 
   it.each(guideKeys)('says where every value for %s came from', (key) => {
+    const entry: GuideEntry | GardenEntry = guide[key]
+    if (entry.garden) return expectSources([entry.watering, entry.feeding])
     const { dryness, winterDryness, water, winterWater, fertilizer, winterFertilizer, strength } =
-      guide[key]
-    const facts: (GuideFact | undefined)[] = [
+      entry
+    expectSources([
       dryness, winterDryness, water, winterWater, fertilizer, winterFertilizer, strength,
-    ]
-    for (const fact of facts) {
-      if (!fact) continue
-      expect(fact.sources.length).toBeGreaterThan(0)
-      for (const { url } of fact.sources) expect(url).toMatch(/^https:\/\//)
-      // Anything a source doesn't simply say has to explain itself.
-      if (fact.basis !== 'SOURCE') expect(fact.note).toBeTruthy()
-    }
+    ])
     expect(winterWater.days).toBeGreaterThan(water.days)
   })
 
+  it.each(guideKeys)('says where %s does well, and never guesses that it is safe', (key) => {
+    const { light, warmth, coldest, humidity, people, pets } = place[key]
+    expectSources([light, warmth, coldest, humidity])
+    for (const safety of [people, pets]) {
+      if (safety.is === 'UNKNOWN') continue
+      expectSources([safety])
+      if (safety.is === 'NOT_TOXIC') expect(safety.basis).toBe('SOURCE')
+    }
+    if (warmth) {
+      expect(warmth.to).toBeGreaterThan(warmth.from)
+      expect(coldest.f).toBeLessThanOrEqual(warmth.from)
+    }
+    // Indoor plants all come from somewhere warm, and garden plants live through frost.
+    if (houseplant(key)) expect(coldest.f).toBeGreaterThan(32)
+    else expect(coldest.f).toBeLessThan(32)
+  })
+
   it('uses only sources whose terms were checked', () => {
-    const links = JSON.stringify([guide, fitRules, poleGuide]).matchAll(/https:\/\/([^/"]+)/g)
+    const links = JSON.stringify([guide, place, fitRules, poleGuide]).matchAll(/https:\/\/([^/"]+)/g)
     expect([...new Set([...links].map(([, host]) => host))].sort()).toEqual([
       'ag.purdue.edu',
       'extension.illinois.edu',
@@ -68,6 +107,7 @@ describe('the care guide', () => {
       'hort.extension.wisc.edu',
       'libguides.nybg.org',
       'planttalk.colostate.edu',
+      'web.extension.illinois.edu',
       'www.rhs.org.uk',
       'yardandgarden.extension.iastate.edu',
     ])
@@ -100,6 +140,13 @@ describe('the care guide', () => {
     ['Senecio haworthii', null, 'woolly-senecio'],
     [null, 'Clog Plant', 'clog-plant'],
     ['Dendrobium bigibbum', null, 'dendrobium'],
+    ['Acer platanoides', null, 'norway-maple'],
+    ["Acer platanoides 'Crimson King'", null, 'norway-maple'],
+    ["Chamaecyparis pisifera 'Golden Mop'", null, 'sawara-cypress'],
+    ['Hosta sieboldiana', null, 'hosta'],
+    ['Syringa vulgaris', null, 'common-lilac'],
+    ['Tulipa gesneriana', null, 'tulip'],
+    ['Veronica filiformis', null, 'slender-speedwell'],
     // The species decides, whatever it's called.
     ['Ficus lyrata', 'Monstera', 'fiddle-leaf-fig'],
   ])('knows %s, called %s', (species, nickname, key) => {
@@ -118,6 +165,9 @@ describe('the care guide', () => {
     ['Asparagus fern', null],
     ['Dracaena marginata', null],
     ['Ficus benjamina', null],
+    ['Acer palmatum', null],
+    ['Syringa pubescens', null],
+    ['Veronica spicata', null],
     ['Succulent', null],
     ['', null],
     [null, 'Hoya the Great'],

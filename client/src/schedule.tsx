@@ -17,7 +17,7 @@ import { useState, type ReactNode } from 'react'
 import { api } from './api'
 import { fitReason } from './fit'
 import { read, type FormProps } from './forms'
-import { dryEnough, origin, strength } from './guide'
+import { dryEnough, gardenWatering, guideOf, origin, strength } from './guide'
 import { Icon } from './pictures'
 import { Button, Fold, Form, GoRow, SelectField, TextField } from './ui'
 import {
@@ -235,10 +235,11 @@ export function NextUp(props: {
 }) {
   const { next, together, forPot, season, onSeason } = props
   if (isOutdoors(next)) {
+    const watering = together.length === 1 && gardenWatering(together[0])
     return (
       <p>
         No dates outdoors yet, because Potluck can't see the weather.
-        {!together.some(inWater) && ' Check the soil instead.'}
+        {watering ? ` Water ${watering}.` : !together.some(inWater) && ' Check the soil instead.'}
       </p>
     )
   }
@@ -301,10 +302,19 @@ export function Schedules(props: {
   onGuide: (plant: Plant) => void
 }) {
   const { next, shown, onSchedule, onGuide } = props
-  if (isOutdoors(next) || shown.length === 0) return null
+  if (shown.length === 0) return null
   const names = numbered(shown.map(plantName))
   const set = (plant: Plant) => kindsFor(plant).some((kind) => plant.follows[kind])
   const [only, ...others] = shown
+  // In a shared pot, each plant's own details have its guide. In water, only an old choice counts.
+  const guideRow = only && others.length === 0 && (only.guide || !inWater(only)) && (
+    <GoRow
+      title="Care guide"
+      value={only.guide ? capital(guide[only.guide].name) : 'Not chosen'}
+      onClick={() => onGuide(only)}
+    />
+  )
+  if (isOutdoors(next)) return guideRow
   const water = only && (only.schedule.WATER ?? only.schedule.CHANGE_WATER)
   const summary =
     others.length > 0
@@ -351,14 +361,7 @@ export function Schedules(props: {
           ))}
         </ul>
       </Fold>
-      {/* In a shared pot, each plant's own details have its guide. */}
-      {only && others.length === 0 && !inWater(only) && (
-        <GoRow
-          title="Care guide"
-          value={only.guide ? capital(guide[only.guide].name) : 'Not chosen'}
-          onClick={() => onGuide(only)}
-        />
-      )}
+      {guideRow}
     </>
   )
 }
@@ -386,9 +389,10 @@ type Follow = 'GUIDE' | 'OWN' | 'OFF'
 
 /** One job's number, and what winter does to it. */
 function useNumbers(kind: 'WATER' | 'FERTILIZE', plant: Plant) {
+  const guided = guideOf(plant) !== undefined
   // Someone's own number starts from the guide's.
   const start = plant.schedule[kind]
-  const [follow, setFollow] = useState<Follow>(plant.guide ? (plant.follows[kind] ?? 'GUIDE') : 'OWN')
+  const [follow, setFollow] = useState<Follow>(guided ? (plant.follows[kind] ?? 'GUIDE') : 'OWN')
   const [winter, setWinter] = useState<Winter>(
     start?.pausesInWinter ? 'PAUSED' : winterMatters(start) ? 'DIFFERENT' : 'SAME',
   )
@@ -399,7 +403,7 @@ function useNumbers(kind: 'WATER' | 'FERTILIZE', plant: Plant) {
         label={between}
         name={kind}
         start={start?.days}
-        required={plant.guide !== null || winter !== 'SAME'}
+        required={guided || winter !== 'SAME'}
       />
       <SelectField
         label={kind === 'WATER' ? 'Watering in winter' : 'Fertilizer in winter'}
@@ -424,7 +428,7 @@ function useNumbers(kind: 'WATER' | 'FERTILIZE', plant: Plant) {
   )
   const fields: ReactNode = (
     <>
-      {plant.guide && (
+      {guided && (
         <SelectField
           label={kind === 'WATER' ? 'Watering dates' : 'Fertilizer dates'}
           required
@@ -484,8 +488,8 @@ export function ScheduleForm(
         Potluck uses your numbers as they are.{' '}
         {inWater(plant)
           ? "Leave it empty if you don't want a date."
-          : plant.guide
-            ? `The guide is for ${guide[plant.guide].name}, and never changes them.`
+          : guideOf(plant)
+            ? `The guide is for ${guideOf(plant)?.name}, and never changes them.`
             : "Leave one empty if you don't want a date for it."}
       </p>
       {inWater(plant) ? (

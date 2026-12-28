@@ -1,7 +1,11 @@
 # Care guide
 
-`shared/src/guide.ts` holds what Potluck knows about each kind of plant. It's public, so it
-holds no one's own plants.
+It's public, so it holds no one's own plants. In `shared/src`:
+
+- `guide.ts`: watering and fertilizer for houseplants
+- `garden.ts`: the same for garden plants
+- `place.ts`: light, warmth, humidity and safety for both
+- `sources.ts`: every page they use
 
 ## Every value says where it came from
 
@@ -16,6 +20,34 @@ Use universities, botanical gardens and the Royal Horticultural Society. Read th
 a search summary, and write it in your own words. Before using a new site, read its terms, then add
 it to the list in `server/src/plants/guide.test.ts`. When sources disagree about fertilizer, use
 the gentlest and list the others in `differs`.
+
+## Light, warmth and humidity
+
+- Every temperature is in °F. The screen adds °C.
+- `coldest` is the lowest that's safe. When a source only gives a hardiness rating or zone, use its
+  warm end and mark it as worked out.
+- For a garden plant, `coldest` is the coldest winter it lives through **in the ground**. Roots in a
+  pot get colder.
+- Leave out `warmth` or `humidity` when no source gives it.
+
+## Safety
+
+People, and cats and dogs, each get their own answer: harmful, sap can irritate, listed as non-toxic,
+or unknown.
+
+- **"Listed as non-toxic" needs a source that names that plant.** Never work it out from a relative. For
+  cats and dogs, the source has to be about them. If it doesn't say who it's for, add a note.
+- **A warning can go further than its source,** such as from a whole genus to one species, because a
+  wrong warning does no harm. Mark it as worked out.
+- **Everything else is unknown,** and the app says to treat it as harmful.
+- If the plant's species isn't one the guide knows, someone picked the closest guide by hand. The app
+  then shows "non-toxic" as unknown, and still shows warnings.
+- The ASPCA doesn't allow copying its list, so only link to it.
+
+## Garden plants
+
+They have no days, because outdoors depends on the weather (#34). `watering` finishes "Water…", such as
+"in long dry spells", and shows in the plant's details instead of a date.
 
 ## Changing it
 

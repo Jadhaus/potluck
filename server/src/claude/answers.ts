@@ -1,7 +1,7 @@
 import {
   askOn,
   fitRules,
-  guide,
+  houseplant,
   poleGuide,
   poleJobs,
   type Already,
@@ -73,7 +73,7 @@ export const jobName = (job: JobKind, due: Due) =>
 
 const noDateWords = {
   OUTDOORS: "It's outdoors, where Potluck can't see the weather, so it gives no dates",
-  NO_NUMBER: 'Nobody has said how often, and it has no care guide entry',
+  NO_NUMBER: 'Nobody has said how often, and the care guide has no days for it',
   NEVER_DONE: "It has never been logged, so there's nothing to count from",
   NO_SEASON: "Nobody has told Potluck when it's winter",
   PAUSED: 'Paused for winter',
@@ -86,7 +86,7 @@ const isPoleJob = (job: JobKind): job is PoleJob => poleJobs.some((one) => one =
 export function explain(due: Due, job: JobKind, { plants, pot }: Place) {
   if (due.on === null) return { day: null, why: noDateWords[due.why] }
   const plant = plants.find(({ id }) => id === due.plantId)
-  const entry = plant?.guide ? guide[plant.guide] : undefined
+  const entry = plant?.guide ? houseplant(plant.guide) : undefined
   const byGuide = !isPoleJob(job) && plant?.follows[job] === 'GUIDE'
   const byPotluck = isPoleJob(job) && !pot?.pole?.own.includes(job)
   return {

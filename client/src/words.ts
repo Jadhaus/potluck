@@ -451,3 +451,11 @@ function dayOf(time: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${time.getFullYear()}-${pad(time.getMonth() + 1)}-${pad(time.getDate())}`
 }
+
+const signed = (n: number) => String(n).replace('-', '\u2212')
+const celsius = (f: number) => Math.round(((f - 32) * 5) / 9)
+/** For example "55 °F (13 °C)" or "65 to 80 °F (18 to 27 °C)". */
+export function degrees(from: number, to?: number): string {
+  const range = (a: number, b?: number) => (b === undefined ? signed(a) : `${signed(a)} to ${signed(b)}`)
+  return `${range(from, to)}\u00a0°F (${range(celsius(from), to === undefined ? undefined : celsius(to))}\u00a0°C)`
+}

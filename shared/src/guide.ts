@@ -4,27 +4,67 @@
  * Plants keep a guide's key, so never rename or remove a published one.
  */
 import type { SoilMix } from './fit.js'
+import { garden, type GardenKey } from './garden.js'
+import {
+  adansoniiRhs,
+  alocasiaRhs,
+  anthuriumRhs,
+  burroRhs,
+  burroWisconsin,
+  cactiRhs,
+  calatheaRhs,
+  coloradoSpider,
+  ctenantheRhs,
+  dendrobiumRhs,
+  estimate,
+  fernWisconsin,
+  fiddlePenn,
+  figsRhs,
+  heartsRhs,
+  heartsWisconsin,
+  houseplantsRhs,
+  hoyaIowa,
+  hoyaRhs,
+  illinois,
+  marylandOrchid,
+  monsteraPenn,
+  nybg,
+  orchidRhs,
+  pearlsWisconsin,
+  peperomiaRhs,
+  philodendronIowa,
+  philodendronRhs,
+  ponytailWisconsin,
+  portodoraRhs,
+  pothosPenn,
+  pothosWisconsin,
+  purdueFern,
+  rhs,
+  rubberRhs,
+  satinRhs,
+  satinUconn,
+  senecioRhs,
+  snakeIllinois,
+  snakePenn,
+  snakeRhs,
+  spiderWisconsin,
+  stated,
+  succulentIllinois,
+  succulentIowa,
+  uconnMonstera,
+  uconnOrchid,
+  workedOut,
+  zzIowa,
+  type GuideDays,
+  type GuideDryness,
+  type GuideFact,
+  type GuideSource,
+} from './sources.js'
 
-/** Where a value came from. An estimate is Potluck's own, and always says so. */
-export type Basis = 'SOURCE' | 'WORKED_OUT' | 'ESTIMATE'
+export type { Basis, GuideDays, GuideDryness, GuideFact, GuideSource } from './sources.js'
 
-export interface GuideSource {
-  name: string
-  url: string
-}
-
-export interface GuideFact {
-  basis: Basis
-  /** What it's based on. An estimate has the sources it was made from. */
-  sources: GuideSource[]
-  /** How it was worked out, unless a source simply says it. */
-  note?: string
-}
-export type GuideDays = GuideFact & { days: number }
-/** Finishes "Ready for water if…", and "Water once…". */
-export type GuideDryness = GuideFact & { when: string }
-
-export interface GuideEntry {
+/** What a guide for any kind of plant has. Its light, warmth and safety are in place.ts. */
+export interface AnyEntry {
   /** As in "Potluck's estimate for golden pothos". */
   name: string
   /** Every name that means this and nothing else, in lower case. Matched whole. */
@@ -33,6 +73,22 @@ export interface GuideEntry {
   genera?: string[]
   /** What it doesn't cover. */
   limits?: string
+  /** What other sources say instead. */
+  differs: (GuideSource & { says: string })[]
+}
+
+/** A plant for a garden. It has no days, because outdoors depends on the weather. */
+export interface GardenEntry extends AnyEntry {
+  garden: true
+  /** Finishes "Water…". */
+  watering: GuideDryness
+  /** Such as "Once in early spring". */
+  feeding: GuideFact & { what: string }
+}
+
+/** A plant for a pot indoors. */
+export interface GuideEntry extends AnyEntry {
+  garden?: undefined
   /** The soil its watering days are for. Regular potting mix when missing. */
   mix?: SoilMix
   dryness: GuideDryness
@@ -45,108 +101,11 @@ export interface GuideEntry {
   winterFertilizer: GuideFact & { days: number | null }
   /** How much of the label's amount. Missing when the source doesn't say. */
   strength?: GuideFact & { amount: string }
-  /** What other sources say instead. */
-  differs: (GuideSource & { says: string })[]
 }
 
-/** The day every link below was last read. */
+/** Every link was last read on this day or later. */
 export const guideChecked = '2026-12-27'
 
-const from = (name: string, url: string): GuideSource => ({ name, url })
-const nybg = (page: string) => from('New York Botanical Garden', `https://libguides.nybg.org/${page}`)
-const wisconsin = (page: string) =>
-  from('University of Wisconsin', `https://hort.extension.wisc.edu/articles/${page}/`)
-const iowa = (page: string) =>
-  from('Iowa State University', `https://yardandgarden.extension.iastate.edu/${page}`)
-const illinois = (page: string) =>
-  from('University of Illinois', `https://extension.illinois.edu/${page}`)
-const pennState = (page: string) =>
-  from('Penn State University', `https://extension.psu.edu/${page}`)
-const rhs = (page: string) =>
-  from('Royal Horticultural Society', `https://www.rhs.org.uk/plants/${page}`)
-const uconnOrchid = from(
-  'University of Connecticut',
-  'https://homegarden.cahnr.uconn.edu/factsheets/orchid-care-and-repotting',
-)
-const uconnMonstera = from(
-  'University of Connecticut',
-  'https://homegarden.cahnr.uconn.edu/factsheets/monstera-deliciosa',
-)
-const marylandOrchid = from('University of Maryland', 'https://extension.umd.edu/node/1019')
-const coloradoSpider = from(
-  'Colorado State University',
-  'https://planttalk.colostate.edu/topics/houseplants/1328-spider-plant',
-)
-const purdueFern = from(
-  'Purdue University',
-  'https://ag.purdue.edu/department/hla/extension/extension-publications-library/ext-pubs/ho-141-w.html',
-)
-
-const pothosWisconsin = wisconsin('pothos-epipremmum-aureum')
-const pothosPenn = pennState('pothos-as-a-houseplant')
-const monsteraPenn = pennState('monstera-as-a-houseplant')
-const spiderWisconsin = wisconsin('spider-plant-chlorophytum-comosum')
-const snakePenn = pennState('programs/master-gardener/counties/allegheny/news/snake-plants')
-const snakeRhs = rhs('sansevieria/how-to-grow-sansevieria')
-const snakeIllinois = illinois('houseplants/mother-law-tongue')
-const zzIowa = iowa('faq/i-recently-purchased-zz-plant-how-do-i-care-it')
-const fernWisconsin = wisconsin('boston-fern-nephrolepis-exaltata-bostoniensis')
-const orchidRhs = rhs('phalaenopsis/growing-guide')
-const fiddlePenn = pennState(
-  'programs/master-gardener/counties/adams/news/fiddle-leaf-fig-ficus-lyrata',
-)
-const figsRhs = {
-  ...rhs('ornamental-figs/growing-guide'),
-  name: 'Royal Horticultural Society (figs)',
-}
-const rubberRhs = {
-  ...rhs('95720/ficus-elastica/details'),
-  name: 'Royal Horticultural Society (rubber plant)',
-}
-const calatheaRhs = rhs('calathea/how-to-grow-calatheas')
-const hoyaIowa = iowa('how-to/all-about-hoyas')
-const hoyaRhs = rhs('hoya/how-to-grow')
-const peperomiaRhs = rhs('peperomia/how-to-grow-peperomia')
-const succulentIowa = iowa('how-to/growing-succulents-indoors')
-const succulentIllinois = illinois('blogs/good-growing/2017-12-13-stepping-world-succulents')
-
-const pearlsWisconsin = wisconsin('string-of-pearls-senecio-rowleyanus')
-const heartsWisconsin = wisconsin('string-of-hearts-ceropegia-woodii')
-const heartsRhs = rhs('74288/ceropegia-linearis-subsp-woodii/details')
-const ponytailWisconsin = wisconsin('ponytail-palm-beaucarnea-recurvata')
-const burroWisconsin = wisconsin('burros-tail-sedum-morganianum')
-const burroRhs = rhs('16969/sedum-morganianum/details')
-const cactiRhs = rhs('types/cacti-succulents/houseplants/growing-guide')
-const philodendronIowa = iowa('how-to/growing-philodendrons-home')
-const philodendronRhs = rhs('philodendron/growing-guide')
-const satinUconn = from(
-  'University of Connecticut',
-  'https://homegarden.cahnr.uconn.edu/2026/06/21/scindapsus/',
-)
-const satinRhs = rhs('119870/scindapsus-pictus-argyraeus/details')
-const adansoniiRhs = rhs('11191/monstera-adansonii/details')
-const anthuriumRhs = rhs('anthuriums/how-to-grow-anthuriums')
-const alocasiaRhs = rhs('alocasia/growing-guide')
-const portodoraRhs = {
-  ...rhs('193061/alocasia-portodora/details'),
-  name: "Royal Horticultural Society ('Portodora')",
-}
-const ctenantheRhs = rhs('5026/ctenanthe-burle-marxii/details')
-const senecioRhs = rhs('353579/caputia-tomentosa/details')
-const houseplantsRhs = rhs('types/houseplants/growing-guide')
-const dendrobiumRhs = rhs('dendrobium/how-to-grow-dendrobium')
-
-const stated = (...sources: GuideSource[]) => ({ basis: 'SOURCE' as const, sources })
-const workedOut = (note: string, ...sources: GuideSource[]) => ({
-  basis: 'WORKED_OUT' as const,
-  note,
-  sources,
-})
-const estimate = (note: string, ...sources: GuideSource[]) => ({
-  basis: 'ESTIMATE' as const,
-  note,
-  sources,
-})
 const fromDryness = (...sources: GuideSource[]) =>
   estimate(
     'No source gives days. This is from how dry the soil should get, for a medium pot in bright, indirect light.',
@@ -874,9 +833,19 @@ const entries = {
   },
 } satisfies Record<string, GuideEntry>
 
-export type GuideKey = keyof typeof entries
-export const guide: Record<GuideKey, GuideEntry> = entries
-export const guideKeys = Object.keys(entries) as [GuideKey, ...GuideKey[]]
+export type HouseplantKey = keyof typeof entries
+export type GuideKey = HouseplantKey | GardenKey
+export const guide: Record<HouseplantKey, GuideEntry> & Record<GardenKey, GardenEntry> = {
+  ...entries,
+  ...garden,
+}
+export const guideKeys = Object.keys(guide) as [GuideKey, ...GuideKey[]]
+
+/** The entry with watering and fertilizer days, or nothing for a garden plant. */
+export function houseplant(key: GuideKey): GuideEntry | undefined {
+  const entry: GuideEntry | GardenEntry = guide[key]
+  return entry.garden ? undefined : entry
+}
 
 export const isGuideKey = (key: string | null): key is GuideKey =>
   key !== null && Object.hasOwn(guide, key)

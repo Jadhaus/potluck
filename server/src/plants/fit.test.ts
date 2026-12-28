@@ -1,4 +1,4 @@
-import { learnDays, limitSteps, recheckDays, fitLimits, fitPot, fitRules, guide, lightLevel, type GuideKey, type Light, type PotFacts } from '@potluck/shared'
+import { learnDays, limitSteps, recheckDays, fitLimits, fitPot, fitRules, guide, lightLevel, type HouseplantKey, type Light, type PotFacts } from '@potluck/shared'
 import { describe, expect, it } from 'vitest'
 
 const inch = 25.4
@@ -15,7 +15,7 @@ const spot = (window: Light['window'], distance: Light['distance'] = null, growL
   growLightHours,
 })
 /** Growing season and winter days for a plant in a pot, at 45 degrees north. */
-function days(key: GuideKey, facts: PotFacts) {
+function days(key: HouseplantKey, facts: PotFacts) {
   const { water, winterWater, mix = 'STANDARD' } = guide[key]
   const { times } = fitPot(facts, mix, 45)
   return [water, winterWater].map(({ days }) => Math.max(1, Math.round((days ?? 0) * times)))
@@ -23,7 +23,7 @@ function days(key: GuideKey, facts: PotFacts) {
 
 describe('watering days for a pot, its soil and its light', () => {
   // The same examples as in docs/care-guide.md.
-  it.each<[string, GuideKey, PotFacts, number[]]>([
+  it.each<[string, HouseplantKey, PotFacts, number[]]>([
     ['a pothos in a medium plastic pot in bright light', 'golden-pothos', pot(6, { soilMix: 'STANDARD', light: spot('EAST', 'BESIDE') }), [10, 14]],
     ['a pothos in a small terracotta pot', 'golden-pothos', pot(4, { material: 'TERRACOTTA' }), [6, 9]],
     ['a monstera in a large pot of chunky mix, back from the window', 'monstera', pot(10, { soilMix: 'CHUNKY', light: spot('SOUTH', 'AWAY') }), [12, 17]],

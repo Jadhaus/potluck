@@ -164,7 +164,7 @@ export function PlantDetails(
       next={(pot ?? plant).next}
       pot={pot}
       together={together}
-      shown={plant.placement?.kind === 'GROUND' ? [] : [plant]}
+      shown={[plant]}
       forPot={shared}
       action={<Button onClick={props.onMove}>Move</Button>}
       state={state}

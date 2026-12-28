@@ -365,6 +365,12 @@ Never fold away a warning, or a question that has to be answered before there's 
 - On the day, say what to check: "Ready for water if the soil is dry on top".
 - Call an estimate an estimate, right where the number is used and in **Where these numbers come
   from**. "Potluck's estimate, based on…", so no source gets blamed for it.
+- Light, warmth, humidity and safety are a folded row each at the top of the guide's sheet. The answer is
+  the row's value, so opening one only adds where it came from.
+- Safety always has two rows, for people and for cats and dogs, even when both are unknown. Unknown says to
+  treat it as harmful. Never write "safe": write "Listed as non-toxic".
+- Outdoors, say when to water in place of a date: "Water in long dry spells". A plant in water keeps
+  the guide without its advice for soil.
 - After adding a plant, ask only what its first date needs, one question at a time. Each can be
   skipped. Leave a day empty when a prefilled one would be saved by habit.
 

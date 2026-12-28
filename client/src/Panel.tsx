@@ -34,6 +34,7 @@ import { EndPlant, PastPlant, PastPlants } from './past'
 import { ComparePhotos, EditPhoto, Photos, RemovePhoto } from './photos'
 import { PoleSchedule } from './pole'
 import { Results } from './Results'
+import { Round, type RoundSoFar } from './Round'
 import { needsSeason, ScheduleForm, SeasonForm } from './schedule'
 import { RemovePlant, RemovePot, RemoveStay } from './remove'
 import { PlantSafety } from './safety'
@@ -82,6 +83,8 @@ export type Panel = { from?: Panel } & (
   | { show: 'remove-pot'; pot: Container; detail: ContainerDetail }
   /** `due` is what's due there, from Today. */
   | { show: 'log-room'; room: { roomId: string; due?: string[] } }
+  /** From room to room. */
+  | { show: 'round'; round: RoundSoFar }
   /** Which plants are mine. */
   | { show: 'my-plants' }
   /** What's left to do today for one pot or plant. */
@@ -594,6 +597,19 @@ export function OpenPanel(props: {
     }
     case 'log-room':
       return <LogRoom {...adding} from={panel.room} />
+    case 'round': {
+      const next = (round: RoundSoFar): Panel => ({ show: 'round', round })
+      return (
+        <Round
+          everything={everything}
+          round={panel.round}
+          go={(round) => go(next(round))}
+          onDone={(saved, round) => onDone(saved, round && (() => next(round)))}
+          onShow={onShow}
+          onClose={onClose}
+        />
+      )
+    }
     case 'my-plants':
       return <MyPlants {...adding} />
     case 'log-care': {

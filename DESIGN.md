@@ -376,6 +376,17 @@ Never fold away a warning, or a question that has to be answered before there's 
 - Codes are always black on white, on screen and paper. Names are printed outside the cut line, because
   they can change and the code can't.
 
+### Watering rounds
+
+- **Start a round** sits beside the count on Today when two or more jobs are due, and follows its filter.
+- It's one room at a time in a single sheet: the rooms left as chips, then the jobs, then **Save 6, then
+  Office**. The button always says how many it saves and where it goes. **Skip room** logs nothing.
+- Water that's due starts ticked. Fertilizer, pole jobs, soil to check and nearly due plants never do,
+  because saving must only log what was done.
+- **Nearly due** is only for plants that don't mind water early, and never brings a room into the round.
+  Leave out any that must dry out first, aren't recognized, were put off or have no drainage hole.
+- Rooms come in the order they were last walked on that device.
+
 ### Cuttings
 
 - Every cutting is its own plant from the first day, so it can root, fail or be potted up alone. Several

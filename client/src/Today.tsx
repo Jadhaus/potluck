@@ -7,7 +7,7 @@ import { listItems, type Item } from './LogRoom'
 import type { Panel } from './Panel'
 import { Icon, Plate } from './pictures'
 import { taskWords } from './schedule'
-import { Button, card } from './ui'
+import { Button, card, wholeRow } from './ui'
 import { askOn, careStatus, plantsIn, potFacts, today } from './words'
 
 type Dated = Extract<Due, { on: string }>
@@ -141,10 +141,6 @@ export const itemFacts = ({ of, inside, room }: Item, { plants }: Everything): s
         room?.name,
       ]
   ).filter((fact): fact is string => Boolean(fact))
-
-/** The name opens a sheet, and so does a tap anywhere else on its row. */
-const wholeRow =
-  "text-left outline-none after:absolute after:inset-0 after:rounded-control focus-visible:after:outline-2 focus-visible:after:outline-accent"
 
 function Folded(props: { title: string; count: number; open: boolean; children: ReactNode }) {
   const { title, count, open, children } = props
@@ -373,7 +369,7 @@ export function Today(props: {
                   look="quiet"
                   aria-label={`Log room: ${room.name}`}
                   onClick={(event) =>
-                    open(event, { show: 'log-room', from: { roomId: room.id, due: dry } })
+                    open(event, { show: 'log-room', room: { roomId: room.id, due: dry } })
                   }
                 >
                   Log room

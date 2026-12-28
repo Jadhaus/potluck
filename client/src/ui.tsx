@@ -16,6 +16,10 @@ import { Sheet } from './Sheet'
 const field = 'min-h-11 w-full rounded-control border border-muted bg-card px-3 text-base aria-invalid:border-2 aria-invalid:border-warning'
 export const card = 'rounded-card bg-card p-3.5'
 
+/** The name opens a sheet, and so does a tap anywhere else on its row. */
+export const wholeRow =
+  "text-left outline-none after:absolute after:inset-0 after:rounded-control focus-visible:after:outline-2 focus-visible:after:outline-accent"
+
 const looks = {
   primary: 'rounded-control bg-action px-4 text-action-ink hover:bg-action-hover',
   secondary: 'rounded-control border border-muted bg-card px-4 hover:bg-soft',

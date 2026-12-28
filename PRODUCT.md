@@ -62,7 +62,7 @@ It's working when:
 ## Capabilities and Constraints
 
 - **Today:** see what needs water or fertilizer now, by room, and finish it with one tap, put it
-  off or skip it. Add pots and plants, move a plant, and see where it has lived. Water
+  off or skip it. Find a plant by name, common name or room. Add pots and plants, move a plant, and see where it has lived. Water
   a pot with one tap, a whole room at once, log other care, and see its history. Set how
   often a plant needs water and fertilizer, with a winter number, and see when it's next due
   and why. A care guide covers 31 common

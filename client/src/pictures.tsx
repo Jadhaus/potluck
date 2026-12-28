@@ -40,6 +40,9 @@ const icons = {
   fertilize: 'M12 21V11M12 14c-5 0-7-3-7-7 5 0 7 3 7 7ZM12 11c0-4 2-7 7-7 0 5-2 7-7 7Z',
   more: 'm9 6 6 6-6 6',
   tick: 'm5 12 5 5L20 7',
+  add: 'M12 5v14M5 12h14',
+  search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM16 16l4 4',
+  settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5',
 }
 
 export function Icon({ of, className }: { of: keyof typeof icons; className: string }) {

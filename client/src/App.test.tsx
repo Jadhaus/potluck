@@ -65,8 +65,14 @@ function sharedPot() {
   data['saved'] = { ...plant('1', 'Ivy', long), history: [], care: [] }
 }
 
-async function openMove(name: string) {
-  fireEvent.click(await screen.findByRole('button', { name: `Details of ${name}` }))
+/** Opens its row, or for a plant in a named or shared pot, that pot's row and then the plant. */
+async function openDetails(name: string, inPot?: string) {
+  if (inPot) fireEvent.click(await screen.findByRole('button', { name: inPot }))
+  fireEvent.click(await screen.findByRole('button', { name }))
+}
+
+async function openMove(name: string, inPot?: string) {
+  await openDetails(name, inPot)
   fireEvent.click(screen.getByRole('button', { name: 'Move' }))
 }
 
@@ -76,21 +82,27 @@ describe('App', () => {
     expect(await screen.findByText(/Add a pot first/)).toBeInTheDocument()
   })
 
-  it('shows plants together in a shared pot, and plants with no pot apart', async () => {
+  it('shows plants together in a shared pot, and empty pots apart', async () => {
     sharedPot()
     render(<App />)
-    const pots = await screen.findByRole('region', { name: 'Pots' })
-    const long = within(pots).getByRole('heading', { name: 'Long pot' }).closest('li')!
-    expect(within(long).getByText('Ivy')).toBeInTheDocument()
-    expect(within(long).getByText('Fern')).toBeInTheDocument()
-    const potless = screen.getByRole('region', { name: 'Not in a pot' })
-    expect(within(potless).getByText('Cutting')).toBeInTheDocument()
+    const here = await screen.findByRole('region', { name: 'No room set' })
+    const long = within(here).getByRole('heading', { name: 'Long pot' }).closest('li')!
+    expect(long).toHaveTextContent('Ivy and Fern')
+    expect(within(here).getByRole('heading', { name: 'Cutting' })).toBeInTheDocument()
+    const vacant = screen.getByRole('region', { name: 'Empty pots' })
+    expect(within(vacant).getByRole('button', { name: 'Big pot, empty' })).toBeInTheDocument()
+
+    // Both are listed in the pot, and closing one goes back to it.
+    await openDetails('Fern', 'Long pot')
+    expect(screen.getByRole('heading', { name: 'Fern' })).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(screen.getByRole('heading', { name: 'In this pot' })).toBeInTheDocument()
   })
 
   it('moves a plant to another pot', async () => {
     sharedPot()
     render(<App />)
-    await openMove('Ivy')
+    await openMove('Ivy', 'Long pot')
     const where = screen.getByLabelText('Where')
     expect(within(where).queryByText(/Long pot/)).not.toBeInTheDocument()
     fireEvent.change(where, { target: { value: 'b' } })
@@ -110,7 +122,7 @@ describe('App', () => {
     sharedPot()
     refuse = { error: "The move can't be before the plant's last move.", field: 'on' }
     render(<App />)
-    await openMove('Ivy')
+    await openMove('Ivy', 'Long pot')
     fireEvent.click(screen.getByRole('button', { name: 'Move plant' }))
     expect(posts).toEqual([]) // Nowhere chosen yet.
     fireEvent.change(screen.getByLabelText('Where'), { target: { value: 'b' } })
@@ -126,7 +138,7 @@ describe('App', () => {
     sharedPot()
     refuse = { error: "That plant doesn't exist." }
     render(<App />)
-    await openMove('Ivy')
+    await openMove('Ivy', 'Long pot')
     fireEvent.change(screen.getByLabelText('Where'), { target: { value: 'b' } })
     fireEvent.click(screen.getByRole('button', { name: 'Move plant' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(refuse.error)
@@ -135,7 +147,7 @@ describe('App', () => {
   it('says what was saved and moves to it', async () => {
     sharedPot()
     render(<App />)
-    await openMove('Ivy')
+    await openMove('Ivy', 'Long pot')
     fireEvent.change(screen.getByLabelText('Where'), { target: { value: 'b' } })
     const big = pot('b', 'Big pot')
     data['saved'] = { ...plant('1', 'Ivy', big), history: [], care: [] }
@@ -144,30 +156,34 @@ describe('App', () => {
 
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Ivy moved to Big pot.'))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(screen.getByText('Ivy')).toHaveFocus()
-    expect(screen.getByText('Ivy').closest('li')).toHaveClass('just-saved')
+    expect(screen.getByRole('button', { name: 'Big pot' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Big pot' }).closest('li')).toHaveClass('just-saved')
   })
 
   it('still says it saved, and returns to the button, when the list cannot refresh', async () => {
     sharedPot()
     render(<App />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Add a pot' }))
+    const button = await screen.findByRole('button', { name: 'Add' })
+    fireEvent.click(button)
+    fireEvent.click(screen.getByRole('button', { name: 'A pot' }))
     data['saved'] = { ...pot('new', 'Blue pot'), history: [], care: [] }
     data['/api/plants'] = 'broken'
     fireEvent.click(screen.getByRole('button', { name: 'Add pot' }))
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Blue pot added.'))
     expect(screen.getByRole('alert')).toHaveTextContent("Can't refresh")
-    expect(screen.getByRole('button', { name: 'Add a pot' })).toHaveFocus()
+    expect(button).toHaveFocus()
   })
 
   it('goes back to the button that opened it', async () => {
     sharedPot()
     render(<App />)
-    const button = await screen.findByRole('button', { name: 'Details of Fern' })
-    await openMove('Fern')
+    const button = await screen.findByRole('button', { name: 'Long pot' })
+    await openMove('Fern', 'Long pot')
     expect(screen.getByRole('heading', { name: 'Move Fern' })).toHaveFocus()
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.getByRole('heading', { name: 'Fern' })).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(within(screen.getByRole('dialog')).getByRole('heading', { name: 'Long pot' })).toHaveFocus()
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(button).toHaveFocus()
@@ -214,13 +230,15 @@ describe('App', () => {
     data['/api/containers'] = [a, b, c, d, basil]
     data['/api/plants'] = [inside('1', 'Basil', a), inside('2', 'Fern', b), inside('3', 'Fern', b)]
     render(<App />)
-    await screen.findByRole('heading', { name: 'Pot with Basil' })
+    await screen.findByRole('button', { name: 'Water Pot with Basil' })
 
     const names = (role: string) =>
-      screen.getAllByRole(role).map((el) => el.getAttribute('aria-label') ?? el.textContent)
+      screen
+        .getAllByRole(role)
+        .map((el) => (el.querySelector('button') ?? el).getAttribute('aria-label') ?? el.textContent)
     expect(new Set(names('button')).size).toBe(names('button').length)
     expect(new Set(names('heading')).size).toBe(names('heading').length)
-    expect(names('button')).toContain('Details of Basil (pot)')
+    expect(names('button')).toContain('Add a plant to Basil (pot)')
 
     await openMove('Basil')
     const options = within(screen.getByLabelText('Where')).getAllByRole('option', { hidden: true })
@@ -240,6 +258,95 @@ describe('App', () => {
     vi.stubGlobal('fetch', ready)
     await act(() => vi.advanceTimersByTimeAsync(2000))
     expect(screen.getByText(/Add a pot first/)).toBeInTheDocument()
+  })
+})
+
+describe('finding a plant', () => {
+  const kitchen = { id: 'k', name: 'Kitchen', environment: 'INDOOR' as const }
+  const office = { id: 'o', name: 'Café', environment: 'INDOOR' as const }
+  const find = (text: string) =>
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: text } })
+  const rows = () =>
+    screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
+  const choose = (name: string) =>
+    fireEvent.click(
+      within(screen.getByRole('list', { name: 'Show one room' })).getByRole('button', { name }),
+    )
+
+  function home() {
+    const shelf = { ...pot('a', 'Shelf pot'), location: kitchen }
+    const [b, c, d, e] = ['b', 'c', 'd', 'e'].map((id) => ({
+      ...pot(id, ''),
+      name: null,
+      location: office,
+    }))
+    data['/api/locations'] = [kitchen, office]
+    data['/api/containers'] = [shelf, b, c, d, e, { ...pot('f', 'Spare pot'), location: kitchen }]
+    data['/api/plants'] = [
+      plant('1', 'Ivy', shelf),
+      plant('2', 'Moss', shelf),
+      { ...plant('3', '', b!), nickname: null, species: 'Zebrina', guide: 'golden-pothos' },
+      plant('4', 'Basil', c!),
+      plant('5', 'Aloe', d!),
+      plant('6', 'Mint', e!),
+    ]
+  }
+
+  it('finds plants by name, common name or room, and says which one in a shared pot', async () => {
+    home()
+    render(<App />)
+    await screen.findByRole('searchbox')
+    expect(rows()).toEqual(['Shelf pot', 'Aloe', 'Basil', 'Mint', 'Zebrina', 'Spare pot'])
+
+    find('moss')
+    expect(rows()).toEqual(['Shelf pot'])
+    const row = screen.getByRole('heading', { name: 'Shelf pot' }).closest('li')
+    expect(row).toHaveTextContent('Moss')
+    expect(row).not.toHaveTextContent('Ivy')
+    expect(screen.getByText('1 found')).toBeInTheDocument()
+
+    find('POTHOS')
+    expect(rows()).toEqual(['Zebrina'])
+    expect(screen.getByText(/^Golden pothos/)).toBeInTheDocument()
+
+    find('cafe mi')
+    expect(rows()).toEqual(['Mint'])
+  })
+
+  it('narrows to a room, and offers the way back when nothing matches', async () => {
+    home()
+    render(<App />)
+    await screen.findByRole('searchbox')
+    choose('Kitchen')
+    expect(rows()).toEqual(['Shelf pot', 'Spare pot'])
+    find('basil')
+    expect(screen.getByText('Nothing matches in Kitchen.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Show everything' }))
+    expect(rows()).toHaveLength(6)
+    expect(screen.getByRole('searchbox')).toHaveValue('')
+  })
+
+  it('stops narrowing when it would hide what was just saved', async () => {
+    home()
+    render(<App />)
+    await screen.findByRole('searchbox')
+    choose('Kitchen')
+    fireEvent.click(screen.getByRole('button', { name: 'Add a plant to Spare pot' }))
+    fireEvent.change(screen.getByLabelText('Nickname'), { target: { value: 'Sage' } })
+    fireEvent.change(screen.getByLabelText('Where'), { target: { value: 'c' } })
+    const sage = plant('7', 'Sage', (data['/api/containers'] as Container[])[2]!)
+    data['saved'] = { ...sage, history: [], care: [] }
+    data['/api/plants'] = [...(data['/api/plants'] as Plant[]), sage]
+    fireEvent.click(screen.getByRole('button', { name: 'Add plant' }))
+    const saved = await screen.findByRole('button', { name: 'Pot with Basil and Sage' })
+    expect(saved).toHaveFocus()
+  })
+
+  it('leaves the search out of a short list', async () => {
+    sharedPot()
+    render(<App />)
+    await screen.findByRole('button', { name: 'Long pot' })
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
   })
 })
 
@@ -280,7 +387,7 @@ describe('adding several', () => {
     expect(screen.getByRole('heading', { name: 'Ivy added to Blue pot' })).toBeInTheDocument()
     click('Done')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(document.getElementById('1')).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Blue pot' })).toHaveFocus()
   })
 
   it('shows the new pot after Done', async () => {
@@ -291,7 +398,7 @@ describe('adding several', () => {
     click('Add pot')
     fireEvent.click(await screen.findByRole('button', { name: 'Done' }))
     expect(screen.getByRole('status')).toHaveTextContent('Blue pot added.')
-    expect(screen.getByRole('heading', { name: 'Blue pot' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Blue pot, empty' })).toHaveFocus()
   })
 
   it('adds a plant to a pot from its card, and then just closes', async () => {
@@ -312,7 +419,8 @@ describe('adding several', () => {
     data['/api/containers/b'] = { ...pot('b', 'Big pot'), diameterMm: 152, history: [], care: [] }
     render(<App />)
     expect(await screen.findByText('6-inch pot')).toBeInTheDocument()
-    click('Add a pot')
+    click('Add')
+    click('A pot')
     type(/^Width/, '20')
     type('Unit', 'cm')
     expect(screen.getByLabelText(/^Width/)).toHaveValue(20)
@@ -323,7 +431,7 @@ describe('adding several', () => {
     expect(screen.getByText('15.2 cm pot')).toBeInTheDocument()
 
     // Switching the unit converts a saved size, and doesn't change it.
-    click('Details of Big pot')
+    click('Big pot, empty')
     click('Edit')
     expect(screen.getByLabelText(/^Width/)).toHaveValue(15.2)
     type('Unit', 'in')
@@ -350,9 +458,9 @@ describe('fixing mistakes', () => {
   const said = (words: string) =>
     waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(words))
 
-  async function details(name: string) {
+  async function details(name: string, inPot?: string) {
     render(<App />)
-    fireEvent.click(await screen.findByRole('button', { name: `Details of ${name}` }))
+    await openDetails(name, inPot)
     await waitFor(() => expect(screen.getByRole('button', { name: 'Remove' })).toBeEnabled())
   }
 
@@ -371,7 +479,7 @@ describe('fixing mistakes', () => {
     data['/api/containers'] = [long]
     data['/api/containers/a'] = { ...long, history: [], care: [] }
     data['saved'] = { ...long, name: 'Tall pot', history: [], care: [] }
-    await details('Long pot')
+    await details('Long pot, empty')
     click('Edit')
     expect(screen.getByLabelText(/Width/)).toHaveValue(5.2)
     fireEvent.change(screen.getByLabelText('Name (optional)'), { target: { value: 'Tall pot' } })
@@ -397,7 +505,7 @@ describe('fixing mistakes', () => {
 
   it('edits a plant, and goes back to its details on Cancel', async () => {
     movedOnce()
-    await details('Ivy')
+    await details('Ivy', 'Long pot')
     click('Edit')
     click('Cancel')
     expect(await screen.findByRole('heading', { name: 'Where it has lived' })).toBeInTheDocument()
@@ -416,7 +524,7 @@ describe('fixing mistakes', () => {
 
   it('corrects the day and place of a move', async () => {
     movedOnce()
-    await details('Ivy')
+    await details('Ivy', 'Long pot')
     click(/^Correct Long pot/)
     expect(screen.getByLabelText('Where')).toHaveValue('a')
     expect(screen.getByLabelText('Moved on')).toHaveValue('2026-03-01')
@@ -435,7 +543,7 @@ describe('fixing mistakes', () => {
 
   it('says what happens before removing a move', async () => {
     movedOnce()
-    await details('Ivy')
+    await details('Ivy', 'Long pot')
     click(/^Correct Long pot/)
     click('This move never happened')
     expect(screen.getByText(/staying where it was before: Big pot/)).toBeInTheDocument()
@@ -449,7 +557,7 @@ describe('fixing mistakes', () => {
 
   it('says what will be lost before removing a plant, then goes to its pot', async () => {
     movedOnce()
-    await details('Ivy')
+    await details('Ivy', 'Long pot')
     click('Remove')
     expect(screen.getByRole('dialog')).toHaveTextContent(/its history: 2 stays since .*2026/)
     click('Keep it')
@@ -461,7 +569,7 @@ describe('fixing mistakes', () => {
     click('Remove plant')
     await said('Ivy removed.')
     expect(posts).toEqual([{ method: 'DELETE', path: '/api/plants/1', body: undefined }])
-    expect(screen.getByRole('heading', { name: 'Long pot' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Long pot' })).toHaveFocus()
   })
 
   it('removes an unused pot, and explains when a used one has to stay', async () => {
@@ -481,7 +589,7 @@ describe('fixing mistakes', () => {
     click('Back')
     click('Close')
 
-    click('Details of Big pot')
+    click('Big pot, empty')
     await waitFor(() => expect(screen.getByRole('button', { name: 'Remove' })).toBeEnabled())
     click('Remove')
     data['saved'] = { id: 'b' }
@@ -489,13 +597,13 @@ describe('fixing mistakes', () => {
     click('Remove pot')
     await said('Big pot removed.')
     expect(posts).toEqual([{ method: 'DELETE', path: '/api/containers/b', body: undefined }])
-    expect(screen.getByRole('heading', { name: 'Long pot' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Long pot' })).toHaveFocus()
   })
 
   it('goes to the top after removing the last pot', async () => {
     data['/api/containers'] = [pot('b', 'Big pot')]
     data['/api/containers/b'] = { ...pot('b', 'Big pot'), history: [], care: [] }
-    await details('Big pot')
+    await details('Big pot, empty')
     click('Remove')
     data['saved'] = { id: 'b' }
     data['/api/containers'] = []
@@ -537,7 +645,7 @@ describe('care', () => {
         body: { to: [{ kind: 'CONTAINER', containerId: 'a' }], kinds: ['WATER'], on: today() },
       },
     ])
-    expect(button).toHaveTextContent('Watered today')
+    expect(button.closest('li')).toHaveTextContent('Watered today')
     expect(button).toHaveFocus()
 
     click('Watered today: Long pot')
@@ -643,7 +751,7 @@ describe('care', () => {
       ['Cutting', 0],
       ['Lavender', 1],
     ] as const) {
-      fireEvent.click(await screen.findByRole('button', { name: `Details of ${name}` }))
+      await openDetails(name)
       click('Log care')
       expect(screen.queryAllByRole('checkbox', { name: 'Changed the soil' })).toHaveLength(count)
       click('Cancel')
@@ -655,7 +763,7 @@ describe('care', () => {
     sharedPot()
     data['/api/containers/a'] = { ...pot('a', 'Long pot'), history: [], care: [] }
     render(<App />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Details of Long pot' }))
+    await openDetails('Long pot')
     click('Log care')
     click('Save care')
     expect(await screen.findByRole('alert')).toHaveTextContent('Tick at least one')
@@ -690,7 +798,7 @@ describe('care', () => {
   it('sends watering from a plant to its pot', async () => {
     sharedPot()
     render(<App />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Details of Ivy' }))
+    await openDetails('Ivy', 'Long pot')
     click('Log care')
     expect(screen.queryByRole('checkbox', { name: 'Watered' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('checkbox', { name: 'Pruned' }))
@@ -713,7 +821,7 @@ describe('care', () => {
       ],
     }
     render(<App />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Details of Ivy' }))
+    await openDetails('Ivy', 'Long pot')
     const dialog = screen.getByRole('dialog')
     await within(dialog).findByText('Leggy')
     expect(within(dialog).getByText(/300 ml.*Its pot/)).toBeInTheDocument()
@@ -733,7 +841,7 @@ describe('care', () => {
       { method: 'PATCH', path: '/api/care/c3', body: { on: '2026-03-02', notes: 'Leggy' } },
     ])
 
-    click('Details of Ivy')
+    await openDetails('Ivy', 'Long pot')
     await screen.findByText('Leggy')
     click(/^Correct Pruned/)
     click('Remove this entry')
@@ -756,17 +864,18 @@ describe('care', () => {
       history: [],
       care: [care('c4', '2026-03-05'), care('c5', '2026-03-05')],
     }
-    const ask = async (name: string) => {
-      fireEvent.click(await screen.findByRole('button', { name: `Details of ${name}` }))
+    const ask = async (name: string, inPot?: string) => {
+      await openDetails(name, inPot)
       await waitFor(() => expect(screen.getByRole('button', { name: 'Remove' })).toBeEnabled())
       click('Remove')
     }
     render(<App />)
-    await ask('Ivy')
+    await ask('Ivy', 'Long pot')
     expect(screen.getByRole('dialog')).toHaveTextContent('and 1 care entry of its own.')
     click('Keep it')
+    click('Back')
     click('Close')
-    await ask('Big pot')
+    await ask('Big pot, empty')
     expect(screen.getByRole('dialog')).toHaveTextContent('with 2 care entries.')
   })
 })
@@ -776,9 +885,9 @@ describe('a whole room', () => {
   const office = { id: 'o', name: 'Office', environment: 'INDOOR' as const }
   const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
   const box = (name: string) => screen.getByRole<HTMLInputElement>('checkbox', { name })
-  const openRoom = async () => {
+  const openRoom = async (name = 'Kitchen') => {
     render(<App />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Log care for a room' }))
+    fireEvent.click(await screen.findByRole('button', { name: `Log room: ${name}` }))
   }
   const choose = (id: string) =>
     fireEvent.change(screen.getByLabelText('Room'), { target: { value: id } })
@@ -823,7 +932,7 @@ describe('a whole room', () => {
       'Office',
       'No room set',
     ])
-    choose('k')
+    expect(screen.getByLabelText('Room')).toHaveValue('k')
     expect(screen.queryByRole('checkbox', { name: /Spare pot|Desk pot/ })).not.toBeInTheDocument()
     expect(box('Long pot')).toBeChecked()
     expect(box('Long pot')).toHaveAccessibleDescription('Ivy')
@@ -850,14 +959,13 @@ describe('a whole room', () => {
         },
       },
     ])
-    expect(screen.getByRole('button', { name: 'Log care for a room' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Log room: Kitchen' })).toHaveFocus()
   })
 
   it('only leaves out what was watered that same day', async () => {
     home()
     data['/api/care/watered?on=2026-01-05'] = ['a']
     await openRoom()
-    choose('k')
     fireEvent.change(screen.getByLabelText('Day'), { target: { value: '2026-01-05' } })
     expect(box('Big pot')).toBeChecked()
     // Looked up, because the list only knows the latest watering.
@@ -878,7 +986,6 @@ describe('a whole room', () => {
     home()
     data['/api/care/watered?on=2026-01-05'] = 'broken'
     await openRoom()
-    choose('k')
     fireEvent.change(screen.getByLabelText('Day'), { target: { value: '2026-01-05' } })
     expect(await screen.findByText(/Couldn't check/)).toBeInTheDocument()
     click('Save care for 3')
@@ -899,15 +1006,12 @@ describe('a whole room', () => {
     expect(box('Desk pot')).toBeChecked()
   })
 
-  it('needs no choice when there is only one room, and is not offered with nothing to care for', async () => {
-    data['/api/containers'] = [pot('d', 'Spare pot')]
-    const { unmount } = render(<App />)
-    await screen.findByRole('heading', { name: 'Spare pot' })
-    expect(screen.queryByRole('button', { name: 'Log care for a room' })).not.toBeInTheDocument()
-    unmount()
-    data['/api/plants'] = [plant('5', 'Stray', null)]
-    await openRoom()
-    expect(box('Stray')).toBeChecked()
+  it('is only offered where there is more than one thing to care for', async () => {
+    home()
+    render(<App />)
+    await screen.findByRole('button', { name: 'Log room: Kitchen' })
+    expect(screen.queryByRole('button', { name: 'Log room: Office' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Log room: Empty pots' })).not.toBeInTheDocument()
   })
 })
 
@@ -961,13 +1065,13 @@ describe('due dates', () => {
     render(<App />)
   }
   const details = async (name = 'Long pot') => {
-    fireEvent.click(await screen.findByRole('button', { name: `Details of ${name}` }))
+    await openDetails(name)
     return within(await screen.findByRole('dialog'))
   }
 
   it('says when each pot is next due, without calling it late', async () => {
     show({ water: due(3), fertilizer: none })
-    expect(await screen.findByText('Water in about 3 days')).toBeInTheDocument()
+    expect(await screen.findByText(/Water in about 3 days$/)).toBeInTheDocument()
     expect(screen.getByText('Ready for fresh water')).toBeInTheDocument()
     expect(document.body).not.toHaveTextContent(/late|overdue/i)
   })
@@ -987,7 +1091,6 @@ describe('due dates', () => {
       { ...schedule, WATER: numbers },
       { ...schedule, WATER: every(21) },
     )
-    expect(await screen.findByText(/need different watering/)).toBeInTheDocument()
     const sheet = await details()
     expect(
       await sheet.findByText(
@@ -1007,7 +1110,7 @@ describe('due dates', () => {
 
   it('saves a schedule, then asks about winter once it matters', async () => {
     show({ water: none, fertilizer: none })
-    expect(await screen.findByText('No date yet')).toBeInTheDocument()
+    expect(await screen.findByText(/No date yet$/)).toBeInTheDocument()
     await details()
     fireEvent.click(await screen.findByRole('button', { name: 'Set schedule for Ivy' }))
     fireEvent.change(screen.getByLabelText(/^Days between waterings/), { target: { value: '7' } })
@@ -1069,8 +1172,8 @@ describe('the care guide', () => {
     data['/api/plants'] = [one]
     data['saved'] = { ...one, history: [], care: [] }
   }
-  const openDetails = async () => {
-    fireEvent.click(await screen.findByRole('button', { name: 'Details of Desk pot' }))
+  const openSheet = async () => {
+    await openDetails('Desk pot')
     return within(await screen.findByRole('dialog'))
   }
 
@@ -1103,7 +1206,8 @@ describe('the care guide', () => {
 
     // Skipped once, so the next plant only gets the first question.
     data['saved'] = added
-    click('Add a plant')
+    click('Add')
+    click('A plant')
     type('Species', 'Epipremnum aureum')
     type('Where', 'a')
     click('Add plant')
@@ -1133,8 +1237,11 @@ describe('the care guide', () => {
       }),
     )
     render(<App />)
-    expect(await screen.findByText(/^Ready for water if the soil is dry on top/)).toBeInTheDocument()
-    const sheet = await openDetails()
+    expect(await screen.findByText(/Ready for water$/)).toBeInTheDocument()
+    const sheet = await openSheet()
+    expect(
+      await sheet.findByText('Ready for water if the soil is dry on top'),
+    ).toBeInTheDocument()
     expect(
       await sheet.findByText(
         `14 days after ${dayWords('2026-01-01')}: Potluck's estimate for golden pothos in winter.`,
@@ -1154,7 +1261,7 @@ describe('the care guide', () => {
   it('lets each job follow the guide, use their own number or have no date', async () => {
     home(pothos())
     render(<App />)
-    await openDetails()
+    await openSheet()
     fireEvent.click(await screen.findByRole('button', { name: 'Change schedule for Goldie' }))
     expect(screen.queryByLabelText('Days between waterings')).not.toBeInTheDocument()
     fireEvent.change(screen.getByLabelText(/^Watering dates/), { target: { value: 'OWN' } })
@@ -1194,7 +1301,7 @@ describe('the care guide', () => {
     }
     data['/api/plants'] = [pothos({ next }), { ...fern, guide: 'boston-fern' }]
     render(<App />)
-    const sheet = await openDetails()
+    const sheet = await openSheet()
     expect(await sheet.findByText(/This is for Goldie\.$/)).toBeInTheDocument()
     expect(sheet.queryByText(/needs it first/)).not.toBeInTheDocument()
     // None of Fern's numbers are the guide's.
@@ -1211,7 +1318,7 @@ describe('the care guide', () => {
     data['/api/plants'] = [cutting]
     data['/api/plants/1'] = data['saved'] = { ...cutting, history: [], care: [] }
     render(<App />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Details of Goldie' }))
+    await openDetails('Goldie')
     fireEvent.click(await screen.findByRole('button', { name: 'Set schedule for Goldie' }))
     expect(screen.queryByRole('button', { name: "Set when it's winter" })).not.toBeInTheDocument()
     fireEvent.change(screen.getByLabelText(/^Days between water changes/), { target: { value: '7' } })
@@ -1230,7 +1337,7 @@ describe('the care guide', () => {
       }),
     )
     render(<App />)
-    await openDetails()
+    await openSheet()
     fireEvent.click(await screen.findByRole('button', { name: 'Use the care guide for Goldie' }))
     expect(screen.getByRole('combobox', { name: /^Care guide/ })).toHaveValue('golden-pothos')
     expect(screen.getByText(/Water about every 10 days/)).toBeInTheDocument()
@@ -1250,7 +1357,7 @@ describe('the care guide', () => {
     data['/api/plants/1'] = { ...pothos(), history: [], care: [] }
     data['saved'] = data['/api/plants/1']
     render(<App />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Details of Goldie' }))
+    await openDetails('Goldie')
     fireEvent.click(await screen.findByRole('button', { name: /^Edit/ }))
     type('Nickname', 'Goldilocks')
     expect(screen.getByLabelText(/^Care guide/)).toHaveValue('golden-pothos')

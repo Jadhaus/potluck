@@ -7,11 +7,13 @@ import {
   type Container,
   type Plant,
 } from '@potluck/shared'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { api, ApiError, type Everything } from './api'
 import { DayField, read, type FormProps } from './forms'
-import { Button, Checkbox, Form, MoreDetails, TextField } from './ui'
-import { careName, careWords, dayWords, lowerFirst, nameAll, plantName } from './words'
+import { useMe } from './owners'
+import { Sheet } from './Sheet'
+import { Button, Checkbox, Form, MoreDetails, SheetActions, TextField } from './ui'
+import { alreadyWords, careName, careWords, dayWords, lowerFirst, nameAll, plantName, recentWords, today } from './words'
 
 /** What was cared for: a whole pot, or one plant. */
 export type Subject = { pot: Container } | { plant: Plant }
@@ -70,18 +72,29 @@ export function LogCare(props: FormProps & { of: Subject; onLogPot?: () => void 
   const { of, everything, onDone, onCancel, onLogPot } = props
   const [kinds, setKinds] = useState<CareKind[]>([])
   const name = nameOf(of, everything)
+  const me = useMe()
+  const seen = useRef<string[]>([])
 
   async function save(data: FormData) {
     if (kinds.length === 0) throw new ApiError('Tick at least one thing you did.')
     const customName = read(data, 'customName')
-    await api.logCare({
-      to: [target(of)],
-      kinds,
-      on: read(data, 'on') ?? '',
-      amountMl: readAmount(data),
-      customName,
-      notes: read(data, 'notes'),
-    })
+    await api
+      .logCare({
+        to: [target(of)],
+        kinds,
+        on: read(data, 'on') ?? '',
+        amountMl: readAmount(data),
+        customName,
+        notes: read(data, 'notes'),
+        seen: seen.current,
+      })
+      .catch((err: unknown) => {
+        if (!(err instanceof ApiError && err.already)) throw err
+        // Now they've seen it, so saving again is meant.
+        seen.current.push(...err.already.map(({ entry }) => entry.id))
+        const done = err.already.map(({ entry }) => alreadyWords(entry, me)).join(' ')
+        throw new ApiError(`${done} Save again to log it anyway.`)
+      })
     const done = kinds.map((kind) => 
       lowerFirst(kind === 'CUSTOM' && customName ? customName : careWords[kind]),
     )
@@ -200,6 +213,7 @@ export function RemoveCare({ of, entry, everything, onDone, onCancel }: EntryPro
 export function WateredToday(props: EntryProps & { onAgain: () => void }) {
   const { of, entry, everything, onDone, onCancel, onAgain } = props
   const name = nameOf(of, everything)
+  const me = useMe()
 
   async function undo() {
     await api.removeCare(entry.id)
@@ -215,6 +229,7 @@ export function WateredToday(props: EntryProps & { onAgain: () => void }) {
       onSubmit={undo}
       onCancel={onCancel}
     >
+      <p className="-mt-3 text-muted wrap-anywhere">{recentWords(entry, me)}</p>
       {entry.kind === 'FLUSH' && (
         <p>It was logged as flushing the soil, which counts as watering. Undoing removes that entry.</p>
       )}
@@ -223,5 +238,52 @@ export function WateredToday(props: EntryProps & { onAgain: () => void }) {
         Log another watering
       </Button>
     </Form>
+  )
+}
+
+/** Opened when someone else did it first and this screen didn't know. Nothing has been saved. */
+export function AlreadyDone(props: EntryProps) {
+  const { of, everything, onDone, onCancel } = props
+  const [entry, setEntry] = useState(props.entry)
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<string>()
+  const me = useMe()
+  const name = nameOf(of, everything)
+  const kind = entry.kind === 'FERTILIZE' ? 'FERTILIZE' : 'WATER'
+  const done = lowerFirst(careWords[kind])
+
+  async function again() {
+    setBusy(true)
+    setProblem(undefined)
+    try {
+      await api.logCare({ to: [target(of)], kinds: [kind], on: today(), seen: [entry.id] })
+      await onDone({ id: idOf(of), message: `${name} ${done}.` })
+    } catch (err) {
+      const newer = err instanceof ApiError && err.already?.[0]?.entry
+      if (newer) setEntry(newer)
+      else setProblem(`Not saved. ${err instanceof ApiError ? err.message : 'Something went wrong. Try again.'}`)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Sheet title={`${name} was already ${done}`} onLeave={() => !busy && onCancel()}>
+      <p aria-live="polite" className="wrap-anywhere">
+        {alreadyWords(entry, me)} Yours wasn't saved.
+      </p>
+      <SheetActions>
+        {problem && (
+          <p role="alert" className="w-full font-semibold text-warning">
+            {problem}
+          </p>
+        )}
+        <Button look="primary" disabled={busy} onClick={onCancel}>
+          Leave it
+        </Button>
+        <Button disabled={busy} onClick={() => void again()}>
+          {kind === 'WATER' ? 'Log another watering' : 'Log it again'}
+        </Button>
+      </SheetActions>
+    </Sheet>
   )
 }

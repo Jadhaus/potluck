@@ -83,6 +83,8 @@ export const plantPatch = z
     nickname: text(100).nullable(),
     species: text(200).nullable(),
     guide: guideKey.nullable(),
+    /** How often to suggest a new photo. Null for never. */
+    photoMonths: z.number().int().min(1).max(12).nullable(),
     /** Null makes it shared. */
     ownerId: id.nullable(),
   })
@@ -174,6 +176,11 @@ export const careInput = carePatch.required({ on: true }).extend({
     .array(z.enum(careKinds))
     .min(1)
     .refine((kinds) => new Set(kinds).size === kinds.length, 'Pick each kind once.'),
+  /**
+   * Entries from that day the person has seen, and wants another on top of. Without them, a second
+   * watering or fertilizing on one day is refused.
+   */
+  seen: z.array(id).max(1000).optional(),
 })
 
 // What the API returns.
@@ -205,9 +212,20 @@ export const careEntrySchema = z.object({
   amountMl: z.number().nullable(),
   customName: z.string().nullable(),
   notes: z.string().nullable(),
+  /** When it was saved, which can be long after the day it was done. */
+  loggedAt: z.iso.datetime(),
   /** Who logged it, or null when nobody was signed in. */
   by: z.object({ id, name: z.string() }).nullable(),
 })
+/** Sent when care is refused because it was already done that day: the latest for each. */
+export const alreadySchema = z.array(
+  z.object({
+    /** The pot or plant. */
+    to: id,
+    entry: careEntrySchema,
+  }),
+)
+
 /** Putting off one job without logging any care. Saved for everyone, and over once the job is done. */
 export const postponeInput = z.strictObject({
   to: careTarget,
@@ -262,6 +280,10 @@ const scheduleSchema = z.record(z.enum(scheduleKinds), numbers.nullable())
 /** Whose numbers those are. OFF means no date is wanted, and null that there's no number. */
 const followsSchema = z.record(z.enum(scheduleKinds), z.enum(['OWN', 'GUIDE', 'OFF']).nullable())
 
+/** A picture of a plant. The picture itself is at /api/photos/:id, or /api/photos/:id/small. */
+export const photoSchema = z.object({ id, on: day, width: z.number(), height: z.number() })
+export const photoDay = z.strictObject({ on: day })
+
 const stay = { startedOn: day, endedOn: day.nullable() }
 
 const placementSchema = z.object({
@@ -277,6 +299,9 @@ export const plantSchema = plantSummary.extend({
   /** For a plant with no pot: its own, or its last pot's. In a pot, see the container's. */
   lastWatering: careEntrySchema.nullable(),
   guide: guideKey.nullable(),
+  /** The latest one. */
+  photo: photoSchema.nullable(),
+  photoMonths: z.number().nullable(),
   /** Whose it is, or null when it's shared. */
   owner: z.object({ id, name: z.string() }).nullable(),
   schedule: scheduleSchema,
@@ -297,6 +322,8 @@ export const plantSchema = plantSummary.extend({
   next: nextCareSchema.nullable(),
 })
 export const plantDetailSchema = plantSchema.extend({
+  /** Newest first. */
+  photos: z.array(photoSchema),
   /** Newest first, including where it is now. */
   history: z.array(placementSchema),
   /** Newest first: its own, and its pots' while it was in them or, for a first plant, before it was added. */
@@ -332,6 +359,7 @@ export type Destination = z.infer<typeof destination>
 export type Placement = z.infer<typeof placementSchema>
 export type Plant = z.infer<typeof plantSchema>
 export type PlantSummary = z.infer<typeof plantSummary>
+export type Photo = z.infer<typeof photoSchema>
 export type PlantDetail = z.infer<typeof plantDetailSchema>
 export type PlantInput = z.infer<typeof plantInput>
 export type ContainerPatch = z.infer<typeof containerPatch>
@@ -345,6 +373,7 @@ export type Season = z.infer<typeof seasonSchema>
 export type Due = z.infer<typeof dueSchema>
 export type NextCare = z.infer<typeof nextCareSchema>
 export type CareEntry = z.infer<typeof careEntrySchema>
+export type Already = z.infer<typeof alreadySchema>
 export type CareKind = CareEntry['kind']
 export type CareInput = z.infer<typeof careInput>
 export type CarePatch = z.infer<typeof carePatch>

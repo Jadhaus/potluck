@@ -1,15 +1,16 @@
-import type { Due, ScheduleKind } from '@potluck/shared'
+import type { CareEntry, Due, ScheduleKind } from '@potluck/shared'
 import { useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { api, ApiError, type Everything } from './api'
-import { target } from './care'
+import { target, type Subject } from './care'
 import type { Saved } from './forms'
 import { listItems, type Item } from './LogRoom'
 import { belongs, ChooseMine, savedWhose, saveWhose, useSharing, whoseWords, type Whose } from './owners'
 import type { Panel } from './Panel'
+import { latestPhoto, needsPhoto } from './photos'
 import { Icon, Plate } from './pictures'
 import { taskWords } from './schedule'
 import { Button, card, Chip, Chips, Fold, wholeRow } from './ui'
-import { askOn, careStatus, plantsIn, potFacts, today } from './words'
+import { agoWords, askOn, careStatus, nameAll, plantName, plantsIn, potFacts, today } from './words'
 
 type Dated = Extract<Due, { on: string }>
 
@@ -53,7 +54,12 @@ type Tick = { task: Task; entryId?: string }
  * Jobs ticked on Today. They stay in the list, ticked, so nothing moves under someone's thumb
  * and a second tap undoes the first. `refresh` never fails.
  */
-export function useTicks(refresh: () => Promise<void>, say: (saved: Saved) => void) {
+export function useTicks(
+  refresh: () => Promise<void>,
+  say: (saved: Saved) => void,
+  /** Someone else did it first, and this list didn't know. */
+  onAlready: (of: Subject, entry: CareEntry) => void,
+) {
   const [ticks, setTicks] = useState<Record<string, Tick>>({})
   const [troubles, setTroubles] = useState<Record<string, string>>({})
   const busy = useRef(new Set<string>())
@@ -93,6 +99,8 @@ export function useTicks(refresh: () => Promise<void>, say: (saved: Saved) => vo
         setTicks((now) => ({ ...now, [key]: { task, entryId: entry?.id } }))
       } catch (err) {
         drop(key)
+        const already = err instanceof ApiError && err.already?.[0]
+        if (already) return onAlready(item.of, already.entry)
         throw err
       }
       say({ id: undefined, message: `${item.name} ${doneWords[job]}.` })
@@ -206,6 +214,11 @@ export function Today(props: {
     return [{ item, words }]
   })
 
+  const names = nameAll(everything)
+  const unseen = everything.plants.filter(
+    (plant) => needsPhoto(plant) && (!sharing || belongs([plant], whose, sharing.me)),
+  )
+
   const rooms = [...everything.locations.map(({ id, name }) => ({ id, name })), { id: '', name: 'No room set' }]
     .map((room) => {
       const here = now.filter(({ item }) => (item.room?.id ?? '') === room.id)
@@ -277,7 +290,11 @@ export function Today(props: {
     return (
       <li key={id} className="py-2.5">
         <div className="relative flex items-center gap-3">
-          <Plate of={'pot' in of ? 'pot' : 'plant'} id={id} />
+          <Plate
+            of={'pot' in of ? 'pot' : 'plant'}
+            id={id}
+            photo={latestPhoto(togetherIn(item, everything))}
+          />
           <div className="min-w-0 flex-1 wrap-anywhere">
             <h3 className="text-lg leading-[1.2]">
               <button
@@ -398,7 +415,7 @@ export function Today(props: {
         )
       })}
 
-      {next.length + done.length + undated.length > 0 && (
+      {next.length + done.length + undated.length + unseen.length > 0 && (
         <div className={`${card} ${list} py-0`}>
           {next.length > 0 && (
             <Fold
@@ -439,6 +456,30 @@ export function Today(props: {
             <Fold as="h2" title="No watering date" value={undated.length} open={false}>
               <ul className={list}>
                 {undated.map(({ item, words }) => small(item.id, item, words))}
+              </ul>
+            </Fold>
+          )}
+          {unseen.length > 0 && (
+            <Fold as="h2" title="Time for a new photo" value={unseen.length} open={false}>
+              <ul className={list}>
+                {unseen.map((plant) => (
+                  <li key={plant.id} className="relative flex min-h-14 items-center gap-3 py-1.5">
+                    <div className="min-w-0 flex-1 wrap-anywhere">
+                      <button
+                        type="button"
+                        aria-label={`Photos of ${names.plants.get(plant.id)}`}
+                        className={`font-semibold ${wholeRow}`}
+                        onClick={(event) => open(event, { show: 'photos', plant })}
+                      >
+                        {plantName(plant)}
+                      </button>
+                      {plant.photo && (
+                        <p className="text-[0.9375rem] text-muted">Last one {agoWords(plant.photo.on)}</p>
+                      )}
+                    </div>
+                    <Icon of="more" className="size-5 shrink-0 text-muted" />
+                  </li>
+                ))}
               </ul>
             </Fold>
           )}

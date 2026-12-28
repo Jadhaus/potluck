@@ -388,14 +388,59 @@ describe('care', () => {
   it('knows what was watered on an earlier day', async () => {
     const [a, b] = [await addPot({ name: 'A' }), await addPot({ name: 'B' })]
     const cutting = await addPlant('Cutting', water)
-    await log([onPot(a), onPlant(cutting)], ['WATER'], '2026-02-01')
-    await log(onPot(a), ['WATER'], '2026-02-01')
+    const [first] = await log([onPot(a), onPlant(cutting)], ['WATER'], '2026-02-01')
+    const seen = [first!.id, (await get<PlantDetail>(`/plants/${cutting.id}`)).care[0]!.id]
+    await log(onPot(a), ['WATER'], '2026-02-01', { seen })
     await log(onPot(b), ['FERTILIZE'], '2026-02-01')
     await log([onPot(a), onPot(b)], ['WATER'], '2026-02-10')
     const on = (day: string) => get<string[]>(`/care/watered?on=${day}`)
     expect((await on('2026-02-01')).sort()).toEqual([a.id, cutting.id].sort())
     expect(await on('2026-02-02')).toEqual([])
     await api.get('/api/care/watered?on=soon').expect(400)
+  })
+
+  describe('when it was already done that day', () => {
+    const day = '2026-02-01'
+    const refused = async (to: object[], kinds: string[], more = {}) =>
+      (await api.post('/api/care').send({ to, kinds, on: day, ...more }).expect(409)).body.already
+
+    it('refuses a second watering until the person has seen the first', async () => {
+      const pot = await addPot()
+      const cutting = await addPlant('Cutting', water)
+      for (const to of [onPot(pot), onPlant(cutting)]) {
+        const [first] = await log(to, ['WATER'], day)
+        expect(await refused([to], ['WATER'])).toMatchObject([{ entry: { id: first!.id, on: day } }])
+        const [second] = await log(to, ['WATER'], day, { seen: [first!.id] })
+        // Someone watered again since, which they haven't seen.
+        const [news] = await refused([to], ['WATER'], { seen: [first!.id] })
+        expect(news.entry.id).toBe(second!.id)
+        await log(to, ['WATER'], '2026-02-02')
+      }
+    })
+
+    it('counts flushing as watering, checks fertilizer too, and leaves other care alone', async () => {
+      const pot = await addPot()
+      await log(onPot(pot), ['FLUSH', 'FERTILIZE', 'ROTATE'], day)
+      const already = await refused([onPot(pot)], ['WATER', 'FERTILIZE'])
+      expect(already.map(({ entry }: { entry: CareEntry }) => entry.kind)).toEqual(['FLUSH', 'FERTILIZE'])
+      await log(onPot(pot), ['FLUSH', 'ROTATE'], day)
+    })
+
+    it('saves nothing for the room when one pot was already watered', async () => {
+      const [a, b] = [await addPot(), await addPot()]
+      await log(onPot(a), ['WATER'], day)
+      expect(await refused([onPot(a), onPot(b)], ['WATER'])).toMatchObject([{ to: a.id }])
+      expect(await careOf(`/containers/${b.id}`)).toEqual([])
+    })
+
+    it('lets only one through when two people tap at once', async () => {
+      const pots = await Promise.all([1, 2, 3, 4].map(() => addPot()))
+      const send = (to: object[]) => api.post('/api/care').send({ to, kinds: ['WATER'], on: day })
+      const all = pots.map(onPot)
+      const results = await Promise.all([send(all), send(all.toReversed()), send(all)])
+      expect(results.map(({ status }) => status).sort()).toEqual([201, 409, 409])
+      expect(await database.careEntry.count()).toBe(4)
+    })
   })
 
   it('logs a whole room at once, or none of it', async () => {

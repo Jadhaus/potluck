@@ -36,7 +36,16 @@ add_room() {
   sql "INSERT INTO \"Location\" (id, name, environment) VALUES ('$1', '$1', 'INDOOR')"
 }
 has_room() { [ "$(sql "SELECT count(*) FROM \"Location\" WHERE name = '$1'")" = 1 ]; }
-newest() { docker compose exec -T backup ls -1t /backups | head -1; }
+newest() { docker compose exec -T backup sh -c 'cd /backups && ls -1t *.dump' | head -1; }
+backup_now() { docker compose exec -T backup sh /database.sh backup nightly; }
+in_app() { docker compose exec -T app sh -c "$1"; }
+# Written as the app would, so this also proves it may.
+add_photo() {
+  sql "INSERT INTO \"Plant\" (id, nickname, \"updatedAt\") VALUES ('$1', '$1', now())"
+  in_app "echo $1 > /photos/$1.webp && echo small > /photos/$1-small.webp"
+  sql "INSERT INTO \"Photo\" (id, \"plantId\", \"takenOn\", width, height) VALUES ('$1', '$1', now(), 4, 3)"
+}
+has_photo() { [ "$(in_app "cat /photos/$1.webp")" = "$1" ]; }
 
 step "Starts, with a backup already made"
 docker network create "$tunnel" >/dev/null
@@ -52,15 +61,31 @@ docker exec "$tunnel" wget -q -O /dev/null http://potluck:3011/api/health
 
 step "Backs up"
 add_room Before
-docker compose exec -T backup sh /database.sh backup nightly
+add_photo fern
+backup_now
 backup=$(newest)
-[ "$(docker compose exec -T backup stat -c '%u %a' "/backups/$backup")" = "1234 600" ]
+[ "$(docker compose exec -T backup cat /backups/photos/fern.webp)" = fern ]
+for file in "$backup" photos/fern.webp; do
+  [ "$(docker compose exec -T backup stat -c '%u %a' "/backups/$file")" = "1234 600" ]
+done
+[ "$(docker compose exec -T backup stat -c '%u %a' /backups/photos)" = "1234 700" ]
 
 step "Restores what the backup had, and nothing newer"
 add_room After
+sql "DELETE FROM \"Photo\" WHERE id = 'fern'"
+in_app "rm /photos/fern*"
+backup_now
 ./restore.sh "$backup"
 has_room Before
 if has_room After; then echo "The restore kept newer data"; exit 1; fi
+has_photo fern
+
+step "Refuses to back up when photos are missing, and puts them back"
+in_app "rm /photos/*"
+if backup_now; then echo "Backed up without the photos"; exit 1; fi
+docker compose exec -T backup sh /database.sh restore-photos
+has_photo fern
+backup_now
 
 step "Leaves the data alone when a backup is damaged"
 docker compose exec -T backup sh -c 'head -c 2000 "/backups/$0" > /backups/potluck-damaged.dump' "$backup"

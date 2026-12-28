@@ -5,6 +5,7 @@ import type {
   ContainerSummary,
   Due,
   Location,
+  Person,
   Placement,
   Plant,
   PlantSummary,
@@ -338,6 +339,30 @@ export function agoWords(day: string): string {
   return days < 14 ? `${days} days ago` : `on ${dayWords(day)}`
 }
 
+/** "2 hours ago" for care logged on the day it was done, and the day for any other. */
+export function sinceWords({ on, loggedAt }: Pick<CareEntry, 'on' | 'loggedAt'>): string {
+  const time = new Date(loggedAt)
+  if (on !== today() || dayOf(time) !== on) return agoWords(on)
+  const minutes = Math.floor((Date.now() - time.getTime()) / 60_000)
+  if (minutes < 1) return 'just now'
+  const [count, unit] = minutes < 60 ? [minutes, 'minute'] : [Math.floor(minutes / 60), 'hour']
+  return `${count} ${unit}${count === 1 ? '' : 's'} ago`
+}
+
+const doneTo = (kind: CareKind) => (kind === 'FERTILIZE' ? 'fertilized' : 'watered')
+
+/** "Watered 2 hours ago by Sam", without a name when it was me or isn't known. */
+export const recentWords = (entry: CareEntry, me: Person | null) =>
+  `${capital(doneTo(entry.kind))} ${sinceWords(entry)}${entry.by && entry.by.id !== me?.id ? ` by ${entry.by.name}` : ''}`
+
+/** "Sam already watered it 2 hours ago." */
+export function alreadyWords(entry: CareEntry, me: Person | null): string {
+  const done = `already ${doneTo(entry.kind)}`
+  const since = sinceWords(entry)
+  if (!entry.by) return `It was ${done} ${since}.`
+  return `${entry.by.id === me?.id ? 'You' : entry.by.name} ${done} it ${since}.`
+}
+
 const jobWords = {
   WATER: ['Water', 'Ready for water'],
   FERTILIZE: ['Fertilize', 'Ready for fertilizer'],
@@ -398,8 +423,9 @@ export const stayWords = ({ startedOn, endedOn }: Pick<Placement, 'startedOn' | 
   endedOn ? `${dayWords(startedOn)} to ${dayWords(endedOn)}` : `Since ${dayWords(startedOn)}`
 
 /** Today where the person is, as YYYY-MM-DD. */
-export function today(): string {
-  const now = new Date()
+export const today = () => dayOf(new Date())
+
+function dayOf(time: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0')
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+  return `${time.getFullYear()}-${pad(time.getMonth() + 1)}-${pad(time.getDate())}`
 }

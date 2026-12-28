@@ -305,13 +305,18 @@ Never fold away a warning, or a question that has to be answered before there's 
 ### Logging care
 
 - **Watering** is the round button with a drop on a row in Plants. One tap saves it. It turns
-  into a tick, the row says "Watered today", and tapping it again offers undo or another
-  watering. If it didn't save, that's said right under the row.
+  into a tick, and the row says how long ago and who, unless it was you: "Watered 2 hours ago by
+  Sam". Tapping it again offers undo or another watering. If it didn't save, that's said right
+  under the row.
+- **Already done that day** by someone else, on a screen that's out of date: nothing is saved
+  until the person has seen who did it and when. **Leave it** is the main button, and logging
+  another is one more tap. This covers water and fertilizer. Say what happened, never whose fault.
 - **Everything else** is **Other care** in Details: tick what was done, then save. The day
   starts as today; the amount and notes fold under More details.
 - **A whole room** starts with everything ticked, so people untick what they skipped.
-  Anything already watered that day starts unticked, and the form says why. The button
-  counts what will be saved. It saves all of it or none.
+  Anything already watered that day starts unticked, and the form says why. If someone waters one
+  while the form is open, saving unticks it and says so. The button counts what will be saved. It
+  saves all of it or none.
 - Offer only what fits. Water, fertilizer and soil belong to the pot, so a potted plant's
   form links to its pot's.
 - Say when it was last done, never that it's late.
@@ -399,10 +404,18 @@ Plate and name, one line of facts, then the water button. One card per room, in 
 - Details say "Yours", "Sam's" or "Shared". Rows in a list don't.
 - With no sign-in, or only one person, none of this shows.
 
-### Progress photos (planned)
+### Progress photos
 
-One large photo, then a row of 78px round ones with the month below. The latest
-has a coloured rim.
+In a plant's details, a row of 78px circles: **Take** (phones and tablets only) and **Choose**, then
+its photos, newest first, with the day below. The latest has a blueberry rim. Tapping one shows it
+large with the same row under it, where the rim marks the one that's open.
+
+- Picking a photo saves it. Its day comes from the photo when it has one, or else it's today, and
+  **Edit** corrects it.
+- **Compare** puts any two side by side, whole and never cropped, with a menu under each.
+- A plate in a list shows the latest photo of the plant, or of any plant in the pot.
+- A reminder is off until someone sets it for a plant. When it's time, the plant is listed in a
+  closed row at the end of Today, and isn't counted as something to do.
 
 ### Navigation
 

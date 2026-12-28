@@ -17,6 +17,7 @@ import { Router } from 'express'
 import type { Database } from '../lib/database.js'
 import { RequestError } from '../lib/errors.js'
 import { shortId } from '../lib/shortId.js'
+import type { PhotoFiles } from '../photos/files.js'
 import { personOf } from '../people/signIn.js'
 import { careOfPlant, containerCare, correctCare, lastWateringOf, logCare, removeCare, wateredOn } from './care.js'
 import { nextCare } from './next.js'
@@ -35,6 +36,7 @@ import {
 import {
   containerDetailInclude,
   containerInclude,
+  photosNewestFirst,
   plantInclude,
   toCareEntry,
   toContainer,
@@ -51,18 +53,19 @@ function toColumns<T extends { light?: ContainerInput['light'] }>({ light, ...re
   return { ...rest, window, windowDistance: distance, growLightHours }
 }
 
-export function plantRoutes(database: Database) {
+export function plantRoutes(database: Database, files: PhotoFiles) {
   const router = Router()
 
   async function plantDetail(id: string) {
     const plant = await database.plant.findUnique({ where: { id }, include: plantInclude })
     if (!plant) throw new RequestError(404, "That plant doesn't exist.")
-    const [care, next, season] = await Promise.all([
+    const [care, next, season, photos] = await Promise.all([
       careOfPlant(database, id, plant.placements),
       nextCare(database),
       readSeason(database),
+      database.photo.findMany({ where: { plantId: id }, orderBy: photosNewestFirst }),
     ])
-    return toPlantDetail(plant, care, next.get(id), season)
+    return toPlantDetail(plant, care, next.get(id), season, photos)
   }
 
   async function containerDetail(id: string) {
@@ -194,7 +197,8 @@ export function plantRoutes(database: Database) {
   })
 
   router.delete('/plants/:id', async (req, res) => {
-    await removePlant(database, req.params.id)
+    const photos = await removePlant(database, req.params.id)
+    await Promise.all(photos.map(files.remove))
     res.json({ id: req.params.id })
   })
 

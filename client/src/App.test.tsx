@@ -33,6 +33,8 @@ const plant = (id: string, nickname: string, inside: Container | null): Plant =>
   },
   lastWatering: null,
   guide: null,
+  photo: null,
+  photoMonths: null,
   owner: null,
   schedule: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
   follows: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
@@ -42,7 +44,7 @@ const plant = (id: string, nickname: string, inside: Container | null): Plant =>
 
 let data: Record<string, unknown>
 let posts: { path: string; body: unknown; method?: string }[]
-let refuse: { error: string; field?: string } | undefined
+let refuse: { error: string; field?: string; already?: unknown } | undefined
 
 beforeEach(() => {
   localStorage.clear()
@@ -66,7 +68,7 @@ function sharedPot() {
   const long = pot('a', 'Long pot')
   data['/api/containers'] = [long, pot('b', 'Big pot')]
   data['/api/plants'] = [plant('1', 'Ivy', long), plant('2', 'Fern', long), plant('3', 'Cutting', null)]
-  data['saved'] = { ...plant('1', 'Ivy', long), history: [], care: [] }
+  data['saved'] = { ...plant('1', 'Ivy', long), photos: [], history: [], care: [] }
 }
 
 /** Opens its row, or for a plant in a named or shared pot, that pot's row and then the plant. */
@@ -154,7 +156,7 @@ describe('App', () => {
     await openMove('Ivy', 'Long pot')
     fireEvent.change(screen.getByLabelText('Where'), { target: { value: 'b' } })
     const big = pot('b', 'Big pot')
-    data['saved'] = { ...plant('1', 'Ivy', big), history: [], care: [] }
+    data['saved'] = { ...plant('1', 'Ivy', big), photos: [], history: [], care: [] }
     data['/api/plants'] = [plant('1', 'Ivy', big)]
     fireEvent.click(screen.getByRole('button', { name: 'Move plant' }))
 
@@ -339,7 +341,7 @@ describe('finding a plant', () => {
     fireEvent.change(screen.getByLabelText('Nickname'), { target: { value: 'Sage' } })
     fireEvent.change(screen.getByLabelText('Where'), { target: { value: 'c' } })
     const sage = plant('7', 'Sage', (data['/api/containers'] as Container[])[2]!)
-    data['saved'] = { ...sage, history: [], care: [] }
+    data['saved'] = { ...sage, photos: [], history: [], care: [] }
     data['/api/plants'] = [...(data['/api/plants'] as Plant[]), sage]
     fireEvent.click(screen.getByRole('button', { name: 'Add plant' }))
     const saved = await screen.findByRole('button', { name: 'Pot with Basil and Sage' })
@@ -376,7 +378,7 @@ describe('adding several', () => {
     click('Cancel')
     click('Add a plant to it')
     type('Nickname', 'Ivy')
-    data['saved'] = { ...plant('1', 'Ivy', blue), history: [], care: [] }
+    data['saved'] = { ...plant('1', 'Ivy', blue), photos: [], history: [], care: [] }
     data['/api/plants'] = [plant('1', 'Ivy', blue)]
     click('Add plant')
 
@@ -411,7 +413,7 @@ describe('adding several', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Add a plant to Big pot' }))
     expect(screen.getByLabelText('Where')).toHaveValue('b')
     type('Nickname', 'Ivy')
-    data['saved'] = { ...plant('1', 'Ivy', pot('b', 'Big pot')), history: [], care: [] }
+    data['saved'] = { ...plant('1', 'Ivy', pot('b', 'Big pot')), photos: [], history: [], care: [] }
     data['/api/plants'] = [plant('1', 'Ivy', pot('b', 'Big pot'))]
     click('Add plant')
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Ivy added'))
@@ -475,7 +477,7 @@ describe('fixing mistakes', () => {
       { ...ivy.placement!, id: 's2', startedOn: '2026-03-01' },
       { ...plant('1', 'Ivy', pot('b', 'Big pot')).placement!, id: 's1', endedOn: '2026-03-01' },
     ]
-    data['/api/plants/1'] = data['saved'] = { ...ivy, history, care: [] }
+    data['/api/plants/1'] = data['saved'] = { ...ivy, photos: [], history, care: [] }
   }
 
   it('edits a pot without changing what was not touched', async () => {
@@ -583,6 +585,7 @@ describe('fixing mistakes', () => {
     data['/api/containers/a'] = {
       ...pot('a', 'Long pot'),
       care: [],
+      photos: [],
       history: [
         { id: 's', plant: plant('1', 'Ivy', null), startedOn: '2026-01-01', endedOn: null },
       ],
@@ -631,6 +634,7 @@ describe('care', () => {
     amountMl: null,
     customName: null,
     notes: null,
+    loggedAt: new Date().toISOString(),
     by: null,
     ...more,
   })
@@ -651,7 +655,7 @@ describe('care', () => {
         body: { to: [{ kind: 'CONTAINER', containerId: 'a' }], kinds: ['WATER'], on: today() },
       },
     ])
-    expect(button.closest('li')).toHaveTextContent('Watered today')
+    expect(button.closest('li')).toHaveTextContent('Watered just now')
     expect(button).toHaveFocus()
 
     click('Watered today: Long pot')
@@ -673,7 +677,79 @@ describe('care', () => {
     data['saved'] = [care('w2', today(), inLongPot)]
     click('Log another watering')
     await said('Long pot watered.')
-    expect(posts).toHaveLength(1)
+    expect(posts).toMatchObject([{ body: { seen: ['w'] } }])
+  })
+
+  describe('when someone else did it first', () => {
+    const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
+    const sams = (id: string, minutes: number) =>
+      care(id, today(), { ...inLongPot, loggedAt: ago(minutes), by: { id: 's', name: 'Sam' } })
+    const already = (entry: CareEntry) => ({ error: 'Already done.', already: [{ to: 'a', entry }] })
+    beforeEach(() => {
+      // Noon, so "2 hours ago" is still today whenever this runs.
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 5, 1, 12) })
+      sharedPot()
+    })
+
+    it('says who and when on the row, in details and before another', async () => {
+      data['/api/containers'] = [{ ...pot('a', 'Long pot'), lastWatering: sams('w', 125) }]
+      render(<App />)
+      const row = (await screen.findByRole('button', { name: 'Long pot' })).closest('li')!
+      expect(row).toHaveTextContent('Watered 2 hours ago by Sam')
+      click('Watered today: Long pot')
+      expect(screen.getByRole('dialog')).toHaveTextContent('Watered 2 hours ago by Sam')
+      click('Close')
+      click('Long pot')
+      expect(screen.getByRole('dialog')).toHaveTextContent('Watered 2 hours ago by Sam')
+    })
+
+    it('asks before a second watering when the list was out of date', async () => {
+      render(<App />)
+      refuse = already(sams('w', 5))
+      const water = await screen.findByRole('button', { name: 'Water Long pot' })
+      data['/api/containers'] = [{ ...pot('a', 'Long pot'), lastWatering: sams('w', 5) }]
+      fireEvent.click(water)
+      expect(await screen.findByRole('heading', { name: 'Long pot was already watered' })).toHaveFocus()
+      expect(screen.getByText("Sam already watered it 5 minutes ago. Yours wasn't saved.")).toBeInTheDocument()
+      click('Leave it')
+      expect(screen.getByRole('button', { name: 'Long pot' })).toHaveFocus()
+      // The list has caught up.
+      expect(await screen.findByRole('button', { name: 'Watered today: Long pot' })).toBeInTheDocument()
+      expect(posts).toHaveLength(1)
+    })
+
+    it('logs another when asked, and asks again if there is a newer one', async () => {
+      render(<App />)
+      refuse = already(sams('w', 5))
+      fireEvent.click(await screen.findByRole('button', { name: 'Long pot' }))
+      click('Water')
+      await screen.findByText(/5 minutes ago/)
+      refuse = already(sams('w2', 1))
+      click('Log another watering')
+      await screen.findByText(/1 minute ago/)
+      refuse = undefined
+      data['saved'] = []
+      click('Log another watering')
+      await said('Long pot watered.')
+      expect(posts.slice(1)).toMatchObject([{ body: { seen: ['w'] } }, { body: { seen: ['w2'] } }])
+    })
+
+    it('asks in the form too, and saving again is enough', async () => {
+      render(<App />)
+      fireEvent.click(await screen.findByRole('button', { name: 'Long pot' }))
+      click('Other care')
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Watered' }))
+      refuse = already(sams('w', 0))
+      click('Save care')
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Sam already watered it just now. Save again to log it anyway.',
+      )
+      refuse = undefined
+      data['saved'] = []
+      click('Save care')
+      await said('Long pot: watered.')
+      expect(posts[1]).toMatchObject({ body: { seen: ['w'] } })
+    })
   })
 
   it('says next to the pot when a watering was not saved', async () => {
@@ -796,6 +872,7 @@ describe('care', () => {
           amountMl: 500,
           customName: 'Added a stake',
           notes: null,
+          seen: [],
         },
       },
     ])
@@ -818,6 +895,7 @@ describe('care', () => {
     const ivy = plant('1', 'Ivy', pot('a', 'Long pot'))
     data['/api/plants/1'] = {
       ...ivy,
+      photos: [],
       history: [ivy.placement],
       care: [
         care('c1', '2026-03-05', { ...inLongPot, amountMl: 300 }),
@@ -862,11 +940,13 @@ describe('care', () => {
     const own = care('c3', '2026-03-01', { kind: 'PRUNE' })
     data['/api/plants/1'] = {
       ...ivy,
+      photos: [],
       history: [ivy.placement],
       care: [care('c1', '2026-03-05', inLongPot), own],
     }
     data['/api/containers/b'] = {
       ...pot('b', 'Big pot'),
+      photos: [],
       history: [],
       care: [care('c4', '2026-03-05'), care('c5', '2026-03-05')],
     }
@@ -944,6 +1024,7 @@ describe('a whole room', () => {
       amountMl: null,
       customName: null,
       notes: null,
+      loggedAt: new Date().toISOString(),
       by: null,
     }
     const inside = (id: string, name: string) => [{ id, nickname: name, species: null }]
@@ -999,10 +1080,30 @@ describe('a whole room', () => {
           ],
           kinds: ['WATER', 'FERTILIZE'],
           on: today(),
+          seen: [],
         },
       },
     ])
     expect(screen.getByRole('button', { name: 'Log room: Kitchen' })).toHaveFocus()
+  })
+
+  it('unticks what someone else watered since, and only that', async () => {
+    home()
+    await openRoom()
+    const entry = (id: string) => ({
+      id, kind: 'WATER', container: null, on: today(), amountMl: null, customName: null, notes: null,
+      loggedAt: new Date().toISOString(), by: null,
+    })
+    refuse = { error: 'Already done.', already: [{ to: 'a', entry: entry('w') }] }
+    click('Save care for 2')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Long pot was already watered that day, so it's unticked now.",
+    )
+    expect(box('Long pot')).not.toBeChecked()
+    expect(box('Long pot').closest('label')).toHaveTextContent('Watered just now')
+    refuse = undefined
+    click('Save care for 1')
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Kitchen: 1 watered.'))
   })
 
   it('only leaves out what was watered that same day', async () => {
@@ -1105,7 +1206,7 @@ describe('due dates', () => {
       { ...plant('2', 'Fern', long), ...owns(fern), next },
       { ...plant('3', 'Cutting', null), next: { water: due(-2), fertilizer: null } },
     ]
-    data['saved'] = { ...plant('1', 'Ivy', long), schedule: ivy, history: [], care: [] }
+    data['saved'] = { ...plant('1', 'Ivy', long), schedule: ivy, photos: [], history: [], care: [] }
     render(<App />)
   }
   const details = async (name = 'Long pot') => {
@@ -1214,7 +1315,7 @@ describe('the care guide', () => {
     data['/api/containers'] = [withPlant]
     data['/api/containers/a'] = { ...withPlant, history: [], care: [] }
     data['/api/plants'] = [one]
-    data['saved'] = { ...one, history: [], care: [] }
+    data['saved'] = { ...one, photos: [], history: [], care: [] }
   }
   const openSheet = async () => {
     await openDetails('Desk pot')
@@ -1455,7 +1556,7 @@ describe('the care guide', () => {
       next: { water: { on: null, why: 'NO_NUMBER' as const }, fertilizer: null },
     }
     data['/api/plants'] = [cutting]
-    data['/api/plants/1'] = data['saved'] = { ...cutting, history: [], care: [] }
+    data['/api/plants/1'] = data['saved'] = { ...cutting, photos: [], history: [], care: [] }
     render(<App />)
     await openDetails('Goldie')
     fireEvent.click(await screen.findByRole('button', { name: 'Set schedule for Goldie' }))
@@ -1471,6 +1572,8 @@ describe('the care guide', () => {
     home(
       pothos({
         guide: null,
+        photo: null,
+        photoMonths: null,
         schedule: { WATER: own, FERTILIZE: null, CHANGE_WATER: null },
         follows: { WATER: 'OWN', FERTILIZE: null, CHANGE_WATER: null },
       }),
@@ -1493,7 +1596,7 @@ describe('the care guide', () => {
 
   it('never keeps the old guide for a species it does not know', async () => {
     data['/api/plants'] = [{ ...pothos(), placement: plant('1', '', null).placement }]
-    data['/api/plants/1'] = { ...pothos(), history: [], care: [] }
+    data['/api/plants/1'] = { ...pothos(), photos: [], history: [], care: [] }
     data['saved'] = data['/api/plants/1']
     render(<App />)
     await openDetails('Goldie')

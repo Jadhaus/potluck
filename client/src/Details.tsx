@@ -2,6 +2,7 @@ import type {
   CareEntry,
   ContainerDetail,
   NextCare,
+  Photo,
   Placement,
   Plant,
   PlantDetail,
@@ -10,8 +11,9 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { api, ApiError, type Everything } from './api'
 import { idOf, nameOf, target, type Subject } from './care'
 import type { Saved } from './forms'
-import { useOwnerWords } from './owners'
+import { useMe, useOwnerWords } from './owners'
 import { Icon } from './pictures'
+import { PhotoStrip } from './photos'
 import { NextUp, Schedules, WhyDates } from './schedule'
 import { Sheet } from './Sheet'
 import { Button, Fold, GoRow, SheetActions, wholeRow } from './ui'
@@ -26,11 +28,12 @@ import {
   plantName,
   plantsIn,
   potDetails,
+  recentWords,
   stayWords,
   today,
 } from './words'
 
-function useLoaded<T>(get: (id: string) => Promise<T>, id: string) {
+export function useLoaded<T>(get: (id: string) => Promise<T>, id: string) {
   const [state, setState] = useState<T | 'loading' | 'failed'>('loading')
   useEffect(() => {
     let current = true
@@ -54,6 +57,7 @@ interface DetailsProps {
   onSeason: () => void
   onGuide: (plant: Plant) => void
   onWatered: (of: Subject, entry: CareEntry) => void
+  onAlready: (of: Subject, entry: CareEntry) => void
   onCorrectCare: OnCorrectCare
   onEdit: () => void
   onClose: () => void
@@ -118,6 +122,8 @@ export function PlantDetails(
     onMove: () => void
     onCorrect: (history: Placement[], stay: Placement) => void
     onRemove: (detail: PlantDetail) => void
+    onPhoto: (photo: Photo) => void
+    onPhotoAdded: (photo: Photo) => Promise<void>
   },
 ) {
   const { plant, everything } = props
@@ -157,6 +163,16 @@ export function PlantDetails(
       care={detail && <Care care={detail.care} where={whichPot} onCorrect={props.onCorrectCare} />}
       last={detail && lastCare(detail.care)[0]}
       onRemove={detail && (() => props.onRemove(detail))}
+      top={
+        detail && (
+          <PhotoStrip
+            plant={plant}
+            photos={detail.photos}
+            onOpen={props.onPhoto}
+            onAdded={props.onPhotoAdded}
+          />
+        )
+      }
     >
       {pot && props.onPot && (
         <GoRow title="Its pot" value={pot.name ?? describeContainer(pot)} onClick={props.onPot} />
@@ -281,8 +297,10 @@ function WaterButton(props: {
   everything: Everything
   onDone: (saved: Saved) => Promise<void>
   onWatered: (of: Subject, entry: CareEntry) => void
+  onAlready: (of: Subject, entry: CareEntry) => void
 }) {
-  const { of, words, everything, onDone, onWatered } = props
+  const { of, words, everything, onDone, onWatered, onAlready } = props
+  const me = useMe()
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string>()
   const { lastWatering } = 'pot' in of ? of.pot : of.plant
@@ -297,6 +315,8 @@ function WaterButton(props: {
       await api.logCare({ to: [target(of)], kinds: ['WATER'], on: today() })
       await onDone({ id: idOf(of), message: `${nameOf(of, everything)} watered.` })
     } catch (err) {
+      const already = err instanceof ApiError && err.already?.[0]
+      if (already) return onAlready(of, already.entry)
       const message = err instanceof ApiError ? err.message : 'Something went wrong. Try again.'
       setProblem(`Not saved. ${message}`)
       setBusy(false)
@@ -313,6 +333,11 @@ function WaterButton(props: {
       >
         {watered ? 'Watered today' : words}
       </Button>
+      {watered && (
+        <p className="order-last -mt-1 w-full text-[0.9375rem] text-muted wrap-anywhere">
+          {recentWords(watered, me)}
+        </p>
+      )}
       {problem && (
         <p role="alert" className="order-last w-full font-semibold text-warning">
           {problem}
@@ -342,6 +367,7 @@ function Frame(props: {
   last: string | undefined
   onDone: (saved: Saved) => Promise<void>
   onWatered: (of: Subject, entry: CareEntry) => void
+  onAlready: (of: Subject, entry: CareEntry) => void
   onLogCare: () => void
   onSchedule: (plant: Plant) => void
   onSeason: () => void

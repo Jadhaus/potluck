@@ -35,6 +35,7 @@ const watered = (on: string): CareEntry => ({
   amountMl: null,
   customName: null,
   notes: null,
+  loggedAt: new Date().toISOString(),
   by: null,
 })
 
@@ -42,6 +43,7 @@ let containers: Container[]
 let plants: Plant[]
 let requests: { method: string; path: string; body: unknown }[]
 let refuse: string | undefined
+let already: { to: string; entry: CareEntry }[] | undefined
 
 /** A pot with one plant of its own. */
 function add(name: string, water: Due, fertilizer: Due = none, location: Container['location'] = kitchen) {
@@ -72,6 +74,8 @@ function add(name: string, water: Due, fertilizer: Due = none, location: Contain
     },
     lastWatering: null,
     guide: null,
+    photo: null,
+    photoMonths: null,
     owner: null,
     schedule: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
     follows: { WATER: null, FERTILIZE: null, CHANGE_WATER: null },
@@ -90,6 +94,7 @@ beforeEach(() => {
   plants = []
   requests = []
   refuse = undefined
+  already = undefined
   vi.stubGlobal('scrollTo', vi.fn())
   vi.stubGlobal(
     'fetch',
@@ -97,7 +102,7 @@ beforeEach(() => {
       if (init && init.method !== 'GET') {
         const body: unknown = init.body ? JSON.parse(String(init.body)) : undefined
         requests.push({ method: init.method ?? '', path, body })
-        if (refuse) return Response.json({ error: refuse }, { status: 409 })
+        if (refuse) return Response.json({ error: refuse, already }, { status: 409 })
         return Response.json(path === '/api/care' ? [watered(today())] : { id: 'x' })
       }
       const all: Record<string, unknown> = {
@@ -130,6 +135,19 @@ describe('Today', () => {
     expect(screen.getByRole('heading', { name: 'Coming up 1' })).toBeInTheDocument()
     expect(screen.queryByText('Grey')).not.toBeInTheDocument()
     expect(document.body).not.toHaveTextContent(/late|overdue/i)
+  })
+
+  it("asks when someone else finished a job since the list loaded, and doesn't tick it", async () => {
+    add('Blue', due(-1), due(-1))
+    render(<App />)
+    const tick = await screen.findByRole('button', { name: 'Blue fertilized' })
+    refuse = 'Already done.'
+    already = [{ to: 'Blue', entry: { ...watered(today()), kind: 'FERTILIZE', by: { id: 's', name: 'Sam' } } }]
+    fireEvent.click(tick)
+    expect(await screen.findByText(/Sam already fertilized it just now/)).toBeInTheDocument()
+    expect(button('Log it again')).toBeInTheDocument()
+    click('Leave it')
+    expect(button('Blue fertilized')).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('logs a watering with one tap, keeps it in place, and undoes it with another', async () => {

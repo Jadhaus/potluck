@@ -1,13 +1,16 @@
 import {
+  alreadySchema,
   careEntrySchema,
   containerDetailSchema,
   containerSchema,
   locationSchema,
+  photoSchema,
   meSchema,
   personSchema,
   plantDetailSchema,
   plantSchema,
   seasonSchema,
+  type Already,
   type CareInput,
   type CarePatch,
   type ContainerInput,
@@ -36,14 +39,17 @@ export class ApiError extends Error {
     message: string,
     /** The input it's about, if it's about one. */
     readonly field?: string,
+    /** What was already done that day, if that's why. */
+    readonly already?: Already,
   ) {
     super(message)
   }
 }
 
 const idOnly = z.object({ id: z.string() })
-const errorBody = z.object({ error: z.string(), field: z.string().optional() })
+const errorBody = z.object({ error: z.string(), field: z.string().optional(), already: alreadySchema.optional() })
 
+/** A file is sent as it is, and anything else as JSON. */
 async function call<T>(
   schema: z.ZodType<T>,
   path: string,
@@ -60,9 +66,11 @@ async function call<T>(
         headers: {
           // Has Cloudflare Access answer 401 when a sign-in has run out, not send us to its login page.
           'X-Requested-With': 'XMLHttpRequest',
-          ...(body && { 'Content-Type': 'application/json' }),
+          ...(body && {
+            'Content-Type': body instanceof Blob ? 'application/octet-stream' : 'application/json',
+          }),
         },
-        body: body && JSON.stringify(body),
+        body: body instanceof Blob ? body : body && JSON.stringify(body),
       },
     )
     // Its own answers aren't JSON.
@@ -82,7 +90,7 @@ async function call<T>(
     if (response.status === 403) {
       signIn.dispatchEvent(new CustomEvent('refused', { detail: problem?.error }))
     }
-    throw new ApiError(problem?.error ?? 'Something went wrong. Try again.', problem?.field)
+    throw new ApiError(problem?.error ?? 'Something went wrong. Try again.', problem?.field, problem?.already)
   }
   return schema.parse(data)
 }
@@ -132,6 +140,11 @@ export const api = {
   /** Puts off one job. Gives back an id for bringing it back. */
   postpone: (input: PostponeInput) => call(idOnly, '/postponements', input),
   bringBack: (id: string) => call(idOnly, `/postponements/${id}`, undefined, 'DELETE'),
+  /** `on` is today, for a photo that doesn't say when it was taken. */
+  addPhoto: (plantId: string, file: File, on: string) =>
+    call(photoSchema, `/plants/${plantId}/photos?on=${on}`, file),
+  correctPhoto: (id: string, on: string) => call(photoSchema, `/photos/${id}`, { on }, 'PATCH'),
+  removePhoto: (id: string) => call(idOnly, `/photos/${id}`, undefined, 'DELETE'),
   removeContainer: (id: string) => call(idOnly, `/containers/${id}`, undefined, 'DELETE'),
   removePlant: (id: string) => call(idOnly, `/plants/${id}`, undefined, 'DELETE'),
 }

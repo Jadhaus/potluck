@@ -48,7 +48,13 @@ This backs up the database first. If that backup fails, the update stops, and Po
 
 **Copy the backup folder somewhere else too**, such as another machine or the server's own off-site backup. If a program that isn't run by the administrator does the copying, set `BACKUP_OWNER` to its user, or it will skip them. Have the nightly backup finish before that copy starts. Backups on the same disk don't survive that disk failing.
 
-Backups hold the database only. Photos join them when they're added ([#19](https://github.com/Jadhaus/potluck/issues/19)).
+**Photos** are kept beside the database backups, in the `photos` folder. Each is copied once, because photos never change. One you delete in Potluck stays in the backup until no backup from before that is left.
+
+If photo files go missing from the server, backups stop until you put them back:
+
+```bash
+docker compose exec backup sh /database.sh restore-photos
+```
 
 To back up right now:
 
@@ -63,7 +69,7 @@ docker compose exec backup sh /database.sh backup
 ./restore.sh <file>   # restores one
 ```
 
-This stops Potluck, restores the backup, and starts it again. A backup from an older version is brought up to date. If the file is damaged, your current data stays as it was.
+This stops Potluck, restores the backup and any missing photos, and starts it again. A backup from an older version is brought up to date. If the file is damaged, your current data stays as it was.
 
 The data it replaced is kept in a database named `potluck_replaced_` and the time. Once you're sure you don't need it:
 
@@ -73,7 +79,7 @@ docker compose exec postgres dropdb -U potluck <name>
 
 ### On a new server
 
-Follow [Start it](#start-it), copy the backup file into the backup folder, then restore it.
+Follow [Start it](#start-it), copy the backup file and the `photos` folder into the backup folder, then restore it.
 
 ### Practise it
 
@@ -92,7 +98,9 @@ In the main folder on your computer, with the development database running:
 docker compose exec -T postgres pg_dump -U potluck -Fc potluck > from-computer.dump
 ```
 
-Copy that file into the server's backup folder and run `./restore.sh from-computer.dump`. It holds your real plant data, so never commit it. Delete both copies when you're done; they aren't cleaned up automatically.
+Copy that file into the server's backup folder. If you've added photos, copy everything in `server/uploads` on your computer into the `photos` folder there too. Then run `./restore.sh from-computer.dump`.
+
+These are your real plants, so never commit them. Delete both copies of the file when you're done; they aren't cleaned up automatically. Leave the `photos` folder, which is now part of the backup.
 
 ## Test the setup
 

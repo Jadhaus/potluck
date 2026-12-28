@@ -4,10 +4,12 @@ import { pino, type Logger } from 'pino'
 import { pinoHttp } from 'pino-http'
 import { ZodError } from 'zod'
 import { type Database, pingDatabase } from './lib/database.js'
-import { RequestError } from './lib/errors.js'
+import { AlreadyDone, RequestError } from './lib/errors.js'
 import { serveClient } from './lib/client.js'
 import { peopleRoutes } from './people/routes.js'
 import { requirePerson, type SignIn } from './people/signIn.js'
+import { photoFiles } from './photos/files.js'
+import { photoRoutes } from './photos/routes.js'
 import { plantRoutes } from './plants/routes.js'
 
 interface AppOptions {
@@ -17,6 +19,8 @@ interface AppOptions {
   signIn?: SignIn
   /** The built client. Without it, only the API is served. */
   clientDir?: string
+  /** Where photos are kept. */
+  photosDir?: string
 }
 
 export function createApp({
@@ -24,7 +28,9 @@ export function createApp({
   logger = pino({ level: 'silent' }),
   signIn,
   clientDir,
+  photosDir = 'uploads',
 }: AppOptions) {
+  const files = photoFiles(photosDir)
   const app = express()
   app.disable('x-powered-by')
   app.use(
@@ -53,7 +59,8 @@ export function createApp({
   // Everything below is for the household only.
   if (signIn) app.use('/api', requirePerson(database, signIn))
   app.use('/api', peopleRoutes(database, signIn))
-  app.use('/api', plantRoutes(database))
+  app.use('/api', photoRoutes(database, files))
+  app.use('/api', plantRoutes(database, files))
 
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'Not found' })
@@ -64,7 +71,8 @@ export function createApp({
   const handleError: ErrorRequestHandler = (err, req, res, next) => {
     if (res.headersSent) return next(err)
     if (err instanceof RequestError) {
-      return void res.status(err.status).json({ error: err.message, field: err.field })
+      const already = err instanceof AlreadyDone ? err.already : undefined
+      return void res.status(err.status).json({ error: err.message, field: err.field, already })
     }
     if (err instanceof ZodError) {
       const [issue] = err.issues

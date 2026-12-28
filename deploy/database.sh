@@ -27,6 +27,7 @@ backup() {
   pg_dump --format=custom --file="$partial" || fail "could not save the database"
   # A backup only counts once it has been restored.
   load "$partial" "$check" || fail "the backup could not be restored, so it was not kept"
+  chown "$BACKUP_OWNER" "$partial"
   mv "$partial" "$BACKUPS/$name"
   say "Saved $name and checked that it restores"
 

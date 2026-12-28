@@ -18,6 +18,7 @@ import { Icon } from './pictures'
 import { PhotoStrip } from './photos'
 import { NextUp, Schedules, WhyDates } from './schedule'
 import { Sheet } from './Sheet'
+import { canCheck, learnedWords } from './soil'
 import { Button, Fold, GoRow, SheetActions, wholeRow } from './ui'
 import {
   byWords,
@@ -61,6 +62,7 @@ interface DetailsProps {
   onPoleSchedule: (pot: Container) => void
   onSeason: () => void
   onGuide: (plant: Plant) => void
+  onSoil: () => void
   onWatered: (of: Subject, entry: CareEntry) => void
   onAlready: (of: Subject, entry: CareEntry) => void
   onCorrectCare: OnCorrectCare
@@ -384,6 +386,7 @@ function Frame(props: {
   onPoleSchedule: (pot: Container) => void
   onSeason: () => void
   onGuide: (plant: Plant) => void
+  onSoil: () => void
   onEdit: () => void
   /** Missing until the history is here, because removing says what will be lost. */
   onRemove: (() => void) | undefined
@@ -422,6 +425,13 @@ function Frame(props: {
           />
         )}
         {next && <WhyDates next={next} together={together} pole={pot?.pole ?? null} />}
+        {next && next.fertilizer && next.water.on !== null && canCheck(next.water, 'WATER', together) && (
+          <GoRow
+            title="Check the soil"
+            value={learnedWords(together.find(({ id }) => next.water.on !== null && id === next.water.plantId))}
+            onClick={props.onSoil}
+          />
+        )}
         {next && (
           <Schedules
             next={next}

@@ -1458,6 +1458,7 @@ describe('the care guide', () => {
             { rule: 'TERRACOTTA', times: 0.8 },
           ],
           limited: false,
+          learned: 0,
         },
         next,
       },

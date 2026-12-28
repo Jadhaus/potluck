@@ -56,6 +56,8 @@ const icons = {
   plants: paths.plant,
   water: 'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11Z',
   fertilize: 'M12 21V11M12 14c-5 0-7-3-7-7 5 0 7 3 7 7ZM12 11c0-4 2-7 7-7 0 5-2 7-7 7Z',
+  // It asks a question.
+  check: 'M8.5 8.5a3.5 3.5 0 1 1 5 3.2c-1 .5-1.5 1.2-1.5 2.3M12 18.5h.01',
   wetPole: 'M5 21V3h5v18ZM17 8c2 2.5 3 4 3 5.5a3 3 0 0 1-6 0c0-1.5 1-3 3-5.5Z',
   tieIn: 'M12 3v18M12 12c-3-4-8-3-8 0s5 4 8 0c3-4 8-3 8 0s-5 4-8 0',
   extendPole: 'M5 21V9h5v12ZM17 20V5M13.5 8.5 17 5l3.5 3.5',

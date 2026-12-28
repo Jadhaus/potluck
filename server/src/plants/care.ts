@@ -166,40 +166,48 @@ async function checkNotDone(
   if (already.length > 0) throw new AlreadyDone(already)
 }
 
+/** Who did it, and how it was logged. */
+export interface By {
+  personId?: string
+  source?: CareSource
+}
+
 /** Saves one entry for each kind on each target, and returns them. Saves all or nothing. */
-export function logCare(
-  database: Database,
+export const logCare = (database: Database, input: CareInput, by?: By) =>
+  database.$transaction((tx) => saveCare(tx, input, by))
+
+/** The same, as part of something bigger. */
+export async function saveCare(
+  tx: Prisma.TransactionClient,
   input: CareInput,
-  { personId, source }: { personId?: string; source?: CareSource } = {},
+  { personId, source }: By = {},
 ) {
   const { to, kinds, on, amountMl, customName, notes } = input
   checkNotFuture(on)
   checkDetails(kinds, input)
   const doneOn = fromDay(on)
-  return database.$transaction(async (tx) => {
-    const data: Prisma.CareEntryCreateManyInput[] = []
-    for (const one of to) {
-      const target = await checkTarget(tx, one, kinds, doneOn)
-      for (const kind of kinds) {
-        data.push({
-          id: shortId(),
-          kind,
-          ...target,
-          doneOn,
-          amountMl: kind === 'WATER' ? amountMl : null,
-          customName: kind === 'CUSTOM' ? customName : null,
-          notes,
-          doneById: personId,
-          source,
-        })
-      }
+  const data: Prisma.CareEntryCreateManyInput[] = []
+  for (const one of to) {
+    const target = await checkTarget(tx, one, kinds, doneOn)
+    for (const kind of kinds) {
+      data.push({
+        id: shortId(),
+        kind,
+        ...target,
+        doneOn,
+        amountMl: kind === 'WATER' ? amountMl : null,
+        customName: kind === 'CUSTOM' ? customName : null,
+        notes,
+        doneById: personId,
+        source,
+      })
     }
-    await checkNotDone(tx, input, doneOn)
-    await tx.careEntry.createMany({ data })
-    return tx.careEntry.findMany({
-      where: { id: { in: data.map(({ id }) => id) } },
-      include: careInclude,
-    })
+  }
+  await checkNotDone(tx, input, doneOn)
+  await tx.careEntry.createMany({ data })
+  return tx.careEntry.findMany({
+    where: { id: { in: data.map(({ id }) => id) } },
+    include: careInclude,
   })
 }
 

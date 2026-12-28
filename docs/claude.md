@@ -10,7 +10,7 @@ In Potluck, choose **Signed in as …**, then **Claude**:
 |---|---|
 | **Off** | Nothing. This is how everyone starts |
 | **Look only** | See plants, pots, rooms, care and people's names |
-| **Look and make changes** | Also log care, and add, move and update plants and pots |
+| **Look and make changes** | Also log care and soil checks, and add, move and update plants and pots |
 
 - It takes effect right away. Start a new chat so Claude notices.
 - Claude can't delete plants or pots, see email addresses or photos, change schedules, or invite people.

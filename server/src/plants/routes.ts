@@ -12,6 +12,7 @@ import {
   postponeInput,
   schedulePatch,
   seasonSchema,
+  soilCheckInput,
 } from '@potluck/shared'
 import { Router } from 'express'
 import type { Database } from '../lib/database.js'
@@ -22,6 +23,7 @@ import { personOf } from '../people/signIn.js'
 import { addContainer, editContainer, editPlant } from './changes.js'
 import { correctCare, logCare, removeCare, wateredOn } from './care.js'
 import { bringBack, postpone } from './postpone.js'
+import { checkSoil, removeSoilCheck, startOver } from './soil.js'
 import { readSeason, setPoleSchedule, setSchedule, setSeason } from './schedule.js'
 import { addPlant, correctStay, movePlant, removeContainer, removePlant, removeStay } from './moves.js'
 import { toCareEntry, toLocation } from './serialize.js'
@@ -70,6 +72,22 @@ export function plantRoutes(database: Database, files: PhotoFiles) {
 
   router.delete('/containers/:id', async (req, res) => {
     await removeContainer(database, req.params.id)
+    res.json({ id: req.params.id })
+  })
+
+  router.post('/containers/:id/soil-checks', async (req, res) => {
+    const input = soilCheckInput.parse(req.body)
+    res.status(201).json(await checkSoil(database, req.params.id, input, { personId: personOf(res)?.id }))
+  })
+
+  /** Back to the guide's days, as fitted to the pot. */
+  router.delete('/containers/:id/soil-checks', async (req, res) => {
+    await startOver(database, req.params.id)
+    res.json({ id: req.params.id })
+  })
+
+  router.delete('/soil-checks/:id', async (req, res) => {
+    await removeSoilCheck(database, req.params.id)
     res.json({ id: req.params.id })
   })
 

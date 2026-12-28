@@ -280,6 +280,26 @@ describe('making changes', () => {
     expect(jobs).toEqual(['WATER', 'FERTILIZE', 'TIE_IN', 'EXTEND_POLE'])
   })
 
+  it('says to check the soil once it was due and still damp, and why', async () => {
+    const { pot } = await pothos()
+    await allow(kim, 'CHANGE')
+    const call = await connect(kim)
+    const damp = await call('check_soil', { potId: pot.id, soil: 'DAMP' })
+    expect(damp.data).toMatchObject({ wateringLogged: false, waits: 'longer' })
+    expect((await call('whats_due')).data.due.map(({ job }: { job: string }) => job)).not.toContain('WATER')
+
+    const [next] = (await call('get_pot', { potId: pot.id })).data.next
+    expect(next).toMatchObject({ job: 'CHECK_SOIL', day: damp.data.checkAgainOn })
+    expect(next.postponed).toContain('still damp')
+    expect(next.soilChecks).toContain('longer, by about 10%')
+
+    // Watering it is logged the same way as any other care.
+    expect((await call('check_soil', { potId: pot.id, soil: 'RIGHT' })).data.wateringLogged).toBe(true)
+    const { data } = await call('get_pot', { potId: pot.id })
+    expect(data.care[0]).toMatchObject({ did: 'WATER', by: 'Kim', withClaude: true })
+    expect(data.next[0].job).toBe('WATER')
+  })
+
   it('adds, updates and moves plants and pots, and marks where they lived', async () => {
     await allow(kim, 'CHANGE')
     const { plant, room } = await pothos()

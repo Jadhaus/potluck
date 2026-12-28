@@ -67,6 +67,10 @@ export function jobsOf({ next }: Place): { job: JobKind; due: Due }[] {
   ]
 }
 
+/** A pot that was due and still damp needs its soil checked, not water. */
+export const jobName = (job: JobKind, due: Due) =>
+  job === 'WATER' && due.on !== null && due.postponed?.damp ? 'CHECK_SOIL' : job
+
 const noDateWords = {
   OUTDOORS: "It's outdoors, where Potluck can't see the weather, so it gives no dates",
   NO_NUMBER: 'Nobody has said how often, and it has no care guide entry',
@@ -104,15 +108,21 @@ export function explain(due: Due, job: JobKind, { plants, pot }: Place) {
       ? plants.filter(({ id }) => due.uncounted.includes(id)).map(nameOf)
       : undefined,
     dayWithoutPotSoilAndLight: due.usual ?? undefined,
-    changedBy: due.usual
-      ? plant?.fit?.by.map(({ rule, times }) => ({
+    changedBy: due.usual && plant?.fit?.by.length
+      ? plant.fit.by.map(({ rule, times }) => ({
           what: rule,
           effect: times < 1 ? 'sooner' : 'later',
           note: `Potluck's estimate. ${fitRules[rule].note}`,
         }))
       : undefined,
+    soilChecks:
+      due.usual && plant?.fit?.learned
+        ? `Checking this pot's soil made the wait ${plant.fit.learned > 0 ? 'longer' : 'shorter'}, by about ${Math.abs(plant.fit.learned) * 10}%`
+        : undefined,
     postponed: due.postponed
-      ? due.postponed.until
+      ? due.postponed.damp
+        ? `The soil was still damp on ${due.postponed.on}, so check it again on ${due.postponed.until}`
+        : due.postponed.until
         ? `Put off on ${due.postponed.on} until ${due.postponed.until}`
         : `Skipped on ${due.postponed.on}, so it counts from then`
       : undefined,
@@ -153,7 +163,7 @@ export const toPlaceAnswer = (place: Place) => ({
   outdoors: place.room?.environment === 'OUTDOOR' || undefined,
   plants: place.plants.map(toPlantAnswer),
   lastWatered: place.lastWatering?.on,
-  next: jobsOf(place).map(({ job, due }) => ({ job, day: due.on === null ? null : askOn(due) })),
+  next: jobsOf(place).map(({ job, due }) => ({ job: jobName(job, due), day: due.on === null ? null : askOn(due) })),
 })
 
 /** Tells Claude what's there, and that logging it again needs the person. */

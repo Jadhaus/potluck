@@ -1,4 +1,4 @@
-import { fitLimits, fitPot, fitRules, guide, lightLevel, type GuideKey, type Light, type PotFacts } from '@potluck/shared'
+import { learnDays, limitSteps, recheckDays, fitLimits, fitPot, fitRules, guide, lightLevel, type GuideKey, type Light, type PotFacts } from '@potluck/shared'
 import { describe, expect, it } from 'vitest'
 
 const inch = 25.4
@@ -55,6 +55,36 @@ describe('watering days for a pot, its soil and its light', () => {
       expect(note).toBeTruthy()
       expect(sources.length).toBeGreaterThan(0)
     }
+  })
+})
+
+describe('soil checks', () => {
+  // The same examples as in docs/care-guide.md.
+  it.each([
+    [4, 1, 5],
+    [4, 2, 5],
+    [4, -1, 3],
+    [10, 1, 11],
+    [10, 2, 12],
+    [10, -1, 9],
+    [14, 1, 16],
+    [14, 2, 17],
+    [14, -1, 12],
+    [30, 1, 33],
+    [30, 2, 36],
+    [30, -1, 27],
+    [30, 5, 45],
+    [1, -5, 1],
+  ])('turns %i days and %i steps into %i', (days, steps, expected) => {
+    expect(learnDays(days, steps)).toBe(expected)
+  })
+
+  it('stops at half as long or half as long again', () => {
+    expect([limitSteps(9), limitSteps(-9), limitSteps(2)]).toEqual([5, -5, 2])
+  })
+
+  it('asks again after about a fifth of the wait, and within a week', () => {
+    expect([2, 10, 14, 30, 60].map(recheckDays)).toEqual([1, 2, 3, 6, 7])
   })
 })
 

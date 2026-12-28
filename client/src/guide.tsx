@@ -272,7 +272,7 @@ export function GuideSheet(props: {
             <p>
               Watering becomes about {every(now.days)}
               {now.winterDays && `, ${now.winterDays} in winter`}.
-              {plant.fit?.limited && ' Potluck never changes it by more than that.'}
+              {plant.fit?.limited && plant.fit.learned === 0 && ' Potluck never changes it by more than that.'}
             </p>
           )}
           {changes.length > 0 && (

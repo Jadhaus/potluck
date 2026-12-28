@@ -156,6 +156,11 @@ export const careInput = carePatch.required({ on: true }).extend({
     .array(z.enum(careKinds))
     .min(1)
     .refine((kinds) => new Set(kinds).size === kinds.length, 'Pick each kind once.'),
+  /**
+   * Entries from that day the person has seen, and wants another on top of. Without them, a second
+   * watering or fertilizing on one day is refused.
+   */
+  seen: z.array(id).max(1000).optional(),
 })
 
 // What the API returns.
@@ -187,9 +192,20 @@ export const careEntrySchema = z.object({
   amountMl: z.number().nullable(),
   customName: z.string().nullable(),
   notes: z.string().nullable(),
+  /** When it was saved, which can be long after the day it was done. */
+  loggedAt: z.iso.datetime(),
   /** Who logged it, or null when nobody was signed in. */
   by: z.object({ id, name: z.string() }).nullable(),
 })
+/** Sent when care is refused because it was already done that day: the latest for each. */
+export const alreadySchema = z.array(
+  z.object({
+    /** The pot or plant. */
+    to: id,
+    entry: careEntrySchema,
+  }),
+)
+
 /** Putting off one job without logging any care. Saved for everyone, and over once the job is done. */
 export const postponeInput = z.strictObject({
   to: careTarget,
@@ -311,6 +327,7 @@ export type Season = z.infer<typeof seasonSchema>
 export type Due = z.infer<typeof dueSchema>
 export type NextCare = z.infer<typeof nextCareSchema>
 export type CareEntry = z.infer<typeof careEntrySchema>
+export type Already = z.infer<typeof alreadySchema>
 export type CareKind = CareEntry['kind']
 export type CareInput = z.infer<typeof careInput>
 export type CarePatch = z.infer<typeof carePatch>

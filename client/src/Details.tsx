@@ -10,7 +10,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { api, ApiError, type Everything } from './api'
 import { idOf, nameOf, target, type Subject } from './care'
 import type { Saved } from './forms'
-import { useOwnerWords } from './owners'
+import { useMe, useOwnerWords } from './owners'
 import { Icon } from './pictures'
 import { NextUp, Schedules, WhyDates } from './schedule'
 import { Sheet } from './Sheet'
@@ -26,6 +26,7 @@ import {
   plantName,
   plantsIn,
   potDetails,
+  recentWords,
   stayWords,
   today,
 } from './words'
@@ -54,6 +55,7 @@ interface DetailsProps {
   onSeason: () => void
   onGuide: (plant: Plant) => void
   onWatered: (of: Subject, entry: CareEntry) => void
+  onAlready: (of: Subject, entry: CareEntry) => void
   onCorrectCare: OnCorrectCare
   onEdit: () => void
   onClose: () => void
@@ -281,8 +283,10 @@ function WaterButton(props: {
   everything: Everything
   onDone: (saved: Saved) => Promise<void>
   onWatered: (of: Subject, entry: CareEntry) => void
+  onAlready: (of: Subject, entry: CareEntry) => void
 }) {
-  const { of, words, everything, onDone, onWatered } = props
+  const { of, words, everything, onDone, onWatered, onAlready } = props
+  const me = useMe()
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string>()
   const { lastWatering } = 'pot' in of ? of.pot : of.plant
@@ -297,6 +301,8 @@ function WaterButton(props: {
       await api.logCare({ to: [target(of)], kinds: ['WATER'], on: today() })
       await onDone({ id: idOf(of), message: `${nameOf(of, everything)} watered.` })
     } catch (err) {
+      const already = err instanceof ApiError && err.already?.[0]
+      if (already) return onAlready(of, already.entry)
       const message = err instanceof ApiError ? err.message : 'Something went wrong. Try again.'
       setProblem(`Not saved. ${message}`)
       setBusy(false)
@@ -313,6 +319,11 @@ function WaterButton(props: {
       >
         {watered ? 'Watered today' : words}
       </Button>
+      {watered && (
+        <p className="order-last -mt-1 w-full text-[0.9375rem] text-muted wrap-anywhere">
+          {recentWords(watered, me)}
+        </p>
+      )}
       {problem && (
         <p role="alert" className="order-last w-full font-semibold text-warning">
           {problem}
@@ -342,6 +353,7 @@ function Frame(props: {
   last: string | undefined
   onDone: (saved: Saved) => Promise<void>
   onWatered: (of: Subject, entry: CareEntry) => void
+  onAlready: (of: Subject, entry: CareEntry) => void
   onLogCare: () => void
   onSchedule: (plant: Plant) => void
   onSeason: () => void

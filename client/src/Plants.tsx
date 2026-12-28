@@ -4,12 +4,12 @@ import type { Everything } from './api'
 import type { Subject } from './care'
 import type { Saved } from './forms'
 import { listItems, type Item } from './LogRoom'
-import { belongs, ChooseMine, useSharing, whoseWords, type Whose } from './owners'
+import { belongs, ChooseMine, useMe, useSharing, whoseWords, type Whose } from './owners'
 import type { Panel } from './Panel'
 import { Icon, Plate } from './pictures'
 import { nextWords } from './schedule'
 import { Button, card, Chip, Chips, wholeRow } from './ui'
-import { agoWords, capital, listPlants, nameAll, plantsIn, potFacts } from './words'
+import { agoWords, capital, listPlants, nameAll, plantsIn, potFacts, recentWords } from './words'
 
 /**
  * What the list is narrowed to: a room, or whose plants they are. No room means all of them, and
@@ -52,6 +52,7 @@ export function Plants(props: {
   const { everything, find, onFind, saved, trouble, open, onWater } = props
   const { containers, plants, locations } = everything
   const names = nameAll(everything)
+  const me = useMe()
   const sharing = useSharing()
   const whose = (sharing && find.whose) || 'ALL'
   const isTheirs = (plants: Plant[]) => !sharing || belongs(plants, whose, sharing.me)
@@ -164,7 +165,7 @@ export function Plants(props: {
       facts: [
         listed || (only && whyFound(only, short.name)),
         short.extra,
-        watered ? 'Watered today' : nextWords(next, lastWatering),
+        watered ? recentWords(watered, me) : nextWords(next, lastWatering),
       ],
       panel: only ? { show: 'plant', plant: only } : { show: 'pot', pot: (of as { pot: Container }).pot },
       action: (

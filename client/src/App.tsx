@@ -66,7 +66,7 @@ export function App() {
   const ticks = useTicks(async () => {
     waterings.current++
     await load().catch(() => setFailed(true))
-  }, setSaved)
+  }, setSaved, onAlready)
   const settle = useEffectEvent(ticks.settle)
 
   // The page can open before the server is ready, so keep trying. Coming back to it loads it
@@ -115,6 +115,15 @@ export function App() {
     if (tab.name !== 'Plants') window.location.assign('#plants')
   }
 
+  /** Someone else did it first. Shows theirs and asks, instead of logging it twice. */
+  function onAlready(of: Subject, entry: CareEntry) {
+    // One tap on a row opens no sheet, so there's no button to go back to yet.
+    if (!panel) opener.current = document.getElementById(idOf(of))
+    setSaved(undefined)
+    setPanel({ show: 'already', of, entry })
+    void load().catch(() => setFailed(true))
+  }
+
   function close() {
     flushSync(() => setPanel(undefined))
     backTo(opener.current)?.focus({ preventScroll: true })
@@ -150,13 +159,13 @@ export function App() {
   }
 
   /** One tap. The list is updated in place, so the button can't offer the same job again. */
-  async function water(of: Subject) {
+  async function water(of: Subject, seen?: CareEntry) {
     const id = idOf(of)
     if (!everything || watering.current.has(id)) return
     watering.current.add(id)
     setTrouble(undefined)
     try {
-      const [entry] = await api.logCare({ to: [target(of)], kinds: ['WATER'], on: today() })
+      const [entry] = await api.logCare({ to: [target(of)], kinds: ['WATER'], on: today(), ...(seen && { seen: [seen.id] }) })
       waterings.current++
       const update = <T extends { id: string; lastWatering: CareEntry | null }>(item: T): T =>
         entry && item.id === id ? { ...item, lastWatering: entry } : item
@@ -170,6 +179,8 @@ export function App() {
       )
       setSaved({ id, message: `${nameOf(of, everything)} watered.` })
     } catch (err) {
+      const already = err instanceof ApiError && err.already?.[0]
+      if (already) return onAlready(of, already.entry)
       const message = err instanceof ApiError ? err.message : 'Something went wrong. Try again.'
       setTrouble({ id, message: `Not saved. ${message}` })
     } finally {
@@ -233,7 +244,8 @@ export function App() {
           go={setPanel}
           onDone={done}
           onShow={show}
-          onWater={(of) => void water(of)}
+          onWater={(of, seen) => void water(of, seen)}
+          onAlready={onAlready}
           onTick={(task) => void ticks.toggle(task)}
           onClose={close}
         />

@@ -305,13 +305,18 @@ Never fold away a warning, or a question that has to be answered before there's 
 ### Logging care
 
 - **Watering** is the round button with a drop on a row in Plants. One tap saves it. It turns
-  into a tick, the row says "Watered today", and tapping it again offers undo or another
-  watering. If it didn't save, that's said right under the row.
+  into a tick, and the row says how long ago and who, unless it was you: "Watered 2 hours ago by
+  Sam". Tapping it again offers undo or another watering. If it didn't save, that's said right
+  under the row.
+- **Already done that day** by someone else, on a screen that's out of date: nothing is saved
+  until the person has seen who did it and when. **Leave it** is the main button, and logging
+  another is one more tap. This covers water and fertilizer. Say what happened, never whose fault.
 - **Everything else** is **Other care** in Details: tick what was done, then save. The day
   starts as today; the amount and notes fold under More details.
 - **A whole room** starts with everything ticked, so people untick what they skipped.
-  Anything already watered that day starts unticked, and the form says why. The button
-  counts what will be saved. It saves all of it or none.
+  Anything already watered that day starts unticked, and the form says why. If someone waters one
+  while the form is open, saving unticks it and says so. The button counts what will be saved. It
+  saves all of it or none.
 - Offer only what fits. Water, fertilizer and soil belong to the pot, so a potted plant's
   form links to its pot's.
 - Say when it was last done, never that it's late.

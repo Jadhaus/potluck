@@ -4,7 +4,7 @@ import { pino, type Logger } from 'pino'
 import { pinoHttp } from 'pino-http'
 import { ZodError } from 'zod'
 import { type Database, pingDatabase } from './lib/database.js'
-import { RequestError } from './lib/errors.js'
+import { AlreadyDone, RequestError } from './lib/errors.js'
 import { serveClient } from './lib/client.js'
 import { peopleRoutes } from './people/routes.js'
 import { requirePerson, type SignIn } from './people/signIn.js'
@@ -64,7 +64,8 @@ export function createApp({
   const handleError: ErrorRequestHandler = (err, req, res, next) => {
     if (res.headersSent) return next(err)
     if (err instanceof RequestError) {
-      return void res.status(err.status).json({ error: err.message, field: err.field })
+      const already = err instanceof AlreadyDone ? err.already : undefined
+      return void res.status(err.status).json({ error: err.message, field: err.field, already })
     }
     if (err instanceof ZodError) {
       const [issue] = err.issues

@@ -1,7 +1,7 @@
-import type { Due, ScheduleKind } from '@potluck/shared'
+import type { CareEntry, Due, ScheduleKind } from '@potluck/shared'
 import { useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { api, ApiError, type Everything } from './api'
-import { target } from './care'
+import { target, type Subject } from './care'
 import type { Saved } from './forms'
 import { listItems, type Item } from './LogRoom'
 import { belongs, ChooseMine, savedWhose, saveWhose, useSharing, whoseWords, type Whose } from './owners'
@@ -53,7 +53,12 @@ type Tick = { task: Task; entryId?: string }
  * Jobs ticked on Today. They stay in the list, ticked, so nothing moves under someone's thumb
  * and a second tap undoes the first. `refresh` never fails.
  */
-export function useTicks(refresh: () => Promise<void>, say: (saved: Saved) => void) {
+export function useTicks(
+  refresh: () => Promise<void>,
+  say: (saved: Saved) => void,
+  /** Someone else did it first, and this list didn't know. */
+  onAlready: (of: Subject, entry: CareEntry) => void,
+) {
   const [ticks, setTicks] = useState<Record<string, Tick>>({})
   const [troubles, setTroubles] = useState<Record<string, string>>({})
   const busy = useRef(new Set<string>())
@@ -93,6 +98,8 @@ export function useTicks(refresh: () => Promise<void>, say: (saved: Saved) => vo
         setTicks((now) => ({ ...now, [key]: { task, entryId: entry?.id } }))
       } catch (err) {
         drop(key)
+        const already = err instanceof ApiError && err.already?.[0]
+        if (already) return onAlready(item.of, already.entry)
         throw err
       }
       say({ id: undefined, message: `${item.name} ${doneWords[job]}.` })

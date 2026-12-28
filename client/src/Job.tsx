@@ -1,4 +1,4 @@
-import type { ScheduleKind } from '@potluck/shared'
+import type { JobKind } from '@potluck/shared'
 import { useState } from 'react'
 import { api, ApiError, type Everything } from './api'
 import { target } from './care'
@@ -15,7 +15,10 @@ const jobNames = {
   WATER: 'water',
   FERTILIZE: 'fertilizer',
   CHANGE_WATER: 'fresh water',
-} satisfies Record<ScheduleKind, string>
+  WET_POLE: 'wetting the pole',
+  TIE_IN: 'tying in',
+  EXTEND_POLE: 'extending the pole',
+} satisfies Record<JobKind, string>
 
 function daysFromToday(days: number): string {
   const date = new Date(`${today()}T00:00:00Z`)
@@ -47,7 +50,7 @@ export function JobSheet(props: {
   const facts = [...itemFacts(item, everything), ownerWords(togetherIn(item, everything))].filter(Boolean)
 
   /** Putting it off or skipping it never logs care. */
-  async function wait(job: ScheduleKind, until: string | null) {
+  async function wait(job: JobKind, until: string | null) {
     setBusy(true)
     setProblem(undefined)
     try {
@@ -83,7 +86,7 @@ export function JobSheet(props: {
           >
             <p className="wrap-anywhere">
               <span className="block text-lg font-semibold">{`${verb}${more}`}</span>
-              <span className="block text-muted">{whyThen(due, job, together)}</span>
+              <span className="block text-muted">{whyThen(due, job, together, 'pot' in item.of ? item.of.pot.pole : null)}</span>
             </p>
             <Button look="primary" disabled={busy} onClick={() => onTick(task)}>
               {capital(doneWords[job])}

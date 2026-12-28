@@ -11,4 +11,5 @@ export type Health = z.infer<typeof healthSchema>
 export * from './plants.js'
 export * from './guide.js'
 export * from './fit.js'
+export * from './pole.js'
 export * from './people.js'

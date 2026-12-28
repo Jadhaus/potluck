@@ -14,7 +14,7 @@ const pot = (id: string, name: string, plants: Container['plants'] = []): Contai
   soil: null,
   soilMix: null,
   light: null,
-  hasMossPole: false,
+  pole: null,
   plants,
   lastWatering: null,
   next: null,
@@ -504,7 +504,7 @@ describe('fixing mistakes', () => {
           soil: 'Mix',
           soilMix: null,
           light: null,
-          hasMossPole: false,
+          pole: null,
           locationId: null,
         },
       },
@@ -1204,7 +1204,7 @@ describe('due dates', () => {
     data['/api/plants'] = [
       { ...plant('1', 'Ivy', long), ...owns(ivy), next },
       { ...plant('2', 'Fern', long), ...owns(fern), next },
-      { ...plant('3', 'Cutting', null), next: { water: due(-2), fertilizer: null } },
+      { ...plant('3', 'Cutting', null), next: { water: due(-2), fertilizer: null, pole: null } },
     ]
     data['saved'] = { ...plant('1', 'Ivy', long), schedule: ivy, photos: [], history: [], care: [] }
     render(<App />)
@@ -1215,7 +1215,7 @@ describe('due dates', () => {
   }
 
   it('says when each pot is next due, without calling it late', async () => {
-    show({ water: due(3), fertilizer: none })
+    show({ water: due(3), fertilizer: none, pole: null })
     expect(await screen.findByText(/Water in about 3 days$/)).toBeInTheDocument()
     expect(screen.getByText('Ready for fresh water')).toBeInTheDocument()
     expect(document.body).not.toHaveTextContent(/late|overdue/i)
@@ -1224,7 +1224,7 @@ describe('due dates', () => {
   it('explains the date, whose it is, and warns when plants need different care', async () => {
     const numbers = every(7, { winterDays: 14 })
     show(
-      { water: due(4, { last: inDays(-7), numbers, season: 'BETWEEN' }), fertilizer: due(90, {
+      { pole: null, water: due(4, { last: inDays(-7), numbers, season: 'BETWEEN' }), fertilizer: due(90, {
           paused: true,
           // As the server sends it when it was already due before winter.
           season: 'GROWING',
@@ -1254,7 +1254,7 @@ describe('due dates', () => {
   })
 
   it('saves a schedule, then asks about winter once it matters', async () => {
-    show({ water: none, fertilizer: none })
+    show({ water: none, fertilizer: none, pole: null })
     expect(await screen.findByText(/No date yet$/)).toBeInTheDocument()
     await details()
     fireEvent.click(await screen.findByRole('button', { name: 'Set schedule for Ivy' }))
@@ -1306,7 +1306,7 @@ describe('the care guide', () => {
       CHANGE_WATER: null,
     },
     follows: { WATER: 'GUIDE', FERTILIZE: 'GUIDE', CHANGE_WATER: null },
-    next: { water: { on: null, why: 'NEVER_DONE' }, fertilizer: { on: null, why: 'NEVER_DONE' } },
+    next: { water: { on: null, why: 'NEVER_DONE' }, fertilizer: { on: null, why: 'NEVER_DONE' }, pole: null },
     ...more,
   })
   /** One pot with this in it. */
@@ -1379,6 +1379,7 @@ describe('the care guide', () => {
             winterNow: false,
           },
           fertilizer: { on: null, why: 'PAUSED' },
+          pole: null,
         },
       }),
     )
@@ -1440,7 +1441,7 @@ describe('the care guide', () => {
       paused: false,
       winterNow: true,
     }
-    const next = { water, fertilizer: { on: null, why: 'NOT_WANTED' as const } }
+    const next = { water, fertilizer: { on: null, why: 'NOT_WANTED' as const }, pole: null }
     const ivy = plant('1', 'Ivy', small)
     data['/api/containers'] = [{ ...small, plants: [ivy], next }]
     data['/api/plants'] = [
@@ -1531,6 +1532,7 @@ describe('the care guide', () => {
         winterNow: true,
       },
       fertilizer: { on: null, why: 'NOT_WANTED' as const },
+      pole: null,
     }
     home(pothos({ next }))
     const fern: Plant = {
@@ -1553,7 +1555,7 @@ describe('the care guide', () => {
     const cutting = {
       ...pothos(),
       placement: plant('1', '', null).placement,
-      next: { water: { on: null, why: 'NO_NUMBER' as const }, fertilizer: null },
+      next: { water: { on: null, why: 'NO_NUMBER' as const }, fertilizer: null, pole: null },
     }
     data['/api/plants'] = [cutting]
     data['/api/plants/1'] = data['saved'] = { ...cutting, photos: [], history: [], care: [] }

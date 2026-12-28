@@ -1,4 +1,4 @@
-import { poleJobs, type CareEntry, type Due, type JobKind } from '@potluck/shared'
+import { askOn, poleJobs, type CareEntry, type Due, type JobKind } from '@potluck/shared'
 import { useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { api, ApiError, type Everything } from './api'
 import { target, type Subject } from './care'
@@ -10,7 +10,7 @@ import { latestPhoto, needsPhoto } from './photos'
 import { Icon, Plate, poleLooks } from './pictures'
 import { poleJobsOf, taskWords } from './schedule'
 import { Button, card, Chip, Chips, Fold, wholeRow } from './ui'
-import { agoWords, askOn, careStatus, careWords, lowerFirst, nameAll, plantName, plantsIn, potFacts, today } from './words'
+import { agoWords, careStatus, careWords, lowerFirst, nameAll, plantName, plantsIn, potFacts, today } from './words'
 
 type Dated = Extract<Due, { on: string }>
 

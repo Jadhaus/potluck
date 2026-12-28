@@ -6,8 +6,7 @@
   "workspaces": [
     "shared",
     "server",
-    "client",
-    "mcp"
+    "client"
   ],
   "engines": {
     "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
@@ -20,7 +19,7 @@
     "db:migrate": "npm run db:migrate -w server --",
     "db:generate": "npm run db:generate -w server",
     "build:shared": "npm run build -w shared",
-    "build": "npm run build:shared && npm run db:generate && npm run build -w server && npm run build -w client && npm run build -w mcp",
+    "build": "npm run build:shared && npm run db:generate && npm run build -w server && npm run build -w client",
     "lint": "eslint .",
     "typecheck": "npm run build:shared && npm run db:generate && npm run typecheck --workspaces",
     "test": "npm run build:shared && npm run db:generate && npm test --workspaces --if-present",

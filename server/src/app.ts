@@ -3,6 +3,7 @@ import express, { type ErrorRequestHandler } from 'express'
 import { pino, type Logger } from 'pino'
 import { pinoHttp } from 'pino-http'
 import { ZodError } from 'zod'
+import { claudeRoutes, type ClaudeSignIn } from './claude/routes.js'
 import { type Database, pingDatabase } from './lib/database.js'
 import { AlreadyDone, RequestError } from './lib/errors.js'
 import { serveClient } from './lib/client.js'
@@ -19,6 +20,8 @@ interface AppOptions {
   logger?: Logger
   /** Without it anyone who can reach the server is let in, so it must only listen to this computer. */
   signIn?: SignIn
+  /** How Claude gets in, as one person at a time. Without it, Claude can't. */
+  claude?: ClaudeSignIn
   /** The built client. Without it, only the API is served. */
   clientDir?: string
   /** Where photos are kept. */
@@ -31,6 +34,7 @@ export function createApp({
   database,
   logger = pino({ level: 'silent' }),
   signIn,
+  claude,
   clientDir,
   photosDir = 'uploads',
   push = sendPush,
@@ -63,7 +67,7 @@ export function createApp({
 
   // Everything below is for the household only.
   if (signIn) app.use('/api', requirePerson(database, signIn))
-  app.use('/api', peopleRoutes(database, signIn))
+  app.use('/api', peopleRoutes(database, signIn, claude?.url))
   app.use('/api', reminderRoutes(database, push))
   app.use('/api', photoRoutes(database, files))
   app.use('/api', plantRoutes(database, files))
@@ -71,6 +75,8 @@ export function createApp({
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'Not found' })
   })
+
+  if (claude) app.use('/mcp', claudeRoutes(database, claude))
 
   if (clientDir) app.use(serveClient(clientDir))
 

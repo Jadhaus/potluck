@@ -186,6 +186,7 @@ model Placement {
   startedOn   DateTime      @db.Date
   /// Null while the plant is still here.
   endedOn     DateTime?     @db.Date
+  source      CareSource    @default(APP)
   createdAt   DateTime      @default(now())
 
   @@index([plantId, startedOn])
@@ -283,6 +284,8 @@ model Person {
   /// Set when they're no longer let in. They're kept, so past care keeps its name. Their plants
   /// count as shared until they're back.
   removedAt DateTime?
+  /// What Claude may do here when it's signed in as them.
+  claude    ClaudeAccess @default(OFF)
   createdAt DateTime    @default(now())
   care      CareEntry[]
   plants    Plant[]
@@ -321,6 +324,13 @@ model PushKeys {
   id         Int    @id @default(1)
   publicKey  String
   privateKey String
+}
+
+enum ClaudeAccess {
+  OFF
+  READ
+  /// Read, log care, and add and update plants and pots.
+  CHANGE
 }
 
 enum CareKind {

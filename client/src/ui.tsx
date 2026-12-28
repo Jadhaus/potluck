@@ -222,6 +222,9 @@ export function Checkbox({
   )
 }
 
+/** One of several choices with the same `name`. */
+export const Radio = (props: ComponentProps<typeof Checkbox>) => <Checkbox {...props} type="radio" />
+
 /** Fields most people can skip. Still sent with the form while closed. */
 export function MoreDetails({ open, children }: { open: boolean; children: ReactNode }) {
   return (

@@ -25,7 +25,7 @@ import {
   type ScheduleKind,
   type ScheduleNumbers,
 } from '@potluck/shared'
-import type { Container, Location, Photo, Plant, Prisma, Schedule } from '../generated/prisma/client.js'
+import type { Container, Location, Photo, Placement, Plant, Prisma, Schedule } from '../generated/prisma/client.js'
 import type { SoilChecks } from './soil.js'
 
 const newestFirst = [
@@ -131,12 +131,14 @@ export const toCareEntry = (row: CareRow): ApiCareEntry => ({
   notes: row.notes,
   loggedAt: row.createdAt.toISOString(),
   by: row.doneBy,
+  withClaude: row.source === 'ASSISTANT',
 })
 const lastWatering = ([latest]: CareRow[]) => (latest ? toCareEntry(latest) : null)
 
-const toStay = (row: { startedOn: Date; endedOn: Date | null }) => ({
+const toStay = (row: Pick<Placement, 'startedOn' | 'endedOn' | 'source'>) => ({
   startedOn: toDay(row.startedOn),
   endedOn: row.endedOn && toDay(row.endedOn),
+  withClaude: row.source === 'ASSISTANT',
 })
 
 function toPlacement(row: PlacementRow): ApiPlacement {

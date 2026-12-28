@@ -6,7 +6,6 @@ COPY package.json package-lock.json ./
 COPY shared/package.json shared/
 COPY server/package.json server/
 COPY client/package.json client/
-COPY mcp/package.json mcp/
 
 FROM manifests AS build
 RUN npm ci

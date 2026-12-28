@@ -360,6 +360,10 @@ export function sinceWords({ on, loggedAt }: Pick<CareEntry, 'on' | 'loggedAt'>)
   return `${count} ${unit}${count === 1 ? '' : 's'} ago`
 }
 
+/** "by Sam, with Claude", so it's clear a chat logged it. */
+export const byWords = ({ by, withClaude }: Pick<CareEntry, 'by' | 'withClaude'>) =>
+  [by && `by ${by.name}`, withClaude && 'with Claude'].filter(Boolean).join(', ')
+
 const doneTo = (kind: CareKind) => (kind === 'FERTILIZE' ? 'fertilized' : 'watered')
 
 /** "Watered 2 hours ago by Sam", without a name when it was me or isn't known. */

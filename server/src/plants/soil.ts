@@ -3,7 +3,7 @@ import type { Prisma } from '../generated/prisma/client.js'
 import type { Database } from '../lib/database.js'
 import { RequestError } from '../lib/errors.js'
 import { shortId } from '../lib/shortId.js'
-import { saveCare } from './care.js'
+import { saveCare, type By } from './care.js'
 import { checkNotFuture } from './moves.js'
 import { nextCare } from './next.js'
 import { fromDay, toDay } from './serialize.js'
@@ -70,7 +70,7 @@ export async function checkSoil(
   database: Database,
   containerId: string,
   { soil, on }: SoilCheckInput,
-  doneById?: string,
+  by?: By,
 ) {
   checkNotFuture(on)
   if (!(await database.container.findUnique({ where: { id: containerId } }))) {
@@ -108,7 +108,7 @@ export async function checkSoil(
     let careId: string | undefined
     if (soil !== 'DAMP') {
       const to = [{ kind: 'CONTAINER' as const, containerId }]
-      const [entry] = await saveCare(tx, { to, kinds: ['WATER'], on }, doneById)
+      const [entry] = await saveCare(tx, { to, kinds: ['WATER'], on }, by)
       careId = entry?.id
     } else if (isDue) {
       const wait = recheckDays(daysBetween(last, dueOn))

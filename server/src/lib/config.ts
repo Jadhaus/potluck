@@ -20,11 +20,22 @@ const configSchema = z.object({
   ACCESS_TEAM_DOMAIN: optional(z.string().regex(/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/)),
   ACCESS_AUD: optional(z.string().min(1)),
   OWNER_EMAIL: optional(z.string().trim().toLowerCase().pipe(z.email())),
+  // Claude's own way in, through an Access application of its own: both, or none for no Claude.
+  CLAUDE_URL: optional(z.string().regex(/^https:\/\/[^/?#\s]+\/mcp$/)),
+  CLAUDE_ACCESS_AUD: optional(z.string().min(1)),
 }).superRefine((config, ctx) => {
+  const { CLAUDE_URL, CLAUDE_ACCESS_AUD } = config
+  if (Boolean(CLAUDE_URL) !== Boolean(CLAUDE_ACCESS_AUD)) {
+    ctx.addIssue({ code: 'custom', path: [CLAUDE_URL ? 'CLAUDE_ACCESS_AUD' : 'CLAUDE_URL'], message: 'Missing' })
+  }
+  // The same application for both would let Claude's sign-in past its own limits, into the whole API.
+  if (CLAUDE_ACCESS_AUD && CLAUDE_ACCESS_AUD === config.ACCESS_AUD) {
+    ctx.addIssue({ code: 'custom', path: ['CLAUDE_ACCESS_AUD'], message: 'Same as ACCESS_AUD' })
+  }
   const missing = accessSettings.filter((name) => !config[name])
   const nobodySignsIn = missing.length === accessSettings.length
   // Without sign-in, anyone who can reach it can read and change everything.
-  if (nobodySignsIn && ['127.0.0.1', '::1', 'localhost'].includes(config.API_HOST)) return
+  if (nobodySignsIn && !CLAUDE_URL && ['127.0.0.1', '::1', 'localhost'].includes(config.API_HOST)) return
   // Half set up must stop the app, or it would quietly run with no sign-in.
   for (const name of missing) ctx.addIssue({ code: 'custom', path: [name], message: 'Missing' })
 })

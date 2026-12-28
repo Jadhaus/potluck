@@ -235,6 +235,8 @@ export const careEntrySchema = z.object({
   loggedAt: z.iso.datetime(),
   /** Who logged it, or null when nobody was signed in. */
   by: z.object({ id, name: z.string() }).nullable(),
+  /** They asked Claude to log it. */
+  withClaude: z.boolean(),
 })
 /** Sent when care is refused because it was already done that day: the latest for each. */
 export const alreadySchema = z.array(
@@ -318,7 +320,12 @@ const followsSchema = z.record(z.enum(scheduleKinds), z.enum(['OWN', 'GUIDE', 'O
 export const photoSchema = z.object({ id, on: day, width: z.number(), height: z.number() })
 export const photoDay = z.strictObject({ on: day })
 
-const stay = { startedOn: day, endedOn: day.nullable() }
+const stay = {
+  startedOn: day,
+  endedOn: day.nullable(),
+  /** Someone asked Claude to add or move it. */
+  withClaude: z.boolean(),
+}
 
 const placementSchema = z.object({
   id,
@@ -417,6 +424,10 @@ export type Follows = z.infer<typeof followsSchema>
 export type SchedulePatch = z.infer<typeof schedulePatch>
 export type Season = z.infer<typeof seasonSchema>
 export type Due = z.infer<typeof dueSchema>
+/** The day to ask, which is later than the worked out one if someone put it off. */
+export const askOn = ({ on, postponed }: Extract<Due, { on: string }>) =>
+  postponed?.until && postponed.until > on ? postponed.until : on
+
 export type NextCare = z.infer<typeof nextCareSchema>
 export type CareEntry = z.infer<typeof careEntrySchema>
 export type Already = z.infer<typeof alreadySchema>
@@ -426,7 +437,3 @@ export type CarePatch = z.infer<typeof carePatch>
 export type SoilCheckInput = z.infer<typeof soilCheckInput>
 export type PostponeInput = z.infer<typeof postponeInput>
 export type MoveInput = z.infer<typeof moveInput>
-
-/** The day to ask, which is later than the worked out one if someone put it off. */
-export const askOn = ({ on, postponed }: Extract<Due, { on: string }>) =>
-  postponed?.until && postponed.until > on ? postponed.until : on

@@ -26,6 +26,7 @@ import { JobSheet } from './Job'
 import { LogRoom } from './LogRoom'
 import { MyPlants } from './MyPlants'
 import { ComparePhotos, EditPhoto, Photos, RemovePhoto } from './photos'
+import { PoleSchedule } from './pole'
 import { needsSeason, ScheduleForm, SeasonForm } from './schedule'
 import { RemovePlant, RemovePot, RemoveStay } from './remove'
 import { Sheet } from './Sheet'
@@ -61,6 +62,7 @@ export type Panel = { from?: Panel } & (
   /** What's left to do today for one pot or plant. */
   | { show: 'job'; tasks: [Task, ...Task[]] }
   | { show: 'schedule'; plant: Plant; back: Panel }
+  | { show: 'pole-schedule'; pot: Container; back: Panel }
   /** `saved` was just saved, and still has to be said. `then` comes after it. */
   | { show: 'season'; back?: Panel; saved?: Saved; then?: Panel }
   | { show: 'last-watered'; plant: Plant; saved: Saved; then?: Panel }
@@ -219,6 +221,8 @@ export function OpenPanel(props: {
           plant={plant}
           everything={everything}
           onSchedule={(plant) => go({ show: 'schedule', plant, back: panel })}
+          onPoleCare={(pot) => onward({ show: 'log-care', of: { pot } })}
+          onPoleSchedule={(pot) => go({ show: 'pole-schedule', pot, back: panel })}
           onSeason={() => go({ show: 'season', back: panel })}
           onGuide={(plant) => go({ show: 'guide', plant, back: panel })}
           onSoil={() => pot && go({ show: 'soil', pot, back: panel })}
@@ -310,6 +314,8 @@ export function OpenPanel(props: {
           pot={pot}
           everything={everything}
           onSchedule={(plant) => go({ show: 'schedule', plant, back: panel })}
+          onPoleCare={(pot) => onward({ show: 'log-care', of: { pot } })}
+          onPoleSchedule={(pot) => go({ show: 'pole-schedule', pot, back: panel })}
           onSeason={() => go({ show: 'season', back: panel })}
           onGuide={(plant) => go({ show: 'guide', plant, back: panel })}
           onSoil={() => go({ show: 'soil', pot, back: panel })}
@@ -339,6 +345,8 @@ export function OpenPanel(props: {
           onCancel={() => go(panel.back)}
         />
       )
+    case 'pole-schedule':
+      return <PoleSchedule {...adding} pot={panel.pot} onCancel={() => go(panel.back)} />
     case 'season': {
       const { back, saved, then } = panel
       const skip =

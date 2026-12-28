@@ -26,6 +26,24 @@ the gentlest and list the others in `differs`.
   `genera` only when every species in it is cared for alike.
 - After rereading every link, change `guideChecked`.
 
+## Moss poles
+
+`shared/src/pole.ts` says how often to look after a moss pole. A pole belongs to its pot, so its days
+don't depend on the plants. The Royal Horticultural Society says to keep moss or coir damp so stems
+root into it, and to tie on any that stray. The University of Wisconsin says to water the pole as
+well as the pot. **None says how often, so every number is Potluck's estimate.**
+
+| Job | Every | |
+|---|---|---|
+| Wet the pole | 3 days | all year, because the pole holds less water than the soil. Not for a pole that isn't moss or coir |
+| Tie in new growth | 30 days | paused in winter |
+| Extend the pole | 90 days | paused in winter. A reminder to look, because Potluck doesn't know how tall the plant is |
+
+- They count from when the job was last done, or from the day the pole went in. With neither, there's
+  no date.
+- Without a winter setting, nothing pauses.
+- After rereading every link, change `poleChecked`.
+
 ## Fitting the days to a pot
 
 `shared/src/fit.ts` changes the guide's watering days for the pot, its soil and its light. It never

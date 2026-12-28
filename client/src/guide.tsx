@@ -10,8 +10,8 @@ import {
   type GuideFact,
   type GuideKey,
   type GuideSource,
+  type JobKind,
   type Plant,
-  type ScheduleKind,
 } from '@potluck/shared'
 import { useState, type ReactNode } from 'react'
 import { fitChanges, missingFacts } from './fit'
@@ -24,8 +24,8 @@ type Dated = Extract<Due, { on: string }>
 const leastCertain: Basis[] = ['ESTIMATE', 'WORKED_OUT', 'SOURCE']
 
 /** Whose number a date used, such as "Potluck's estimate for hoya". Nothing if it's their own. */
-export function origin(due: Dated, kind: ScheduleKind, plant: Plant | undefined): string {
-  if (!plant?.guide || kind === 'CHANGE_WATER' || plant.follows[kind] !== 'GUIDE') return ''
+export function origin(due: Dated, kind: JobKind, plant: Plant | undefined): string {
+  if (!plant?.guide || (kind !== 'WATER' && kind !== 'FERTILIZE') || plant.follows[kind] !== 'GUIDE') return ''
   const { name, water, winterWater, fertilizer, winterFertilizer } = guide[plant.guide]
   const [growing, winter] = kind === 'WATER' ? [water, winterWater] : [fertilizer, winterFertilizer]
   const used =
@@ -187,7 +187,7 @@ const unique = (sources: GuideSource[]) => [
 const list = (sources: GuideSource[]) =>
   new Intl.ListFormat('en').format(unique(sources).map(({ name }) => name))
 
-function Value({ fact, children }: { fact: GuideFact; children: ReactNode }) {
+export function Value({ fact, children }: { fact: GuideFact; children: ReactNode }) {
   return (
     <li>
       <span className="block font-semibold">{children}</span>
@@ -197,6 +197,27 @@ function Value({ fact, children }: { fact: GuideFact; children: ReactNode }) {
     </li>
   )
 }
+
+/** Links to each one, and the day they were last read. */
+export const Sources = ({ of, checked }: { of: GuideSource[]; checked: string }) => (
+  <>
+    <ul>
+      {unique(of).map(({ url, name }) => (
+        <li key={url}>
+          <a
+            href={url}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex min-h-11 items-center underline underline-offset-4"
+          >
+            {name}
+          </a>
+        </li>
+      ))}
+    </ul>
+    <p className="text-muted">Checked {dayWords(checked)}. Links open in a new tab.</p>
+  </>
+)
 
 const heading = 'text-lg leading-[1.15]'
 
@@ -306,21 +327,7 @@ export function GuideSheet(props: {
         </>
       )}
       <h3 className={heading}>Read the sources</h3>
-      <ul>
-        {unique([...facts, ...entry.differs]).map(({ url, name }) => (
-          <li key={url}>
-            <a
-              href={url}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex min-h-11 items-center underline underline-offset-4"
-            >
-              {name}
-            </a>
-          </li>
-        ))}
-      </ul>
-      <p className="text-muted">Checked {dayWords(guideChecked)}. Links open in a new tab.</p>
+      <Sources of={[...facts, ...entry.differs]} checked={guideChecked} />
       <SheetActions>
         <Button onClick={onBack}>Back</Button>
       </SheetActions>

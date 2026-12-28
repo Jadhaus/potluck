@@ -77,7 +77,7 @@ export async function checkSoil(
     throw new RequestError(404, "That pot doesn't exist.")
   }
   const due = (await nextCare(database)).get(containerId)?.water
-  if (!due || due.on === null) {
+  if (!due || due.on === null || due.plantId === null) {
     throw new RequestError(409, "This pot has no watering date, so there's nothing to check against.")
   }
   const { on: dueOn, last, plantId, postponed } = due

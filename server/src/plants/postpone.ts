@@ -1,4 +1,4 @@
-import type { PostponeInput, ScheduleKind } from '@potluck/shared'
+import { poleJobs, type JobKind, type PostponeInput } from '@potluck/shared'
 import type { Database } from '../lib/database.js'
 import { RequestError } from '../lib/errors.js'
 import { shortId } from '../lib/shortId.js'
@@ -10,8 +10,8 @@ type Postponed = { id: string; on: string; until: string | null; damp: false }
 /** The jobs someone put off, by pot or plant id. Some are over, because the job was done since. */
 export async function postponements(
   database: Database,
-): Promise<Map<string, Partial<Record<ScheduleKind, Postponed>>>> {
-  const all = new Map<string, Partial<Record<ScheduleKind, Postponed>>>()
+): Promise<Map<string, Partial<Record<JobKind, Postponed>>>> {
+  const all = new Map<string, Partial<Record<JobKind, Postponed>>>()
   for (const row of await database.postponement.findMany()) {
     const at = row.containerId ?? row.plantId ?? ''
     const { id, madeOn, until } = row
@@ -30,8 +30,10 @@ export async function postpone(database: Database, { to, job, on, until }: Postp
   return database.$transaction(async (tx) => {
     if (to.kind === 'CONTAINER') {
       const { containerId } = to
-      if (!(await tx.container.findUnique({ where: { id: containerId } }))) {
-        throw new RequestError(404, "That pot doesn't exist.")
+      const pot = await tx.container.findUnique({ where: { id: containerId }, include: { pole: true } })
+      if (!pot) throw new RequestError(404, "That pot doesn't exist.")
+      if (!pot.pole && poleJobs.some((one) => one === job)) {
+        throw new RequestError(409, 'That pot has no moss pole any more. Reload the page.')
       }
       if (job === 'CHANGE_WATER') {
         throw new RequestError(400, 'Only a plant in water has its water changed.', 'job')

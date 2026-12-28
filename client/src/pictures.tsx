@@ -58,6 +58,9 @@ const icons = {
   fertilize: 'M12 21V11M12 14c-5 0-7-3-7-7 5 0 7 3 7 7ZM12 11c0-4 2-7 7-7 0 5-2 7-7 7Z',
   // It asks a question.
   check: 'M8.5 8.5a3.5 3.5 0 1 1 5 3.2c-1 .5-1.5 1.2-1.5 2.3M12 18.5h.01',
+  wetPole: 'M5 21V3h5v18ZM17 8c2 2.5 3 4 3 5.5a3 3 0 0 1-6 0c0-1.5 1-3 3-5.5Z',
+  tieIn: 'M12 3v18M12 12c-3-4-8-3-8 0s5 4 8 0c3-4 8-3 8 0s-5 4-8 0',
+  extendPole: 'M5 21V9h5v12ZM17 20V5M13.5 8.5 17 5l3.5 3.5',
   more: 'm9 6 6 6-6 6',
   tick: 'm5 12 5 5L20 7',
   add: 'M12 5v14M5 12h14',
@@ -66,6 +69,14 @@ const icons = {
   image: 'M4 5h16v14H4ZM4 16l4.5-4.5L13 16l3-3 4 4M15 9h.01',
   settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5',
 }
+
+/** The marks of a moss pole's jobs, wherever they appear. */
+const look = 'bg-tag-pole text-tag-pole-ink'
+export const poleLooks = {
+  WET_POLE: { icon: 'wetPole', look },
+  TIE_IN: { icon: 'tieIn', look },
+  EXTEND_POLE: { icon: 'extendPole', look },
+} as const
 
 export function Icon({ of, className }: { of: keyof typeof icons; className: string }) {
   return (

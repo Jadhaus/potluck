@@ -8,9 +8,11 @@ import {
   moveInput,
   plantInput,
   plantPatch,
+  poleSchedulePatch,
   postponeInput,
   schedulePatch,
   seasonSchema,
+  poleJobs,
   soilCheckInput,
   type ContainerDetail,
   type ContainerInput,
@@ -25,10 +27,11 @@ import { careOfPlant, containerCare, correctCare, lastWateringOf, logCare, remov
 import { nextCare } from './next.js'
 import { bringBack, postpone } from './postpone.js'
 import { checkSoil, readSoilChecks, removeSoilCheck, startOver } from './soil.js'
-import { readSeason, setSchedule, setSeason } from './schedule.js'
+import { readSeason, setPoleSchedule, setSchedule, setSeason } from './schedule.js'
 import {
   addPlant,
   checkLocation,
+  checkNotFuture,
   checkOwner,
   correctStay,
   movePlant,
@@ -39,6 +42,7 @@ import {
 import {
   containerDetailInclude,
   containerInclude,
+  fromDay,
   photosNewestFirst,
   plantInclude,
   toCareEntry,
@@ -54,6 +58,12 @@ function toColumns<T extends { light?: ContainerInput['light'] }>({ light, ...re
   if (light === undefined) return rest
   const { window = null, distance = null, growLightHours = null } = light ?? {}
   return { ...rest, window, windowDistance: distance, growLightHours }
+}
+
+/** A pot's moss pole, as its own row. Its schedule stays, unless the pole is gone. */
+function poleRow(pole: NonNullable<ContainerInput['pole']>) {
+  if (pole.addedOn) checkNotFuture(pole.addedOn, 'addedOn')
+  return { ...pole, addedOn: pole.addedOn && fromDay(pole.addedOn) }
 }
 
 export function plantRoutes(database: Database, files: PhotoFiles) {
@@ -107,10 +117,14 @@ export function plantRoutes(database: Database, files: PhotoFiles) {
   })
 
   router.post('/containers', async (req, res) => {
-    const input = containerInput.parse(req.body)
+    const { pole, ...input } = containerInput.parse(req.body)
     await checkLocation(database, input.locationId)
     const { id } = await database.container.create({
-      data: { id: shortId(), ...toColumns(input) },
+      data: {
+        id: shortId(),
+        ...toColumns(input),
+        ...(pole && { pole: { create: poleRow(pole) } }),
+      },
     })
     res.status(201).json(await containerDetail(id))
   })
@@ -121,19 +135,38 @@ export function plantRoutes(database: Database, files: PhotoFiles) {
 
   router.patch('/containers/:id', async (req, res) => {
     const { id } = req.params
-    const patch = containerPatch.parse(req.body)
+    const { pole, ...patch } = containerPatch.parse(req.body)
     const before = await containerDetail(id)
     await checkLocation(database, patch.locationId)
     const moved =
       patch.locationId !== undefined && patch.locationId !== (before.location?.id ?? null)
     // The light was the old spot's, so it can't come along unless someone says so.
     const data = toColumns(moved ? { light: null, ...patch } : patch)
-    await database.container.update({ where: { id }, data })
+    const row = pole && poleRow(pole)
+    await database.$transaction([
+      database.container.update({
+        where: { id },
+        data: { ...data, ...(row && { pole: { upsert: { create: row, update: row } } }) },
+      }),
+      ...(pole === null
+        ? [
+            database.mossPole.deleteMany({ where: { containerId: id } }),
+            // A new pole must not start out put off.
+            database.postponement.deleteMany({ where: { containerId: id, kind: { in: [...poleJobs] } } }),
+          ]
+        : []),
+    ])
     // What was learned was about the pot as it was, and would count what's new twice.
     const after = await containerDetail(id)
     const facts = ({ diameterMm, material, soilMix, light, location }: ContainerDetail) =>
       JSON.stringify([diameterMm, material, soilMix, light, location?.id])
     if (facts(after) !== facts(before)) await startOver(database, id)
+    res.json(await containerDetail(id))
+  })
+
+  router.patch('/containers/:id/pole-schedule', async (req, res) => {
+    const { id } = req.params
+    await setPoleSchedule(database, id, poleSchedulePatch.parse(req.body))
     res.json(await containerDetail(id))
   })
 

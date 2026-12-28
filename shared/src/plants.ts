@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { fitRuleKeys, soilFeels, soilMixes, windowDistances, windows } from './fit.js'
 import { guideKeys } from './guide.js'
+import { poleJobs, poleMaterials } from './pole.js'
 
 export const environments = ['INDOOR', 'OUTDOOR'] as const
 export const containerTypes = [
@@ -50,6 +51,14 @@ const lightInput = light.strict().refine(
   { message: 'Say how far it is from the window.', path: ['distance'] },
 )
 
+/** What's known about a moss pole. */
+const pole = z.object({
+  material: z.enum(poleMaterials).nullable(),
+  heightMm: sizeMm.nullable(),
+  /** Counted as the first time it was wet, and the plant tied to it. */
+  addedOn: day.nullable(),
+})
+
 const containerFields = {
   name: text(100).nullable(),
   type: z.enum(containerTypes),
@@ -60,7 +69,8 @@ const containerFields = {
   /** What kind of mix it is, which changes dates. `soil` is only a note. */
   soilMix: z.enum(soilMixes).nullable(),
   soil: text(500).nullable(),
-  hasMossPole: z.boolean(),
+  /** Null for none, which also forgets its schedule. */
+  pole: pole.strict().nullable(),
   locationId: id.nullable(),
   /** It belongs to the spot, so a new location without it clears it. */
   light: lightInput.nullable(),
@@ -133,6 +143,15 @@ export const schedulePatch = z
   })
   .partial()
 
+/** Every job that can have a date. The last three are a moss pole's. */
+export const jobKinds = [...scheduleKinds, ...poleJobs] as const
+
+const poleNumber = everyDays.or(off).nullable()
+/** Null goes back to Potluck's number. Leaving one out keeps it. */
+export const poleSchedulePatch = z
+  .strictObject({ WET_POLE: poleNumber, TIE_IN: poleNumber, EXTEND_POLE: poleNumber })
+  .partial()
+
 /** How to tell when it's winter at home. */
 export const seasonSchema = z.discriminatedUnion('kind', [
   /** Whole degrees, south is negative. That's close enough, and doesn't say where home is. */
@@ -144,9 +163,9 @@ export const seasonSchema = z.discriminatedUnion('kind', [
 
 /** Care of a whole pot, which counts for every plant in it. */
 export const potCare = ['WATER', 'FERTILIZE', 'FLUSH', 'FRESH_SOIL', 'ROTATE'] as const
-/** Care of one plant. CUSTOM can be either. */
+/** Care of one plant. CUSTOM can be either, and a pole's jobs belong to its pot. */
 export const plantCare = ['PRUNE', 'CLEAN_LEAVES', 'MIST'] as const
-export const careKinds = [...potCare, ...plantCare, 'CUSTOM'] as const
+export const careKinds = [...potCare, ...plantCare, ...poleJobs, 'CUSTOM'] as const
 
 const careFields = {
   on: day,
@@ -229,7 +248,7 @@ export const alreadySchema = z.array(
 /** Putting off one job without logging any care. Saved for everyone, and over once the job is done. */
 export const postponeInput = z.strictObject({
   to: careTarget,
-  job: z.enum(scheduleKinds),
+  job: z.enum(jobKinds),
   /** The day it was decided, where the person is. */
   on: day,
   /** When to ask again. Null skips it once: the next date counts from `on`, as if it was done. */
@@ -263,8 +282,8 @@ const dueSchema = z.union([
     postponed: z
       .object({ id, on: day, until: day.nullable(), damp: z.boolean() })
       .nullable(),
-    /** Whose number it is. In a shared pot, the plant that needs it first. */
-    plantId: id,
+    /** Whose number it is. In a shared pot, the plant that needs it first. Null for a moss pole. */
+    plantId: id.nullable(),
     /** Others in the pot with no date for this, so any of them could need it sooner. */
     uncounted: z.array(id),
     numbers,
@@ -287,6 +306,8 @@ export const nextCareSchema = z.object({
   water: dueSchema,
   /** Null for a plant in water. */
   fertilizer: dueSchema.nullable(),
+  /** Null without a moss pole. Apart from watering, because a pole dries out faster than soil. */
+  pole: z.record(z.enum(poleJobs), dueSchema).nullable(),
 })
 /** The numbers in use, wherever they came from. */
 const scheduleSchema = z.record(z.enum(scheduleKinds), numbers.nullable())
@@ -350,7 +371,14 @@ export const containerSchema = containerSummary.extend({
   soilMix: z.enum(soilMixes).nullable(),
   soil: z.string().nullable(),
   light: light.nullable(),
-  hasMossPole: z.boolean(),
+  pole: pole
+    .extend({
+      /** The days in use. Null when no date is wanted, or it doesn't need that. */
+      days: z.record(z.enum(poleJobs), z.number().nullable()),
+      /** The jobs someone chose for, a number or no date. Potluck's numbers are used for the rest. */
+      own: z.array(z.enum(poleJobs)),
+    })
+    .nullable(),
   /** The plants in it now. */
   plants: z.array(plantSummary),
   lastWatering: careEntrySchema.nullable(),
@@ -380,6 +408,9 @@ export type PlantInput = z.infer<typeof plantInput>
 export type ContainerPatch = z.infer<typeof containerPatch>
 export type PlantPatch = z.infer<typeof plantPatch>
 export type ScheduleKind = (typeof scheduleKinds)[number]
+export type JobKind = (typeof jobKinds)[number]
+export type Pole = NonNullable<Container['pole']>
+export type PoleSchedulePatch = z.infer<typeof poleSchedulePatch>
 export type ScheduleNumbers = z.infer<typeof numbers>
 export type Schedule = z.infer<typeof scheduleSchema>
 export type Follows = z.infer<typeof followsSchema>

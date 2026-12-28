@@ -1,4 +1,4 @@
-import type { CareEntry, Container, Due, Plant, ScheduleKind, SoilFeel } from '@potluck/shared'
+import type { CareEntry, Container, Due, JobKind, Plant, SoilFeel } from '@potluck/shared'
 import { useId, useState } from 'react'
 import { api, ApiError, type Everything } from './api'
 import type { Subject } from './care'
@@ -8,7 +8,7 @@ import { Button, SheetActions } from './ui'
 import { dayWords, every, nameAll, today } from './words'
 
 /** Whether an answer can change this date: a pot's, from the care guide and not someone's own. */
-export const canCheck = (due: Due, job: ScheduleKind, together: Plant[]): boolean =>
+export const canCheck = (due: Due, job: JobKind, together: Plant[]): boolean =>
   job === 'WATER' &&
   due.on !== null &&
   together.find(({ id }) => id === due.plantId)?.follows.WATER === 'GUIDE'

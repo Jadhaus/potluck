@@ -1,12 +1,21 @@
-import { wateringKinds, type Due, type NextCare, type ScheduleKind } from '@potluck/shared'
+import {
+  poleGuide,
+  poleJobs,
+  wateringKinds,
+  type Due,
+  type NextCare,
+  type PoleJob,
+  type ScheduleKind,
+} from '@potluck/shared'
+import type { Prisma } from '../generated/prisma/client.js'
 import type { Database } from '../lib/database.js'
 import { earliest, nextDue } from './due.js'
 import { postponements } from './postpone.js'
 import { readSeason } from './schedule.js'
-import { toDay, toSchedule } from './serialize.js'
+import { toDay, toPole, toSchedule } from './serialize.js'
 import { readSoilChecks } from './soil.js'
 
-type Job = 'water' | 'fertilizer'
+type Job = 'water' | 'fertilizer' | PoleJob
 /** The latest day each job was done, by pot or plant id. */
 type Latest = Map<string, Partial<Record<Job, string>>>
 
@@ -15,7 +24,9 @@ const later = (a: string | undefined, b: string | undefined) => (a && b ? (a > b
 function collect(rows: { id: string; kind: string; last: string }[]): Latest {
   const latest: Latest = new Map()
   for (const { id, kind, last } of rows) {
-    const job = wateringKinds.some((watering) => watering === kind) ? 'water' : 'fertilizer'
+    const job: Job = wateringKinds.some((watering) => watering === kind)
+      ? 'water'
+      : (poleJobs.find((one) => one === kind) ?? 'fertilizer')
     const known = latest.get(id) ?? {}
     latest.set(id, { ...known, [job]: later(known[job], last) })
   }
@@ -27,7 +38,8 @@ const latestOfPots = async (database: Database) =>
     await database.$queryRaw`
       SELECT "containerId" AS "id", "kind"::text, max("doneOn")::text AS "last"
       FROM "CareEntry"
-      WHERE "containerId" IS NOT NULL AND "kind" IN ('WATER', 'FLUSH', 'FERTILIZE')
+      WHERE "containerId" IS NOT NULL
+        AND "kind" IN ('WATER', 'FLUSH', 'FERTILIZE', 'WET_POLE', 'TIE_IN', 'EXTEND_POLE')
       GROUP BY 1, 2`,
   )
 
@@ -64,7 +76,9 @@ const latestOfPlants = async (database: Database) =>
   )
 
 const noDate = (why: 'OUTDOORS' | 'NO_NUMBER' | 'NEVER_DONE' | 'NOT_WANTED'): Due => ({ on: null, why })
-const outdoors: NextCare = { water: noDate('OUTDOORS'), fertilizer: noDate('OUTDOORS') }
+const outdoors: NextCare = { water: noDate('OUTDOORS'), fertilizer: noDate('OUTDOORS'), pole: null }
+
+type PotWithPole = Prisma.ContainerGetPayload<{ include: { pole: { include: { schedules: true } } } }>
 
 /**
  * What every pot with a plant in it, and every plant, needs next, by id. A potted plant gets its
@@ -79,7 +93,7 @@ export async function nextCare(database: Database): Promise<Map<string, NextCare
         schedules: true,
         placements: {
           where: { endedOn: null },
-          include: { location: true, container: { include: { location: true } } },
+          include: { location: true, container: { include: { location: true, pole: { include: { schedules: true } } } } },
         },
       },
     }),
@@ -90,6 +104,21 @@ export async function nextCare(database: Database): Promise<Map<string, NextCare
   ])
   const today = toDay(new Date())
 
+  /** When a job is next, counted from when it was last done, or skipped since. */
+  function count(
+    at: string,
+    kind: keyof NonNullable<ReturnType<typeof putOff.get>>,
+    last: string,
+    due: (from: string) => ReturnType<typeof nextDue>,
+  ) {
+    // Doing the job on the same day or later ends the wait.
+    // Finding it damp removes the earlier one, so any that's left was chosen after.
+    const waits = [putOff.get(at)?.[kind], kind === 'WATER' ? checks.get(at)?.damp : undefined]
+    const postponed = waits.find((wait) => wait && wait.on > last) ?? null
+    const from = postponed && postponed.until === null ? postponed.on : last
+    return { from, postponed, next: due(from) }
+  }
+
   /** `at` is what the job is done on: the pot, or the plant if it has none. */
   function due(
     plant: (typeof plants)[number],
@@ -98,24 +127,44 @@ export async function nextCare(database: Database): Promise<Map<string, NextCare
     at: string,
   ): Due {
     const pot = plant.placements[0]?.container
-    const found = checks.get(pot?.id ?? '')
-    const { schedule, follows, fit } = toSchedule(plant, pot, season, found?.learned ?? 0)
+    const learned = checks.get(pot?.id ?? '')?.learned ?? 0
+    const { schedule, follows, fit } = toSchedule(plant, pot, season, learned)
     const numbers = schedule[kind]
     if (follows[kind] === 'OFF') return noDate('NOT_WANTED')
     if (!numbers) return noDate('NO_NUMBER')
     if (!last) return noDate('NEVER_DONE')
-    // Doing the job on the same day or later ends the wait.
-    // Finding it damp removes the earlier one, so any that's left was chosen after.
-    const waits = [putOff.get(at)?.[kind], kind === 'WATER' ? found?.damp : undefined]
-    const postponed = waits.find((wait) => wait && wait.on > last) ?? null
-    const from = postponed && postponed.until === null ? postponed.on : last
-    const next = nextDue(from, numbers, season, today)
+    const { from, postponed, next } = count(at, kind, last, (from) =>
+      nextDue(from, numbers, season, today),
+    )
     if (next.on === null) return next
     const usual = kind === 'WATER' && fit ? nextDue(from, fit.usual, season, today).on : null
     return { ...next, usual, plantId: plant.id, uncounted: [], postponed }
   }
 
+  /** What a pot's moss pole needs, apart from its soil and whatever grows on it. */
+  function poleDue(pot: PotWithPole): NextCare['pole'] {
+    if (!pot.pole) return null
+    const { addedOn, days } = toPole(pot.pole)
+    const one = (job: PoleJob): Due => {
+      const every = days[job]
+      if (every === null) return noDate(pot.pole?.schedules.some(({ kind }) => kind === job) ? 'NOT_WANTED' : 'NO_NUMBER')
+      // It goes in wet, with the plant tied to it.
+      const last = later(ofPots.get(pot.id)?.[job], addedOn ?? undefined)
+      if (!last) return noDate('NEVER_DONE')
+      const { pausesInWinter } = poleGuide[job]
+      const numbers = { days: every, winterDays: null, pausesInWinter }
+      const { postponed, next } = count(pot.id, job, last, (from) =>
+        // Not worth a question about winter: without an answer, it never pauses.
+        nextDue(from, numbers, season ?? { kind: 'GROWING' }, today),
+      )
+      if (next.on === null) return next
+      return { ...next, usual: null, plantId: null, uncounted: [], postponed }
+    }
+    return { WET_POLE: one('WET_POLE'), TIE_IN: one('TIE_IN'), EXTEND_POLE: one('EXTEND_POLE') }
+  }
+
   const next = new Map<string, NextCare>()
+  const poles = new Map<string, NextCare['pole']>()
   const inPots = new Map<string, { plantId: string; water: Due; fertilizer: Due }[]>()
   for (const plant of plants) {
     const { id } = plant
@@ -132,6 +181,7 @@ export async function nextCare(database: Database): Promise<Map<string, NextCare
       // A plant that just moved in brings its own last watering with it.
       const pot = ofPots.get(container.id)
       const together = inPots.get(container.id) ?? []
+      if (together.length === 0) poles.set(container.id, poleDue(container))
       together.push({
         plantId: id,
         water: due(plant, 'WATER', later(own?.water, pot?.water), container.id),
@@ -141,7 +191,7 @@ export async function nextCare(database: Database): Promise<Map<string, NextCare
     } else {
       // It went into fresh water on its first day there.
       const last = later(own?.water, toDay(stay.startedOn))
-      next.set(id, { water: due(plant, 'CHANGE_WATER', last, id), fertilizer: null })
+      next.set(id, { water: due(plant, 'CHANGE_WATER', last, id), fertilizer: null, pole: null })
     }
   }
 
@@ -149,6 +199,7 @@ export async function nextCare(database: Database): Promise<Map<string, NextCare
     const first = {
       water: earliest(together.map(({ plantId, water }) => ({ plantId, due: water }))),
       fertilizer: earliest(together.map(({ plantId, fertilizer }) => ({ plantId, due: fertilizer }))),
+      pole: poles.get(potId) ?? null,
     }
     next.set(potId, first)
     for (const { plantId } of together) next.set(plantId, first)

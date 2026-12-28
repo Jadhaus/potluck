@@ -242,6 +242,7 @@ export function PotDetails(
   props: DetailsProps & {
     pot: Everything['containers'][number]
     onAddPlant: () => void
+    onTag: () => void
     onPlant: (plant: Plant) => void
     onRemove: (detail: ContainerDetail) => void
   },
@@ -300,6 +301,7 @@ export function PotDetails(
         )
       }
     >
+      <GoRow title="Tag" value="Print or write it" onClick={props.onTag} />
       {detail && (
         <Fold
           as="h3"
@@ -323,7 +325,9 @@ export function PotDetails(
 }
 
 /** One tap logs it. A second watering that day is asked about first. */
-function WaterButton(props: {
+export function WaterButton(props: {
+  /** For when it's the one thing they came for. */
+  big?: boolean
   of: Subject
   words: string
   everything: Everything
@@ -331,7 +335,7 @@ function WaterButton(props: {
   onWatered: (of: Subject, entry: CareEntry) => void
   onAlready: (of: Subject, entry: CareEntry) => void
 }) {
-  const { of, words, everything, onDone, onWatered, onAlready } = props
+  const { big, of, words, everything, onDone, onWatered, onAlready } = props
   const me = useMe()
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string>()
@@ -359,7 +363,7 @@ function WaterButton(props: {
     <>
       <Button
         look={watered ? 'secondary' : 'primary'}
-        className="flex-1"
+        className={big ? 'min-h-16 w-full text-lg' : 'flex-1'}
         disabled={busy}
         onClick={() => (watered ? onWatered(of, watered) : void water())}
       >

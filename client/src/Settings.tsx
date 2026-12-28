@@ -8,9 +8,10 @@ import { useHousehold, useMe } from './owners'
 import { DailyReminder, reminderWords, useReminder } from './reminders'
 import { SeasonForm, seasonWords } from './schedule'
 import { Sheet } from './Sheet'
+import { PrintTags } from './tags'
 import { Button, Form, GoRow, SheetActions, SignOut, TextField } from './ui'
 
-type Step = 'list' | 'people' | 'winter' | 'invite' | 'rename' | 'reminder' | 'claude' | 'connect' | 'export' | { remove: Person }
+type Step = 'list' | 'people' | 'winter' | 'invite' | 'rename' | 'reminder' | 'claude' | 'connect' | 'export' | 'tags' | { remove: Person }
 
 /** "You and Sam", or how many there are when it's more than two. */
 function peopleWords(people: Person[], me: Person): string {
@@ -185,6 +186,10 @@ function SettingsSheet(props: {
     )
   }
 
+  if (step === 'tags' && everything) {
+    return <PrintTags key="tags" everything={everything} onBack={() => go('list')} />
+  }
+
   if (typeof step === 'object') {
     const { id, name } = step.remove
     return (
@@ -298,6 +303,7 @@ function SettingsSheet(props: {
         {claude && (
           <GoRow title="Claude" value={accessWords(claude.access)} onClick={() => go('claude')} />
         )}
+        {everything && <GoRow title="Pot tags" value="Print QR codes" onClick={() => go('tags')} />}
         <GoRow title="Your data" value="Download a copy" onClick={() => go('export')} />
       </div>
       {me && (

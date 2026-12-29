@@ -1,6 +1,7 @@
 import { askOn, poleJobs, type Due, type JobKind, type PoleJob } from '@potluck/shared'
 import type { Database } from '../lib/database.js'
 import { nextCare } from '../plants/next.js'
+import { drynessOf, togetherInclude } from '../plants/serialize.js'
 import { nextForProblem } from '../plants/treating.js'
 import type { Message } from './push.js'
 
@@ -9,10 +10,14 @@ type Job = JobKind | 'CHECK_SOIL' | 'TREAT' | 'LOOK_AGAIN'
 
 /** A pot, or a plant with no pot, and what it needs. */
 export interface Needy {
+  /** What the care is logged on. */
+  to: { kind: 'CONTAINER'; containerId: string } | { kind: 'PLANT'; plantId: string }
   name: string
   /** Null when it isn't set. */
   room: string | null
   jobs: Job[]
+  /** How the soil should be before it's watered, if the guide says. */
+  dryness?: string
 }
 
 const mostNames = 4
@@ -89,10 +94,10 @@ const nameOf = ({ nickname, species }: { nickname: string | null; species: strin
 const isDue = (due: Due | null, day: string) => due !== null && due.on !== null && askOn(due) <= day
 
 /**
- * What's on someone's Today on a day: their own plants and the shared ones. Care that's already
- * logged, by anyone, has moved the date, so it isn't here.
+ * What's on someone's Today on a day: their own plants and the shared ones, or everyone's when it's
+ * for nobody in particular. Care that's already logged, by anyone, has moved the date, so it isn't here.
  */
-export async function needsCare(database: Database, personId: string, day: string): Promise<Needy[]> {
+export async function needsCare(database: Database, personId: string | null, day: string): Promise<Needy[]> {
   const [next, plants] = await Promise.all([
     nextCare(database),
     database.plant.findMany({
@@ -102,8 +107,9 @@ export async function needsCare(database: Database, personId: string, day: strin
         problems: { where: { endedOn: null }, include: { treatments: { orderBy: { doneOn: 'desc' } } } },
         placements: {
           where: { endedOn: null },
-          include: { location: true, container: { include: { location: true } } },
+          include: { location: true, container: { include: { location: true, placements: togetherInclude } } },
         },
+        propagation: true,
       },
     }),
   ])
@@ -115,7 +121,7 @@ export async function needsCare(database: Database, personId: string, day: strin
   return [...groupBy(placed, ({ at }) => at)].flatMap(([at, together]) => {
     // A pot is for everyone with a plant in it. A removed person's plants count as shared.
     const isTheirs = ({ plant: { owner } }: (typeof together)[number]) =>
-      !owner || owner.removedAt !== null || owner.id === personId
+      personId === null || !owner || owner.removedAt !== null || owner.id === personId
     if (!together.some(isTheirs)) return []
     const { container, location } = together[0]!.stay
     const room = (container ?? { location }).location?.name ?? null
@@ -135,13 +141,20 @@ export async function needsCare(database: Database, personId: string, day: strin
         const step = nextForProblem(problem)
         return step && step.on <= day ? [step.job === 'TREAT' ? ('TREAT' as const) : ('LOOK_AGAIN' as const)] : []
       })
-      return needed.length > 0 ? [{ name: nameOf(plant), room, jobs: [...new Set(needed)] }] : []
+      return needed.length > 0 ? [{ to: { kind: 'PLANT', plantId: plant.id }, name: nameOf(plant), room, jobs: [...new Set(needed)] }] : []
     })
     if (together.length === 1) jobs.push(...treated.splice(0).flatMap((one) => one.jobs))
     if (jobs.length === 0) return treated
 
     const [one, two] = together.map(({ plant }) => nameOf(plant))
     const inside = !two ? one! : together.length === 2 ? `${one} and ${two}` : `${one} and ${together.length - 1} more`
-    return [{ name: container?.name ?? inside, room, jobs }, ...treated]
+    const to = container
+      ? { kind: 'CONTAINER' as const, containerId: container.id }
+      : { kind: 'PLANT' as const, plantId: at }
+    // In a shared pot, the plant that needs it first says how the soil should feel.
+    const water = due?.fertilizer ? due.water : undefined
+    const thirsty = water?.on ? together.find(({ plant }) => plant.id === water.plantId) : undefined
+    const dryness = thirsty && water?.on ? drynessOf(thirsty.plant, thirsty.stay, water.winterNow) : undefined
+    return [{ to, name: container?.name ?? inside, room, jobs, dryness }, ...treated]
   })
 }

@@ -1,6 +1,8 @@
 import 'dotenv/config'
 import { pino } from 'pino'
 import { createApp } from './app.js'
+import { todoList } from './home-assistant/client.js'
+import { startList } from './home-assistant/clock.js'
 import { loadConfig } from './lib/config.js'
 import { createDatabase } from './lib/database.js'
 import { cloudflareAccess } from './people/access.js'
@@ -35,14 +37,18 @@ const server = app.listen(config.API_PORT, config.API_HOST, (err) => {
     logger.fatal({ err }, 'could not start')
     process.exit(1)
   }
-  logger.info(`Potluck server on http://${config.API_HOST}:${config.API_PORT}, sign-in ${signIn ? 'on' : 'off'}, Claude ${claude ? 'on' : 'off'}, sitter links ${config.SITTER_URL ? 'on' : 'off'}`)
+  logger.info(`Potluck server on http://${config.API_HOST}:${config.API_PORT}, sign-in ${signIn ? 'on' : 'off'}, Claude ${claude ? 'on' : 'off'}, sitter links ${config.SITTER_URL ? 'on' : 'off'}, Home Assistant ${config.HOME_ASSISTANT_URL ? 'on' : 'off'}`)
 })
 
 // They go to people, so there are none without sign-in.
 const stopReminders = signIn ? startReminders(database, logger) : () => {}
 
+const { HOME_ASSISTANT_URL: url, HOME_ASSISTANT_TOKEN: token, HOME_ASSISTANT_LIST: list } = config
+const stopList = url && token && list ? startList(database, logger, todoList({ url, token, list })) : () => {}
+
 function stop() {
   stopReminders()
+  stopList()
   server.close(() => {
     void database.$disconnect().finally(() => process.exit(0))
   })

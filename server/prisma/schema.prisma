@@ -487,6 +487,8 @@ enum CareSource {
   IMPORT
   /// A plant sitter, through their link. They have no account, so doneBy is null.
   SITTER
+  /// Ticked off on the to-do list in Home Assistant, which doesn't say by whom.
+  HOME_ASSISTANT
 }
 
 /// One job someone put off, for a pot or for a plant with no pot. It's no care, so
@@ -607,4 +609,19 @@ model Treatment {
 
   /// So two people ticking it off count once.
   @@unique([problemId, doneOn])
+}
+
+/// A job Potluck put on the to-do list in Home Assistant (src/home-assistant/list.ts).
+model ListItem {
+  /// What Home Assistant calls it.
+  id       String    @id
+  /// The pot, or the plant if it has none. Never a relation: the item outlives it until it's removed.
+  targetId String
+  job      String
+  /// The day it was ticked off. Null while it's still to do.
+  tickedOn DateTime? @db.Date
+  /// The care that ticking it off logged, so unticking it takes that back.
+  careId   String?
+
+  @@unique([targetId, job])
 }

@@ -80,6 +80,10 @@ services:
       CLAUDE_ACCESS_AUD: ${CLAUDE_ACCESS_AUD:-}
       # Where plant sitters open their link, with no sign-in. Without it, there are no links.
       SITTER_URL: ${SITTER_URL:-}
+      # The to-do list in Home Assistant. Without all three, there's none.
+      HOME_ASSISTANT_URL: ${HOME_ASSISTANT_URL:-}
+      HOME_ASSISTANT_TOKEN: ${HOME_ASSISTANT_TOKEN:-}
+      HOME_ASSISTANT_LIST: ${HOME_ASSISTANT_LIST:-}
     volumes:
       - photos:/photos
     ports:

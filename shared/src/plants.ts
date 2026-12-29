@@ -366,6 +366,8 @@ export const careEntrySchema = z.object({
   withClaude: z.boolean(),
   /** A plant sitter logged it, through their link. */
   bySitter: z.boolean().optional(),
+  /** Someone ticked it off in Home Assistant. */
+  inHomeAssistant: z.boolean().optional(),
 })
 /** Sent when care is refused because it was already done that day: the latest for each. */
 export const alreadySchema = z.array(

@@ -1,4 +1,5 @@
 import {
+  cuttingDryness,
   fitPot,
   houseplant,
   isGuideKey,
@@ -157,6 +158,7 @@ export const toCareEntry = (row: CareRow): ApiCareEntry => ({
   by: row.doneBy,
   withClaude: row.source === 'ASSISTANT',
   ...(row.source === 'SITTER' && { bySitter: true }),
+  ...(row.source === 'HOME_ASSISTANT' && { inHomeAssistant: true }),
 })
 const lastWatering = ([latest]: CareRow[]) => (latest ? toCareEntry(latest) : null)
 
@@ -257,6 +259,13 @@ export const isJar = (stay: Stay) =>
   stay.container !== null &&
   stay.container.placements.length > 0 &&
   stay.container.placements.every(({ plant }) => mediumOf(plant.propagation, stay) === 'WATER')
+
+/** How the soil should feel before this plant is watered, such as "the top 2 inches are dry". */
+export function drynessOf(plant: { guide: string | null; propagation: Propagation | null }, stay: Stay, winterNow = false) {
+  if (mediumOf(plant.propagation, stay)) return cuttingDryness.when
+  const guide = isGuideKey(plant.guide) ? houseplant(plant.guide) : undefined
+  return ((winterNow && guide?.winterDryness) || guide?.dryness)?.when
+}
 
 /** A cutting's numbers. It has no use for fertilizer until it has roots and a pot. */
 function fromMedium(medium: PropagationMedium, kind: ScheduleKind): ScheduleNumbers | null {

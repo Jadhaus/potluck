@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 const accessSettings = ['ACCESS_TEAM_DOMAIN', 'ACCESS_AUD', 'OWNER_EMAIL'] as const
+const homeAssistantSettings = ['HOME_ASSISTANT_URL', 'HOME_ASSISTANT_TOKEN', 'HOME_ASSISTANT_LIST'] as const
 // Docker passes a setting that was left blank as an empty string.
 const optional = <T extends z.ZodType>(schema: T) =>
   z.preprocess((value) => (value === '' ? undefined : value), schema.optional())
@@ -25,6 +26,10 @@ const configSchema = z.object({
   CLAUDE_ACCESS_AUD: optional(z.string().min(1)),
   // Where plant sitters open their link, with no sign-in: an address of its own, or none for no links.
   SITTER_URL: optional(z.string().regex(/^(https:\/\/[^/?#\s]+|http:\/\/127\.0\.0\.1:\d+)$/)),
+  // Potluck's to-do list in Home Assistant: all three, or none for no list.
+  HOME_ASSISTANT_URL: optional(z.string().regex(/^https?:\/\/[^/?#\s]+$/)),
+  HOME_ASSISTANT_TOKEN: optional(z.string().min(1)),
+  HOME_ASSISTANT_LIST: optional(z.string().regex(/^todo\.[a-z0-9_]+$/)),
 }).superRefine((config, ctx) => {
   const { CLAUDE_URL, CLAUDE_ACCESS_AUD } = config
   if (Boolean(CLAUDE_URL) !== Boolean(CLAUDE_ACCESS_AUD)) {
@@ -37,6 +42,10 @@ const configSchema = z.object({
   // Everything at the sitter's address skips sign-in, so nothing else can live there.
   if (config.SITTER_URL && CLAUDE_URL && new URL(config.SITTER_URL).host === new URL(CLAUDE_URL).host) {
     ctx.addIssue({ code: 'custom', path: ['SITTER_URL'], message: 'Same as CLAUDE_URL' })
+  }
+  const unset = homeAssistantSettings.filter((name) => !config[name])
+  if (unset.length < homeAssistantSettings.length) {
+    for (const name of unset) ctx.addIssue({ code: 'custom', path: [name], message: 'Missing' })
   }
   const missing = accessSettings.filter((name) => !config[name])
   const nobodySignsIn = missing.length === accessSettings.length

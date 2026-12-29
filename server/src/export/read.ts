@@ -1,8 +1,11 @@
 import type { Prisma } from '../generated/prisma/client.js'
 import type { Database } from '../lib/database.js'
 
-/** Each person's own settings, and the keys their devices are reached with. */
-type LeftOut = 'Reminder' | 'Device' | 'PushKeys'
+/**
+ * Each person's own settings, the keys their devices are reached with, and what's on the list in
+ * Home Assistant, which is made again from the dates.
+ */
+type LeftOut = 'Reminder' | 'Device' | 'PushKeys' | 'ListItem'
 
 /**
  * Every row of every table but those. A new table doesn't compile until it's added here or

@@ -412,8 +412,15 @@ export function sinceWords({ on, loggedAt }: Pick<CareEntry, 'on' | 'loggedAt'>)
 }
 
 /** "by Sam, with Claude", so it's clear a chat logged it. */
-export const byWords = ({ by, withClaude, bySitter }: Pick<CareEntry, 'by' | 'withClaude' | 'bySitter'>) =>
-  [by && `by ${by.name}`, withClaude && 'with Claude', bySitter && 'by the plant sitter'].filter(Boolean).join(', ')
+export const byWords = (entry: Pick<CareEntry, 'by' | 'withClaude' | 'bySitter' | 'inHomeAssistant'>) =>
+  [
+    entry.by && `by ${entry.by.name}`,
+    entry.withClaude && 'with Claude',
+    entry.bySitter && 'by the plant sitter',
+    entry.inHomeAssistant && 'in Home Assistant',
+  ]
+    .filter(Boolean)
+    .join(', ')
 
 const doneTo = (kind: CareKind) => (kind === 'FERTILIZE' ? 'fertilized' : 'watered')
 

@@ -59,4 +59,17 @@ describe('loadConfig', () => {
     const claude = { CLAUDE_URL: 'https://sitter.example.com/mcp', CLAUDE_ACCESS_AUD: 'other' }
     expect(() => loadConfig({ ...base, ...access, ...claude, ...sitter })).toThrow('SITTER_URL')
   })
+
+  it('takes all of the Home Assistant settings or none', () => {
+    const all = {
+      HOME_ASSISTANT_URL: 'http://homeassistant.local:8123',
+      HOME_ASSISTANT_TOKEN: 'hunter2',
+      HOME_ASSISTANT_LIST: 'todo.potluck',
+    }
+    expect(loadConfig({ ...base, ...all })).toMatchObject(all)
+    const blank = { HOME_ASSISTANT_URL: '', HOME_ASSISTANT_TOKEN: '', HOME_ASSISTANT_LIST: '' }
+    expect(loadConfig({ ...base, ...blank }).HOME_ASSISTANT_URL).toBeUndefined()
+    expect(() => loadConfig({ ...base, ...all, HOME_ASSISTANT_TOKEN: '' })).toThrow(/^(?!.*hunter2).*HOME_ASSISTANT_TOKEN/)
+    expect(() => loadConfig({ ...base, ...all, HOME_ASSISTANT_LIST: 'light.hall' })).toThrow('HOME_ASSISTANT_LIST')
+  })
 })

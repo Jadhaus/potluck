@@ -4,6 +4,7 @@ import { localTime } from './clock.js'
 import { summaryWords, type Needy } from './summary.js'
 
 const needy = (name: string, room: string | null = 'Kitchen', jobs: Needy['jobs'] = ['WATER']): Needy => ({
+  to: { kind: 'PLANT', plantId: name },
   name,
   room,
   jobs,

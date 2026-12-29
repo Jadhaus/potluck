@@ -1,4 +1,4 @@
-import { cuttingDryness, houseplant, isGuideKey, sitDone, type Sit } from '@potluck/shared'
+import { sitDone, type Sit } from '@potluck/shared'
 import { Router, type Request } from 'express'
 import type { Prisma, Trip } from '../generated/prisma/client.js'
 import { serveClient } from '../lib/client.js'
@@ -6,7 +6,7 @@ import type { Database } from '../lib/database.js'
 import { AlreadyDone, RequestError } from '../lib/errors.js'
 import type { PhotoFiles } from '../photos/files.js'
 import { logCare } from '../plants/care.js'
-import { fromDay, isJar, mediumOf, togetherInclude } from '../plants/serialize.js'
+import { drynessOf, fromDay, isJar, togetherInclude } from '../plants/serialize.js'
 import { findBySitterKey, planTrip } from './trips.js'
 
 const here = { endedOn: null } satisfies Prisma.PlacementWhereInput
@@ -56,11 +56,6 @@ async function readSit(database: Database, trip: Trip): Promise<Sit> {
     const jar = !container || isJar(first)
     // In a shared pot, the plant that needs it first says how the soil should feel.
     const thirsty = together.find(({ plantId }) => plantId === plan?.due.plantId) ?? first
-    const key = thirsty.plant.guide
-    const guide = isGuideKey(key) ? houseplant(key) : undefined
-    const dryness = mediumOf(thirsty.plant.propagation, thirsty)
-      ? cuttingDryness
-      : (plan?.due.winterNow && guide?.winterDryness) || guide?.dryness
     return [
       {
         id,
@@ -77,7 +72,7 @@ async function readSit(database: Database, trip: Trip): Promise<Sit> {
           species,
           photo: photos[0]?.id ?? null,
         })),
-        when: (!jar && dryness?.when) || null,
+        when: (!jar && drynessOf(thirsty.plant, thirsty, plan?.due.winterNow)) || null,
         amountMl: jar ? null : (last.find((entry) => (entry.containerId ?? entry.plantId) === id)?.amountMl ?? null),
         days: plan?.away ?? [],
         done: done.get(id) ?? null,

@@ -139,6 +139,7 @@ export function toSpreadsheets(everything: Everything): Record<string, string> {
       Notes: ({ notes }) => notes,
       By: ({ doneById }) => name.person(doneById),
       'With Claude': ({ source }) => source === 'ASSISTANT',
+      'In Home Assistant': ({ source }) => source === 'HOME_ASSISTANT',
       'Pot ID': ({ containerId }) => containerId,
       'Plant ID': ({ plantId }) => plantId,
     }),

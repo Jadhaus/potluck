@@ -27,6 +27,7 @@ import { PhotoStrip } from './photos'
 import { ProblemRows } from './Problems'
 import { NextUp, Schedules, WhyDates } from './schedule'
 import { SafetyFold } from './safety'
+import { RoomAir } from './rooms'
 import { Sheet } from './Sheet'
 import { canCheck, learnedWords } from './soil'
 import { Button, Fold, GoRow, SheetActions, wholeRow } from './ui'
@@ -223,6 +224,7 @@ export function PlantDetails(
       }
     >
       <ProblemRows plant={plant} onProblem={props.onProblem} onAdd={props.onAddProblem} />
+      <RoomAir plant={plant} />
       <SafetyFold plant={plant} onAll={props.onSafety} />
       {pot && props.onPot && (
         <GoRow title="Its pot" value={pot.name ?? describeContainer(pot)} onClick={props.onPot} />

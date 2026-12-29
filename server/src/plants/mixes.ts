@@ -15,7 +15,7 @@ import { RequestError } from '../lib/errors.js'
 import { shortId } from '../lib/shortId.js'
 import { careOfPlant, saveCare, type By } from './care.js'
 import { readSeason } from './schedule.js'
-import { toDay, toSchedule } from './serialize.js'
+import { toDay, toSchedule, roomInclude } from './serialize.js'
 import { readSoilChecks } from './soil.js'
 
 const include = { parts: { orderBy: { position: 'asc' } } } satisfies Prisma.SoilRecipeInclude
@@ -127,7 +127,7 @@ export async function soilFor(database: Database, containerId: string): Promise<
     database.container.findUnique({
       where: { id: containerId },
       include: {
-        location: true,
+        location: roomInclude,
         placements: {
           where: { endedOn: null },
           orderBy: [{ startedOn: 'asc' }, { createdAt: 'asc' }],

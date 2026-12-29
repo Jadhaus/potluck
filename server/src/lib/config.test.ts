@@ -60,13 +60,14 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...base, ...access, ...claude, ...sitter })).toThrow('SITTER_URL')
   })
 
-  it('takes all of the Home Assistant settings or none', () => {
+  it('needs an address and a token for Home Assistant, but no list', () => {
     const all = {
       HOME_ASSISTANT_URL: 'http://homeassistant.local:8123',
       HOME_ASSISTANT_TOKEN: 'hunter2',
       HOME_ASSISTANT_LIST: 'todo.potluck',
     }
     expect(loadConfig({ ...base, ...all })).toMatchObject(all)
+    expect(loadConfig({ ...base, ...all, HOME_ASSISTANT_LIST: '' }).HOME_ASSISTANT_LIST).toBeUndefined()
     const blank = { HOME_ASSISTANT_URL: '', HOME_ASSISTANT_TOKEN: '', HOME_ASSISTANT_LIST: '' }
     expect(loadConfig({ ...base, ...blank }).HOME_ASSISTANT_URL).toBeUndefined()
     expect(() => loadConfig({ ...base, ...all, HOME_ASSISTANT_TOKEN: '' })).toThrow(/^(?!.*hunter2).*HOME_ASSISTANT_TOKEN/)

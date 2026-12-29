@@ -7,6 +7,8 @@ import { claudeRoutes, type ClaudeSignIn } from './claude/routes.js'
 import { exportRoutes } from './export/routes.js'
 import { type Database, pingDatabase } from './lib/database.js'
 import { AlreadyDone, RequestError } from './lib/errors.js'
+import type { Sensors } from './home-assistant/client.js'
+import { homeAssistantRoutes } from './home-assistant/routes.js'
 import { serveClient } from './lib/client.js'
 import { peopleRoutes } from './people/routes.js'
 import { requirePerson, type SignIn } from './people/signIn.js'
@@ -27,6 +29,8 @@ interface AppOptions {
   claude?: ClaudeSignIn
   /** Where sitters open their link. Everything there skips sign-in. Without it, there are no links. */
   sitterUrl?: string
+  /** What measures the rooms. Without it, Potluck doesn't offer to link any. */
+  sensors?: Sensors
   /** The built client. Without it, only the API is served. */
   clientDir?: string
   /** Where photos are kept. */
@@ -41,6 +45,7 @@ export function createApp({
   signIn,
   claude,
   sitterUrl,
+  sensors,
   clientDir,
   photosDir = 'uploads',
   push = sendPush,
@@ -84,6 +89,7 @@ export function createApp({
   app.use('/api', reminderRoutes(database, push))
   app.use('/api', photoRoutes(database, files))
   app.use('/api', exportRoutes(database, files))
+  app.use('/api', homeAssistantRoutes(database, sensors))
   app.use('/api', tripRoutes(database, sitterUrl))
   app.use('/api', plantRoutes(database, files))
 

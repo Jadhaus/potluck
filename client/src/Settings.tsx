@@ -1,4 +1,4 @@
-import type { ClaudeSettings, Person } from '@potluck/shared'
+import type { ClaudeSettings, Person, RoomSensors } from '@potluck/shared'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { api, type Everything } from './api'
@@ -7,6 +7,7 @@ import { ExportForm } from './exporting'
 import { useHousehold, useMe } from './owners'
 import { SoilMixes } from './recipes'
 import { DailyReminder, reminderWords, useReminder } from './reminders'
+import { RoomSensorList, sensorWords } from './rooms'
 import { SeasonForm, seasonWords } from './schedule'
 import { Sheet } from './Sheet'
 import { Supplies, supplyWords } from './supplies'
@@ -14,7 +15,7 @@ import { PrintTags } from './tags'
 import { Away, tripWords } from './trip'
 import { Button, Form, GoRow, SheetActions, SignOut, TextField } from './ui'
 
-type Step = 'list' | 'people' | 'winter' | 'invite' | 'rename' | 'reminder' | 'claude' | 'connect' | 'export' | 'tags' | 'mixes' | 'supplies' | 'trip' | { remove: Person }
+type Step = 'list' | 'people' | 'winter' | 'invite' | 'rename' | 'reminder' | 'claude' | 'connect' | 'export' | 'tags' | 'mixes' | 'supplies' | 'trip' | 'rooms' | { remove: Person }
 
 /** "You and Sam", or how many there are when it's more than two. */
 function peopleWords(people: Person[], me: Person): string {
@@ -65,6 +66,7 @@ function SettingsSheet(props: {
   const [done, setDone] = useState('')
   // Its row only shows once this is known, and on a Potluck that's set up for it.
   const [claude, setClaude] = useState<ClaudeSettings>(null)
+  const [sensors, setSensors] = useState<RoomSensors>(null)
   const reminder = useReminder(me)
 
   const load = useCallback(
@@ -79,6 +81,9 @@ function SettingsSheet(props: {
     void load()
     void api.claude().then(setClaude, () => {})
   }, [load, signedIn])
+  useEffect(() => {
+    void api.roomSensors().then(setSensors, () => {})
+  }, [])
 
   function go(next: Step) {
     setDone('')
@@ -201,6 +206,19 @@ function SettingsSheet(props: {
     return <Away key="trip" everything={everything} reload={reload} onBack={() => go('list')} />
   }
 
+  if (step === 'rooms' && everything && sensors) {
+    return (
+      <RoomSensorList
+        key="rooms"
+        everything={everything}
+        sensors={sensors}
+        onSensors={setSensors}
+        reload={reload}
+        onBack={() => go('list')}
+      />
+    )
+  }
+
   if (step === 'tags' && everything) {
     return <PrintTags key="tags" everything={everything} onBack={() => go('list')} />
   }
@@ -307,6 +325,9 @@ function SettingsSheet(props: {
         )}
         {everything && (
           <GoRow title="Winter" value={seasonWords(everything.season)} onClick={() => go('winter')} />
+        )}
+        {everything && sensors && (
+          <GoRow title="Room sensors" value={sensorWords(sensors, everything)} onClick={() => go('rooms')} />
         )}
         {everything && (
           <GoRow title="Going away" value={tripWords(everything.trip)} onClick={() => go('trip')} />

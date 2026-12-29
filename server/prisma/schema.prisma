@@ -21,6 +21,7 @@ model Location {
   createdAt   DateTime    @default(now())
   containers  Container[]
   placements  Placement[]
+  sensors     RoomSensor[]
 }
 
 enum Environment {
@@ -624,4 +625,34 @@ model ListItem {
   careId   String?
 
   @@unique([targetId, job])
+}
+
+enum ReadingKind {
+  TEMPERATURE
+  HUMIDITY
+}
+
+enum AirLevel {
+  LOW
+  HIGH
+}
+
+/// A sensor in Home Assistant that measures a room, and what it said (src/home-assistant/rooms.ts).
+model RoomSensor {
+  location   Location    @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  locationId String
+  kind       ReadingKind
+  /// Its entity id, such as sensor.kitchen_temperature.
+  sensorId   String
+  /// In °C or percent, like the rest. All null until it has been read.
+  now        Float?
+  /// Over the last week. Null until there are enough readings.
+  average    Float?
+  low        Float?
+  /// How the average compares with most homes. Kept, because it takes a bigger change to go back.
+  level      AirLevel?
+  /// When it last said something that makes sense. Nothing here counts once that's a day ago.
+  readAt     DateTime?
+
+  @@id([locationId, kind])
 }

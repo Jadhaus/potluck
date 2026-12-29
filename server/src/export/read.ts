@@ -3,9 +3,9 @@ import type { Database } from '../lib/database.js'
 
 /**
  * Each person's own settings, the keys their devices are reached with, and what's on the list in
- * Home Assistant, which is made again from the dates.
+ * Home Assistant or read from it, which is all made again.
  */
-type LeftOut = 'Reminder' | 'Device' | 'PushKeys' | 'ListItem'
+type LeftOut = 'Reminder' | 'Device' | 'PushKeys' | 'ListItem' | 'RoomSensor'
 
 /**
  * Every row of every table but those. A new table doesn't compile until it's added here or

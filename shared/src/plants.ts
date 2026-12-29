@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { airLevels, readingKinds } from './air.js'
 import { fitRuleKeys, soilFeels, soilMixes, windowDistances, windows } from './fit.js'
 import { guideKeys } from './guide.js'
 import { poleJobs, poleMaterials } from './pole.js'
@@ -41,6 +42,10 @@ export const locationInput = z.strictObject({
   name: text(100),
   environment: z.enum(environments),
 })
+
+const sensorId = z.string().max(255).regex(/^sensor\.[a-z0-9_]+$/).nullable()
+/** Which sensors measure a room. Null for none. */
+export const roomSensorsInput = z.strictObject({ temperature: sensorId, humidity: sensorId })
 
 /** The light where a pot stands. */
 const light = z.object({
@@ -331,11 +336,33 @@ export const plantCareInput = careInput.extend({
 
 // What the API returns.
 
+const reading = z
+  .object({
+    now: z.number(),
+    average: z.number().nullable(),
+    low: z.number().nullable(),
+    level: z.enum(airLevels).nullable(),
+  })
+  .nullable()
 export const locationSchema = z.object({
   id,
   name: z.string(),
   environment: z.enum(environments),
+  /** From its sensors. Left out when none is linked, or none has said anything for a day. */
+  air: z.object({ temperature: reading, humidity: reading }).optional(),
 })
+/** Null when this Potluck isn't connected to Home Assistant. */
+export const roomSensorsSchema = z
+  .object({
+    /** What can be linked. Null when Home Assistant can't be reached. */
+    sensors: z
+      .array(z.object({ id: z.string(), name: z.string(), kind: z.enum(readingKinds), now: z.number().nullable() }))
+      .nullable(),
+    links: z.array(
+      z.object({ locationId: id, kind: z.enum(readingKinds), sensorId: z.string(), working: z.boolean() }),
+    ),
+  })
+  .nullable()
 const plantSummary = z.object({
   id,
   nickname: z.string().nullable(),
@@ -741,6 +768,8 @@ export type Schedule = z.infer<typeof scheduleSchema>
 export type Follows = z.infer<typeof followsSchema>
 export type SchedulePatch = z.infer<typeof schedulePatch>
 export type GrowthInput = z.infer<typeof growthInput>
+export type RoomSensors = z.infer<typeof roomSensorsSchema>
+export type RoomSensorsInput = z.infer<typeof roomSensorsInput>
 export type Season = z.infer<typeof seasonSchema>
 export type Due = z.infer<typeof dueSchema>
 /** The day to ask, which is later than the worked out one if someone put it off. */

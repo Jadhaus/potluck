@@ -618,6 +618,16 @@ Set in **Settings**. The row shows its time, or "Off".
 - Ask for permission only after **Turn on**. Where a browser can't do it, say what to do instead of
   showing a button that fails.
 
+### Room sensors
+
+In **Settings**, only when Potluck is connected to Home Assistant: a row for each indoor room with its
+readings, "Not set" or "not reading". A room opens two menus, with sensors named after it first. Nothing
+is chosen for anyone.
+
+- In a plant's details, **Its room** has the readings. "Colder than it likes" and "Drier than it likes"
+  show before it's opened, and what to do is inside. They never add anything to Today.
+- Why a date moved is said with the pot's other reasons: "sooner for its warm room and dry air".
+
 ### Your data
 
 The last row in **Settings**. It says what's in the file, that it holds everyone's
@@ -632,13 +642,13 @@ A bottom bar with labelled icons: Today, which opens first, Plants and Propagati
 ### Settings
 
 A quiet **Settings** button sits above the title on every screen. Everything that isn't about one plant
-or pot goes here, as a row with its value: **Daily reminder**, **Winter**, **Going away**, **Soil mixes**, **Supplies**,
+or pot goes here, as a row with its value: **Daily reminder**, **Winter**, **Room sensors**, **Going away**, **Soil mixes**, **Supplies**,
 **People**, **Claude**, **Pot tags** and **Your data**, then **Sign out**.
 
 - The line under the title says who is signed in. **People** holds everyone's names, **Change name**,
   **Remove** and **Invite someone**.
 - Saving goes back to the list the setting came from, which says what was saved.
-- With no sign-in, only **Winter**, **Soil mixes**, **Supplies**, **Pot tags** and **Your data** show.
+- With no sign-in, only **Winter**, **Room sensors**, **Going away**, **Soil mixes**, **Supplies**, **Pot tags** and **Your data** show.
 - **Soil mixes** lists the home's own recipes first, then Potluck's, each folded, with how Potluck's dry.
 - The winter question still comes up by itself once a plant's dates need it.
 

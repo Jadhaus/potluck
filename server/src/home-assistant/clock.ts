@@ -1,33 +1,48 @@
 import type { Logger } from 'pino'
 import type { Database } from '../lib/database.js'
 import { localTime } from '../reminders/clock.js'
-import type { TodoList } from './client.js'
+import type { Sensors, TodoList } from './client.js'
 import { syncList } from './list.js'
+import { readRooms } from './rooms.js'
 
 const syncEveryMs = 30_000
+const readEveryMs = 60 * 60 * 1000
 
-/** Keeps the list up to date from now on. Gives back how to stop. */
-export function startList(database: Database, logger: Logger, list: TodoList): () => void {
+/** Does something now and every so often from now on. Gives back how to stop. */
+function repeat(work: () => Promise<void>, everyMs: number, logger: Logger, what: string): () => void {
   let busy = false
   let working: boolean | undefined
-  async function sync() {
+  async function run() {
     if (busy) return
     busy = true
     try {
-      // The home's own day, from TZ.
-      const { day } = localTime(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone)
-      await syncList(database, list, day)
-      if (!working) logger.info('the Home Assistant list is up to date')
+      await work()
+      if (!working) logger.info(`Home Assistant: ${what} up to date`)
       working = true
     } catch (err) {
       // Said once, not every time, until it works again.
-      if (working !== false) logger.error({ err }, 'could not update the Home Assistant list')
+      if (working !== false) logger.error({ err }, `Home Assistant: could not update the ${what}`)
       working = false
     } finally {
       busy = false
     }
   }
-  void sync()
-  const timer = setInterval(() => void sync(), syncEveryMs)
+  void run()
+  const timer = setInterval(() => void run(), everyMs)
   return () => clearInterval(timer)
 }
+
+export const startList = (database: Database, logger: Logger, list: TodoList) =>
+  repeat(
+    () => {
+      // The home's own day, from TZ.
+      const { day } = localTime(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone)
+      return syncList(database, list, day)
+    },
+    syncEveryMs,
+    logger,
+    'to-do list',
+  )
+
+export const startRooms = (database: Database, logger: Logger, sensors: Sensors) =>
+  repeat(() => readRooms(database, sensors), readEveryMs, logger, 'room readings')

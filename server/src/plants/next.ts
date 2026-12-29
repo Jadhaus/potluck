@@ -13,7 +13,7 @@ import type { Database } from '../lib/database.js'
 import { earliest, nextDue } from './due.js'
 import { postponements } from './postpone.js'
 import { readSeason } from './schedule.js'
-import { isJar, mediumOf, toDay, togetherInclude, toGrowth, toPole, toSchedule } from './serialize.js'
+import { isJar, mediumOf, roomInclude, toDay, togetherInclude, toGrowth, toPole, toSchedule } from './serialize.js'
 import { readSoilChecks } from './soil.js'
 
 type Job = 'water' | 'fertilizer' | PoleJob
@@ -108,9 +108,9 @@ export async function lookAhead(database: Database) {
         placements: {
           where: { endedOn: null },
           include: {
-            location: true,
+            location: roomInclude,
             container: {
-              include: { location: true, pole: { include: { schedules: true } }, placements: togetherInclude },
+              include: { location: roomInclude, pole: { include: { schedules: true } }, placements: togetherInclude },
             },
           },
         },

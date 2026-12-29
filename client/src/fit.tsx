@@ -30,6 +30,8 @@ const lightWords = {
   LOW: 'low light',
 } satisfies Record<LightLevel, string>
 
+const airWords = { AIR_COOL: 'cool room', AIR_WARM: 'warm room', AIR_DRY: 'dry air', AIR_HUMID: 'humid air' }
+
 /** What made the difference, such as "4-inch pot" or "low light". */
 function ruleWords(rule: FitRule, plant: Plant): string {
   if (rule.startsWith('SIZE_')) {
@@ -40,13 +42,16 @@ function ruleWords(rule: FitRule, plant: Plant): string {
     return lowerFirst(mixName(rule.slice(4) as SoilMix))
   }
   if (rule.startsWith('LIGHT_')) return lightWords[rule.slice(6) as LightLevel]
+  if (rule in airWords) return airWords[rule as keyof typeof airWords]
   return rule === 'TERRACOTTA' ? 'terracotta' : 'fabric'
 }
 
 const list = (words: string[]) => new Intl.ListFormat('en').format(words)
-/** The size reads as part of a sentence: "Sooner for its 4-inch pot and terracotta". */
-const inSentence = (rule: FitRule, plant: Plant) =>
-  `${rule.startsWith('SIZE_') ? 'its ' : ''}${ruleWords(rule, plant)}`
+/** Reads as part of a sentence: "Sooner for its 4-inch pot and terracotta, later for its cool room". */
+const inSentence = (rule: FitRule, plant: Plant) => {
+  const its = rule.startsWith('SIZE_') || rule === 'AIR_COOL' || rule === 'AIR_WARM'
+  return `${its ? 'its ' : ''}${ruleWords(rule, plant)}`
+}
 const isFitted = (plant: Plant | undefined): plant is Fitted => Boolean(plant?.fit)
 
 /** Why it isn't the guide's day, such as " Usually 14 days. Sooner for terracotta, later for low light." */

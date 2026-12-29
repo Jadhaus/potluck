@@ -9,6 +9,7 @@ import {
   poleJobs,
   scheduleKinds,
   wateringKinds,
+  type Air,
   type CareEntry as ApiCareEntry,
   type Container as ApiContainer,
   type ContainerDetail,
@@ -30,7 +31,7 @@ import {
   type ScheduleKind,
   type ScheduleNumbers,
 } from '@potluck/shared'
-import type { Container, Location, Photo, Placement, Plant, Prisma, Propagation, Schedule } from '../generated/prisma/client.js'
+import type { Container, Location, Photo, Placement, Plant, Prisma, Propagation, RoomSensor, Schedule } from '../generated/prisma/client.js'
 import type { Growth } from './due.js'
 import { growthNow } from './growth.js'
 import { nextForProblem } from './treating.js'
@@ -52,9 +53,12 @@ export const togetherInclude = {
   select: { plant: { select: { propagation: true } } },
 } satisfies Prisma.Container$placementsArgs
 
+/** A room with what its sensors say, which changes dates. */
+export const roomInclude = { include: { sensors: true } } satisfies Prisma.Container$locationArgs
+
 const placementInclude = {
-  container: { include: { location: true, placements: togetherInclude } },
-  location: true,
+  container: { include: { location: roomInclude, placements: togetherInclude } },
+  location: roomInclude,
 } satisfies Prisma.PlacementInclude
 
 export const careNewestFirst = [
@@ -97,7 +101,7 @@ export const containerInclude = {
   care,
   pole,
   recipe,
-  location: true,
+  location: roomInclude,
   placements: { where: { endedOn: null }, orderBy: newestFirst, include: { plant: true } },
 } satisfies Prisma.ContainerInclude
 
@@ -105,7 +109,7 @@ export const containerDetailInclude = {
   care,
   pole,
   recipe,
-  location: true,
+  location: roomInclude,
   placements: { orderBy: newestFirst, include: { plant: true } },
 } satisfies Prisma.ContainerInclude
 
@@ -117,11 +121,30 @@ type ContainerRow = Prisma.ContainerGetPayload<{ include: typeof containerInclud
 export const toDay = (date: Date) => date.toISOString().slice(0, 10)
 export const fromDay = (day: string) => new Date(`${day}T00:00:00Z`)
 
-export const toLocation = ({ id, name, environment }: Location): ApiLocation => ({
-  id,
-  name,
-  environment,
-})
+type Room = Location & { sensors?: RoomSensor[] }
+
+const dayMs = 24 * 60 * 60 * 1000
+/** Whether a sensor said something lately. An old reading says nothing about the room now. */
+export const isWorking = ({ readAt }: RoomSensor) => readAt !== null && Date.now() - readAt.getTime() < dayMs
+
+/** What a room's sensors say, or nothing if none works. Outdoors, the weather decides (#34). */
+export function toAir({ environment, sensors = [] }: Room): Air | undefined {
+  if (environment === 'OUTDOOR') return undefined
+  const read = (kind: RoomSensor['kind']) => {
+    const sensor = sensors.find((one) => one.kind === kind)
+    if (!sensor || sensor.now === null || !isWorking(sensor)) return null
+    const { now, average, low, level } = sensor
+    return { now, average, low, level }
+  }
+  const air = { temperature: read('TEMPERATURE'), humidity: read('HUMIDITY') }
+  return air.temperature || air.humidity ? air : undefined
+}
+
+export function toLocation(room: Room): ApiLocation {
+  const { id, name, environment } = room
+  const air = toAir(room)
+  return { id, name, environment, ...(air && { air }) }
+}
 
 const toPlantSummary = ({ id, nickname, species }: Plant): PlantSummary => ({
   id,
@@ -209,9 +232,9 @@ export function toPole({ material, heightMm, addedOn, schedules }: PoleRow): Api
   }
 }
 
-type Pot = Container & { location: Location | null }
+type Pot = Container & { location: Room | null }
 
-/** The guide's watering days, made to fit the pot it's in, its soil, its light and what soil checks found. */
+/** The guide's watering days, made to fit the pot it's in, its soil, its light, its room and what soil checks found. */
 function fitted(
   key: string | null,
   pot: Pot | null | undefined,
@@ -222,7 +245,9 @@ function fitted(
   // Outdoors has no dates (#34), and a window says nothing about it.
   if (!usual || !isGuideKey(key) || !pot || pot.location?.environment === 'OUTDOOR') return null
   const latitude = season?.kind === 'DAY_LENGTH' ? season.latitude : null
-  const facts = { ...pot, light: toLight(pot) }
+  const air = pot.location ? toAir(pot.location) : undefined
+  const levels = air && { temperature: air.temperature?.level ?? null, humidity: air.humidity?.level ?? null }
+  const facts = { ...pot, light: toLight(pot), air: levels }
   const { by, times, limited } = fitPot(facts, houseplant(key)?.mix ?? 'STANDARD', latitude)
   if (by.length === 0 && learned === 0) return null
   const change = (days: number) => {

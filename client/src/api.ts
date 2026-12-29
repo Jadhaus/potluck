@@ -10,6 +10,7 @@ import {
   meSchema,
   personSchema,
   reminderSchema,
+  roomSensorsSchema,
   plantDetailSchema,
   plantSchema,
   seasonSchema,
@@ -44,6 +45,7 @@ import {
   type PropagationPatch,
   type RecipeInput,
   type ReminderInput,
+  type RoomSensorsInput,
   type SitterInput,
   type TripInput,
   type SupplyInput,
@@ -192,6 +194,10 @@ export const api = {
   /** It needs another treatment. */
   stillThere: (id: string) => call(plantDetailSchema, `/problems/${id}/still-there`, {}),
   checkNearby: (id: string, input: NearbyInput) => call(plantDetailSchema, `/problems/${id}/nearby`, input),
+  /** What measures each room, or null if this Potluck isn't connected to Home Assistant. */
+  roomSensors: () => call(roomSensorsSchema, '/room-sensors'),
+  setRoomSensors: (roomId: string, input: RoomSensorsInput) =>
+    call(roomSensorsSchema, `/locations/${roomId}/sensors`, input, 'PUT'),
   /** How Potluck knows when it's winter. */
   setSeason: (input: Season) => call(seasonSchema, '/season', input, 'PUT'),
   correctStay: (id: string, stayId: string, input: MoveInput) =>

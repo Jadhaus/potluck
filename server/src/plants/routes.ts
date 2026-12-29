@@ -64,14 +64,14 @@ import {
 import { checkSoil, removeSoilCheck, startOver } from './soil.js'
 import { readSeason, setGrowth, setPoleSchedule, setSchedule, setSeason } from './schedule.js'
 import { addPlant, correctStay, movePlant, removeContainer, removePlant, removeStay } from './moves.js'
-import { toCareEntry, toLocation } from './serialize.js'
+import { toCareEntry, roomInclude, toLocation } from './serialize.js'
 import { containerDetail, listContainers, listPastPlants, listPlants, plantDetail } from './views.js'
 
 export function plantRoutes(database: Database, files: PhotoFiles) {
   const router = Router()
 
   router.get('/locations', async (_req, res) => {
-    const locations = await database.location.findMany({ orderBy: { name: 'asc' } })
+    const locations = await database.location.findMany({ ...roomInclude, orderBy: { name: 'asc' } })
     res.json(locations.map(toLocation))
   })
 

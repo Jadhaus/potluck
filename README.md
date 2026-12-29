@@ -32,7 +32,7 @@ A self-hosted plant care app for a shared home: houseplants, mixed pots, moss po
 
 - [On your computer](docs/dev-setup.md), for development
 - [On a home server](docs/home-server.md), with backups
-- [In Home Assistant](docs/home-assistant.md): what's due, on a to-do list
+- [In Home Assistant](docs/home-assistant.md): what's due on a to-do list, and room sensors
 - [Pot tags](docs/pot-tags.md): QR codes and NFC stickers
 
 ## Licence

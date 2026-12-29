@@ -31,6 +31,8 @@ describe('watering days for a pot, its soil and its light', () => {
     ['a succulent in regular mix on a sunny sill', 'succulent', pot(4, { soilMix: 'STANDARD', light: spot('SOUTH', 'BESIDE') }), [18, 24]],
     ['a moth orchid in bark', 'moth-orchid', pot(5.5, { soilMix: 'BARK' }), [7, 10]],
     ['a moth orchid in moss', 'moth-orchid', pot(5.5, { soilMix: 'MOSS' }), [11, 16]],
+    ['a pothos in a warm, dry room', 'golden-pothos', pot(6, { air: { temperature: 'HIGH', humidity: 'LOW' } }), [8, 11]],
+    ['a pothos in a cool room', 'golden-pothos', pot(6, { air: { temperature: 'LOW', humidity: null } }), [11, 15]],
     ['a fern in a tiny terracotta pot in the sun', 'boston-fern', pot(3, { material: 'TERRACOTTA', light: spot('SOUTH', 'BESIDE') }), [2, 4]],
   ])('knows %s', (_, key, facts, expected) => {
     expect(days(key, facts)).toEqual(expected)

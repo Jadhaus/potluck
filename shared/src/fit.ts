@@ -2,6 +2,7 @@
  * How a pot and its light change the care guide's watering days. See docs/care-guide.md before
  * changing it. Only the guide's own numbers are changed, never one a person set.
  */
+import type { AirLevel } from './air.js'
 import type { GuideFact, GuideSource } from './guide.js'
 
 export const soilMixes = ['STANDARD', 'MOISTURE', 'CHUNKY', 'GRITTY', 'BARK', 'MOSS'] as const
@@ -25,6 +26,8 @@ export interface PotFacts {
   material: string | null
   soilMix: SoilMix | null
   light: Light | null
+  /** How its room compares with most homes, from sensors. Left out when nothing measures it. */
+  air?: { temperature: AirLevel | null; humidity: AirLevel | null }
 }
 
 const source = (name: string, url: string): GuideSource => ({ name, url })
@@ -83,6 +86,10 @@ const light = estimate(
   iowa,
   illinoisLight,
 )
+const air = estimate(
+  "Plants dry out faster in warm or dry air. The sources don't say how much faster.",
+  uconn,
+)
 
 /** `times` is how much longer the wait gets, so under 1 is sooner. */
 export const fitRules = {
@@ -102,6 +109,11 @@ export const fitRules = {
   LIGHT_DIRECT: { times: 0.8, ...light },
   LIGHT_MEDIUM: { times: 1.2, ...light },
   LIGHT_LOW: { times: 1.5, ...light },
+  // Small on purpose: the guide's winter days already allow for some of it.
+  AIR_COOL: { times: 1.1, ...air },
+  AIR_WARM: { times: 0.9, ...air },
+  AIR_DRY: { times: 0.9, ...air },
+  AIR_HUMID: { times: 1.1, ...air },
 } satisfies Record<string, GuideFact & { times: number }>
 
 export type FitRule = keyof typeof fitRules
@@ -186,6 +198,9 @@ export function fitPot(pot: PotFacts, usualMix: SoilMix, latitude: number | null
   }
   const level = lightLevel(pot.light, latitude)
   if (level && level !== 'BRIGHT') add(`LIGHT_${level}`)
+
+  if (pot.air?.temperature) add(pot.air.temperature === 'LOW' ? 'AIR_COOL' : 'AIR_WARM')
+  if (pot.air?.humidity) add(pot.air.humidity === 'LOW' ? 'AIR_DRY' : 'AIR_HUMID')
 
   const all = by.reduce((product, { times }) => product * times, 1)
   const times = Math.min(fitLimits.most, Math.max(fitLimits.least, all))

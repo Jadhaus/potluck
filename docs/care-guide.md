@@ -99,7 +99,7 @@ decides, not its kind of plant, so the care guide's days wait until it's potted 
 
 ## Fitting the days to a pot
 
-`shared/src/fit.ts` changes the guide's watering days for the pot, its soil and its light. It never
+`shared/src/fit.ts` changes the guide's watering days for the pot, its soil, its light and its room. It never
 changes a number someone set, fertilizer, water changes, or anything outdoors. A fact that isn't
 filled in changes nothing.
 
@@ -120,6 +120,10 @@ estimate.**
 | Direct sun | 20% shorter | than bright light |
 | Medium light | 20% longer | |
 | Low light | 50% longer | |
+| Cool room, under 18 °C (64 °F) | 10% longer | only with a [sensor](home-assistant.md#room-sensors) |
+| Warm room, over 24 °C (75 °F) | 10% shorter | |
+| Dry air, under 40% | 10% shorter | |
+| Humid air, over 60% | 10% longer | |
 
 - **They multiply,** and together stop at half and 1.75 times the guide's days. The result is rounded
   to a whole day.
@@ -136,6 +140,10 @@ estimate.**
 
   The sunny side is south, or north below the equator, so it needs a latitude. A grow light counts as
   at least medium from 6 hours a day and bright from 12, which are also estimates.
+
+- **A room's air is its average over the last week** (`shared/src/air.ts`), and needs 3 days of readings.
+  Once it counts, it takes 1 °C or 3 points past the limit to stop, so dates don't move back and forth.
+  A sensor that's quiet for a day changes nothing. Where the limits are is also Potluck's estimate.
 
 ### What soil checks change
 
@@ -176,6 +184,8 @@ Days in the growing season, then in winter. `fit.test.ts` checks the same ones.
 | Snake plant, 6-inch plastic, cactus mix, no window nearby | 21, 30 | 32, 45 |
 | Succulent, 4-inch plastic, regular mix, on a south sill | 21, 28 | 18, 24 |
 | Moth orchid, 5.5-inch plastic, moss instead of bark | 7, 10 | 11, 16 |
+| Pothos, 6-inch plastic, warm and dry room | 10, 14 | 8, 11 |
+| Pothos, 6-inch plastic, cool room | 10, 14 | 11, 15 |
 | Boston fern, 3-inch terracotta, on a south sill | 4, 7 | 2, 4 |
 
 ## New growth
